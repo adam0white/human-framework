@@ -81,6 +81,24 @@ function tick(world) {
   }
   if (world.assignments.B === 'hauling' && world.now === 4) world.assignments.B = null;
 }
+
+/** The first-item tool snapshot makes each contributor's rate constant. */
+function validateRates(world, item) {
+  const entries = Object.entries(item.contributions), end = item.completedAt ?? world.now;
+  const minutes = entries.reduce((sum, [, c]) => sum + c.minutes, 0);
+  if (minutes > end - (item.toolAtStart === true ? 1 : 0)) fail('Item paid minutes exceed its elapsed completion interval');
+  const terminals = item.settled ? entries.filter(([, c]) => c.minutes > 0).map(([actor]) => actor) : [null];
+  const valid = terminals.some(terminal => entries.every(([actor, c]) => {
+    if (c.minutes === 0) return c.fraction === 0;
+    if (c.fraction <= EPS) return false;
+    const rate = 1 / Math.max(6, c.basis - (item.toolAtStart ? 6 : 0)), full = c.minutes * rate;
+    if (actor !== terminal) return Math.abs(c.fraction - full) <= EPS;
+    const finalFraction = c.fraction - (full - rate);
+    return finalFraction > EPS && finalFraction <= rate + EPS;
+  }));
+  if (!valid) fail('Work fraction has no valid fixed rate and positive terminal exposure');
+}
+
 function validate(world) {
   if (trusted.has(world)) return world;
   inspect(world); fields(world, ['host', 'setup', 'now', 'people', 'paid', 'stock', 'spent', 'toolAvailable', 'outputs', 'items', 'assignments', 'haulStoppedAt', 'lastResponse'], 'world');
@@ -107,13 +125,14 @@ function validate(world) {
       integer(item.basisPaid[actor], 0, world.paid[actor].construction, 'basis exposure');
       if (c.basis !== 20 - Math.floor(practice(initialSkills[actor].construction, item.basisPaid[actor]) * 4)) fail('Changed worker basis');
       integer(c.minutes, 0, world.now, 'contribution minutes'); number(c.fraction, 0, 1, 'fraction'); number(c.effort, 0, .2, 'effort');
-      if (Math.abs(c.effort - .2 * c.fraction) > 1e-10 || c.fraction > c.minutes / 6 + EPS || c.minutes && c.fraction < (c.minutes - 1) / 20 - EPS || !c.minutes && c.fraction !== 0) fail('Inconsistent paid fraction');
+      if (Math.abs(c.effort - .2 * c.fraction) > 1e-10) fail('Inconsistent paid effort');
       if (item.basisPaid[actor] + c.minutes > world.paid[actor].construction) fail('Reversed basis exposure');
       fraction += c.fraction; credited[actor].minutes += c.minutes; credited[actor].effort += c.effort;
     }
     if (Math.abs(fraction - item.progress) > 1e-10) fail('Progress and contributors disagree');
     if (item.settled) { integer(item.completedAt, 1, world.now, 'completion time'); if (item.progress !== 1 || item.reserved.timber || item.reserved.salvage) fail('Invalid settlement'); outputs++; }
     else if (item.completedAt !== null || item.progress >= 1 - EPS || item.reserved.timber !== (participants.length ? 5 : 0) || item.reserved.salvage !== (participants.length ? 1 : 0)) fail('Invalid active material');
+    validateRates(world, item);
     reservedTimber += item.reserved.timber; reservedSalvage += item.reserved.salvage;
   }
   if (outputs !== world.outputs || world.spent.timber !== outputs * 5 || world.spent.salvage !== outputs || world.spent.toolBlank !== crafted || world.stock.toolBlank !== (world.setup.toolArrival === 1 ? 1 : 0) - crafted || world.stock.timber + world.spent.timber + reservedTimber !== 5 * world.setup.items || world.stock.salvage + world.spent.salvage + reservedSalvage !== world.setup.items) fail('Resource/output conservation mismatch');
