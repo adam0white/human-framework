@@ -1,6 +1,6 @@
-# The Two Voices: the human playtester, 2026-11-01
+# The Two Voices: human playtester, 2026-11-01
 
-the human playtester. Played on the owner’s computer on 2026-11-01; intake dated 2026-11-03. These are historical builds, not a new panel round or a test of the current deployment. Viewport dimensions were not recorded. There is no phone session or same-tester retest claimed here.
+Human playtester. Played on the owner’s computer on 2026-11-01; intake dated 2026-11-03. These are historical builds, not a new panel round or a test of the current deployment. Viewport dimensions were not recorded. There is no phone session or same-tester retest claimed here.
 
 The private recordings were transcribed with Workers AI Whisper, in two-minute ffmpeg PCM chunks, through the shared admission and dollar caps. The recordings mix Turkish, English and background speech. **Audio excerpts below copy the machine transcript exactly; they are provisional, not manually verified verbatim speech. The transcript does not identify speakers.** They are game-related conversation from the reported play session; individual lines cannot yet be attributed confidently to the human playtester. Translations are coordinator translations. Garbled passages, unrelated conversation and personal details are omitted. Submitted feedback is distinguished from audio. Raw audio, complete transcripts, browser identity and payloads remain private.
 
