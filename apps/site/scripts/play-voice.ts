@@ -23,6 +23,7 @@
 
 import './package-identity.ts';
 
+import { randomInt } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { FRAMEWORK_PACKAGE_VERSION as FRAMEWORK_VERSION, makePlaytestFile } from '../src/shared/playtest.ts';
 import {
@@ -828,7 +829,7 @@ async function command(words: string[]): Promise<number> {
       break;
     case 'replay':
     case 'new-town':
-      start(cmd === 'replay' ? g().seed : 1 + Math.floor(Math.random() * 1_000_000));
+      start(cmd === 'replay' ? g().seed : randomInt(1, 1_000_001));
       screen(false);
       return 0;
     case 'export': {

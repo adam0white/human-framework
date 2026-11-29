@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parse } from '@babel/parser';
+import { undefinedTerm } from './lab-plain-english-terms.ts';
 
 const args = process.argv.slice(2);
 const option = (key: string) => {
@@ -90,12 +91,7 @@ for (const file of files) {
       })
     )
       flags.push('possible-fragment');
-    for (const term of terms)
-      if (
-        new RegExp(`\\b${term}\\b`, 'i').test(text) &&
-        !new RegExp(`\\b${term} (?:is|means|lets|keeps|records)\\b`, 'i').test(text)
-      )
-        flags.push(`check-term:${term}`);
+    for (const term of terms) if (undefinedTerm(text, term)) flags.push(`check-term:${term}`);
     rows.push({ file, line: source.slice(0, offset).split('\n').length, text, flags });
   };
   if (file.endsWith('.html')) {

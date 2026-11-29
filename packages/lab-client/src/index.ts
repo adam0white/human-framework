@@ -180,10 +180,19 @@ export function errorLabel(error: unknown, file?: string, line?: number, col?: n
   return /^[\w.-]{1,60}$/.test(base) && line ? `${name} at ${base}:${line}:${col ?? 0}` : name;
 }
 
-/** A random session id: 16 base-36 characters from crypto.getRandomValues. Not derived from the device. */
+const BASE36 = '0123456789abcdefghijklmnopqrstuvwxyz';
+/**
+ * A random session id: 16 base-36 characters from crypto.getRandomValues. Not derived from the device.
+ * Each character takes the low 6 bits of a byte and rejects values of 36 or more, so all 36 are equally likely.
+ */
 export function newSessionId(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(16));
-  return [...bytes].map((b) => (b % 36).toString(36)).join('');
+  let id = '';
+  while (id.length < 16)
+    for (const b of crypto.getRandomValues(new Uint8Array(32))) {
+      const index = b & 63;
+      if (index < 36 && id.length < 16) id += BASE36[index];
+    }
+  return id;
 }
 
 function storage(kind: 'sessionStorage' | 'localStorage'): Storage | undefined {
