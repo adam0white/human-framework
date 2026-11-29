@@ -36,7 +36,8 @@
     "enabled": true,
     "redact_query_string": true,
     "logs": { "enabled": true, "invocation_logs": true, "head_sampling_rate": 1 },
-    "traces": { "enabled": true, "head_sampling_rate": 0.1 },
+    // Every request traced while traffic is low (owner, 2026-11-29); lower it when traffic grows.
+    "traces": { "enabled": true, "head_sampling_rate": 1 },
     "issues": { "enabled": true }
   }
 }

@@ -295,6 +295,28 @@ describe('linked lab records', () => {
     }
   });
 
+  it('logs a failed store with its route and error, and no ids', async () => {
+    const { env, post } = setup();
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const get = env.LAB.get;
+    env.LAB.get = async (key) => {
+      if (key.startsWith('private/linked-capacity/'))
+        throw new Error(`get ${key} ${'b'.repeat(32)}: We encountered an internal error. (10001)`);
+      return get(key);
+    };
+    try {
+      const response = await post(envelope(), { Origin: 'https://play.adamwhite.work' });
+      expect(response.status).toBe(500);
+      expect(error).toHaveBeenCalledTimes(1);
+      const line = String(error.mock.calls[0]?.[0]);
+      expect(JSON.parse(line)).toMatchObject({ lab: 'post-failed', route: '/lab/api/linked', name: 'Error' });
+      expect(line).toContain('internal error');
+      expect(line).not.toContain('b'.repeat(32));
+    } finally {
+      error.mockRestore();
+    }
+  });
+
   it('validates identities, dates, chunks and structural bounds before accepting payloads', () => {
     const now = Date.now();
     expect(parseLinked(JSON.stringify(envelope()), now).ok).toBe(true);
