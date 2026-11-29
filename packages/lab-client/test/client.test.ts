@@ -473,6 +473,15 @@ describe('linked lab client', () => {
     await waitFor(2);
     expect(envelopes[1]).not.toHaveProperty('name');
   });
+  it('draws session id characters without modulo bias', () => {
+    // 36 would wrap to '0' under `% 36`; rejection drops it, so only the 35s ('z') survive.
+    vi.spyOn(crypto, 'getRandomValues').mockImplementation((array) => {
+      if (array instanceof Uint8Array) for (let i = 0; i < array.length; i++) array[i] = i % 2 ? 36 : 35;
+      return array;
+    });
+    expect(newSessionId()).toBe('z'.repeat(16));
+    vi.restoreAllMocks();
+  });
   it('uses only random ids and coarse viewport classes', () => {
     expect(newSessionId()).toMatch(/^[a-z0-9]{16}$/);
     expect([360, 412, 768, 1440].map(viewportClass)).toEqual(['phone', 'phone', 'tablet', 'desktop']);
