@@ -69,7 +69,8 @@ export const nameOfVoice = (id: string): string => VOICE_META[id as VoiceId]?.na
  * fact about a proposition ("says halil:should:see-doctor is so") is internal and gives undefined.
  */
 export function toldLine(summary: string, names: Readonly<Record<string, string>>): string | undefined {
-  if (/says \S*:\S* is/.test(summary)) return undefined;
+  // `[^\s:]*` cannot overlap the colon, so a long run of colons is read once (CodeQL js/polynomial-redos).
+  if (/says [^\s:]*:\S* is/.test(summary)) return undefined;
   const named = summary.replace(/\b[a-z]+\b/g, (w) => names[w] ?? w);
   const advice = named.replace(
     / says I should (\S+)$/,

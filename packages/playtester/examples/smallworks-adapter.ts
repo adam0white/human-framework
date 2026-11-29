@@ -33,6 +33,7 @@
  */
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { leadThenTail } from '../adapters/text-match.ts';
 import type { GameAdapter, Observation, PlayAction, PlayEvent } from '../src/index.ts';
 
 type TC = 'bench' | 'movement' | 'load';
@@ -627,8 +628,7 @@ export class SmallWorksAdapter implements GameAdapter {
       )
     )
       out.add('bench');
-    if (/when carried, it (goes dark|stays dim)|[Cc]arry it .* goes dark|carried/.test(d))
-      out.add('movement');
+    if (/carried/.test(d) || leadThenTail(d, /[Cc]arry it /, ' goes dark')) out.add('movement');
     if (
       /While working, it stays (dark|dim)|through the grille, (there is no|the airflow falls)|driving the figures, the melody (stops|runs)|filter|fades/.test(
         d,
