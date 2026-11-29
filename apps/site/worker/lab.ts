@@ -477,6 +477,18 @@ export function refusedLinked(error: string, text: string): void {
     console.error(new Error('Lab refused a record for a game it does not list (see LAB_PROTOTYPES)'));
 }
 
+/**
+ * Makes a failed lab POST visible in Workers Logs: the route, the error's name and its message, with any
+ * 32-hex id (player, session, run, record) replaced, so a binding error that quotes an object key logs no id.
+ */
+export function postFailed(route: string, err: unknown): void {
+  const name = err instanceof Error ? err.name : typeof err;
+  const message = (err instanceof Error ? err.message : String(err))
+    .replace(/[0-9a-f]{32}/gi, '<id>')
+    .slice(0, 300);
+  console.error(JSON.stringify({ lab: 'post-failed', route, name, message }));
+}
+
 async function postLinked(req: Request, env: Env, origin: string | null): Promise<Response> {
   if (
     !(await env.EVENTS_LIMIT.limit({ key: limitKey(req, 'linked') })).success ||
@@ -954,7 +966,8 @@ export default {
         return url.pathname === '/lab/api/events'
           ? await postEvents(req, env, origin)
           : await postRun(req, env, origin, ctx);
-      } catch {
+      } catch (err) {
+        postFailed(url.pathname, err);
         return reply(500, { error: 'The notebook could not store this.' }, origin);
       }
     }
