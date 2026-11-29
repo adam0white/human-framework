@@ -1,6 +1,6 @@
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { describe, expect, it, vi } from 'vitest';
-import worker, { cleanupLinked, type Env } from '../../worker/lab.ts';
+import worker, { casWait, cleanupLinked, type Env } from '../../worker/lab.ts';
 import { dayOf } from './core.ts';
 import { LINKED_LIMITS, linkedKey, parseLinked } from './linked.ts';
 
@@ -105,7 +105,9 @@ describe('prototype records', () => {
   });
 });
 
-function setup() {
+/** `delay` models R2 latency: each get and put waits before it reads or compares the stored etag. */
+function setup(delay = { get: 0, put: 0 }) {
+  const wait = (ms: number) => (ms ? new Promise((done) => setTimeout(done, ms)) : Promise.resolve());
   const store = new Map<
     string,
     { bytes: Uint8Array; etag: string; customMetadata?: Record<string, string> }
@@ -127,8 +129,12 @@ function setup() {
   };
   const env: Env = {
     LAB: {
-      get: async (key) => object(key),
+      get: async (key) => {
+        await wait(delay.get);
+        return object(key);
+      },
       put: async (key, value, options) => {
+        await wait(delay.put);
         const old = store.get(key);
         if (options?.onlyIf?.etagDoesNotMatch === '*' && old) return null;
         if (options?.onlyIf?.etagMatches && options.onlyIf.etagMatches !== old?.etag) return null;
@@ -407,6 +413,71 @@ describe('linked lab records', () => {
     ]);
   });
 
+  it('stores a burst of 12 linked records from one page against slow R2 without a busy refusal', async () => {
+    const { store, post } = setup({ get: 20, put: 30 });
+    const ids = Array.from({ length: 12 }, (_, i) => (i + 1).toString(16).padStart(32, '0'));
+    const answers = await Promise.all(ids.map((id) => post(envelope({ id }))));
+    const outcomes = await Promise.all(
+      answers.map(async (response) =>
+        response.status === 200 ? 200 : `${response.status} ${(await response.json()).code}`,
+      ),
+    );
+    expect(outcomes).toEqual(ids.map(() => 200));
+    const day = dayOf(Date.now());
+    const read = (key: string) => JSON.parse(new TextDecoder().decode(required(store.get(key)).bytes));
+    expect(Object.keys(read(`private/linked-capacity/${day}.json`).records)).toHaveLength(12);
+    expect(read(`private/linked-index/${day}.json`).records).toHaveLength(12);
+    expect(read('private/linked-index.json').days).toEqual([day]);
+  });
+
+  it('stops retrying a busy counter at the request deadline when R2 is slow', async () => {
+    let t = Date.parse('2026-11-29T13:14:00Z');
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => t);
+    const sleep = vi.spyOn(casWait, 'sleep').mockImplementation(async (ms) => {
+      t += ms;
+    });
+    try {
+      const { env, post } = setup();
+      const budgetKey = 'private/linked-capacity/2026-11-29.json';
+      let attempts = 0;
+      const put = env.LAB.put;
+      env.LAB.put = async (key, value, options) => {
+        if (key !== budgetKey) return put(key, value, options);
+        attempts++;
+        t += 4000; // one slow refused put
+        return null;
+      };
+      const busy = await post(envelope());
+      expect(busy.status).toBe(503);
+      expect(await busy.json()).toMatchObject({ code: 'capacity_busy' });
+      // 15 s budget at about 4.1 s per round: the fifth attempt would start after the deadline.
+      expect(attempts).toBe(4);
+    } finally {
+      sleep.mockRestore();
+      clock.mockRestore();
+    }
+  });
+
+  it('writes the directory of receipt days only when it changes', async () => {
+    const { env, store, post } = setup();
+    const directory = 'private/linked-index.json';
+    let writes = 0;
+    const put = env.LAB.put;
+    env.LAB.put = async (key, value, options) => {
+      if (key === directory) writes++;
+      return put(key, value, options);
+    };
+    const day = dayOf(Date.now());
+    expect((await post(envelope())).status).toBe(200);
+    expect(writes).toBe(1);
+    expect((await post(envelope({ id: 'e'.repeat(32) }))).status).toBe(200);
+    expect(writes).toBe(1);
+    await put(directory, JSON.stringify({ v: 2, days: ['2020-01-01', day] }));
+    expect((await post(envelope({ id: 'f'.repeat(32) }))).status).toBe(200);
+    expect(writes).toBe(2);
+    expect(JSON.parse(new TextDecoder().decode(required(store.get(directory)).bytes)).days).toEqual([day]);
+  });
+
   it('enforces receipt-day bytes even for backdated data and retains accepted retries', async () => {
     const { store, env, post } = setup();
     const record = envelope();
@@ -445,6 +516,7 @@ describe('linked lab records', () => {
       // A receipt already stored is acknowledged even when today's admission budget is full.
       expect((await post(envelope())).status).toBe(200);
       store.delete(budgetKey);
+      vi.spyOn(casWait, 'sleep').mockResolvedValue();
       const put = env.LAB.put;
       env.LAB.put = async (key, value, options) => (key === budgetKey ? null : put(key, value, options));
       const busy = await post(envelope({ id: 'f'.repeat(32) }));
@@ -454,18 +526,25 @@ describe('linked lab records', () => {
       expect([...store.keys()].filter((key) => key.startsWith('linked/'))).toHaveLength(1);
     } finally {
       clock.mockRestore();
+      vi.restoreAllMocks();
     }
   });
 
   it('returns a short retry delay when linked index or directory CAS is busy', async () => {
-    for (const prefix of ['private/linked-index/', 'private/linked-index.json']) {
-      const { env, post } = setup();
-      const put = env.LAB.put;
-      env.LAB.put = async (key, value, options) => (key.startsWith(prefix) ? null : put(key, value, options));
-      const busy = await post(envelope());
-      expect(busy.status).toBe(503);
-      expect(await busy.json()).toMatchObject({ code: 'capacity_busy' });
-      expect(busy.headers.get('Retry-After')).toBe('1');
+    const sleep = vi.spyOn(casWait, 'sleep').mockResolvedValue();
+    try {
+      for (const prefix of ['private/linked-index/', 'private/linked-index.json']) {
+        const { env, post } = setup();
+        const put = env.LAB.put;
+        env.LAB.put = async (key, value, options) =>
+          key.startsWith(prefix) ? null : put(key, value, options);
+        const busy = await post(envelope());
+        expect(busy.status).toBe(503);
+        expect(await busy.json()).toMatchObject({ code: 'capacity_busy' });
+        expect(busy.headers.get('Retry-After')).toBe('1');
+      }
+    } finally {
+      sleep.mockRestore();
     }
   });
 

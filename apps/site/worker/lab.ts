@@ -200,6 +200,7 @@ const limitKey = (req: Request, route: string) =>
   `${route}:${addressKey(req.headers.get('CF-Connecting-IP') ?? 'unknown')}`;
 
 async function postEvents(req: Request, env: Env, origin: string | null): Promise<Response> {
+  const deadline = Date.now() + CAS_BUDGET_MS;
   if (!(await env.EVENTS_LIMIT.limit({ key: limitKey(req, 'ev') })).success) return reply(429, null, origin);
   if (!(await env.EVENTS_ALL.limit({ key: 'all' })).success) return reply(429, null, origin);
   const bytes = await readCapped(req.body, LIMITS.batchBytes);
@@ -214,6 +215,7 @@ async function postEvents(req: Request, env: Env, origin: string | null): Promis
       `private/event-capacity/${hour.slice(0, 10)}.json`,
       keys.dayPrefix(hour.slice(0, 10)),
       EVENT_BATCHES_PER_DAY,
+      deadline,
     ))
   ) {
     return reply(503, { error: 'Event capacity is full or busy for today.' }, origin);
@@ -225,13 +227,46 @@ async function postEvents(req: Request, env: Env, origin: string | null): Promis
   return reply(204, null, origin);
 }
 
+/**
+ * R2 compare-and-swap retries (games issue 518). A burst of linked records from one page races the same small
+ * counters; with no wait between attempts every loser retries in lockstep, one contender wins per round, and the
+ * last of a burst larger than the attempt cap is refused. Between failed conditional puts a contender waits a random
+ * 50 ms up to a ceiling that doubles from 100 ms to 400 ms, so contenders spread out. A loop stops after
+ * CAS_ATTEMPTS, or before a wait that would pass its deadline: one deadline per request, set when the handler starts
+ * and shared by every loop in it. Past the deadline each later loop makes one attempt and no wait, so a linked POST
+ * ends after the budget plus a few single R2 calls (record put, index, directory, event projection), inside the kit
+ * client's 30 s send timer (games experiments/kit/lab.js `deliver`). Backoff spreads contenders; it cannot raise one
+ * key's commit rate above one per get+put round trip, so a burst larger than budget / round trip still gets 503.
+ */
+const CAS_ATTEMPTS = 16;
+const CAS_BUDGET_MS = 15_000;
+export const casWait = {
+  /** Replaced in tests that refuse every put, so they do not sleep through the backoff. */
+  sleep: (ms: number) => new Promise<void>((done) => setTimeout(done, ms)),
+};
+/** False when no attempt is left in the loop or the request's deadline is too close; otherwise waits, then true. */
+async function casRetry(attempt: number, deadline: number): Promise<boolean> {
+  if (attempt + 1 >= CAS_ATTEMPTS) return false;
+  const ceiling = Math.min(400, 100 * 2 ** attempt);
+  const ms = 50 + Math.floor(Math.random() * (ceiling - 50));
+  if (Date.now() + ms > deadline) return false;
+  await casWait.sleep(ms);
+  return true;
+}
+
 /** At most 200 successful reservations per UTC day. Failed stores consume their reservation.
  * R2 conditional writes serialize this small counter without a database or Durable Object.
  * Existing pre-counter runs seed the first counter; admissions under an older deployment are outside it.
  */
 const RUNS_PER_DAY = 200;
-async function reserveCapacity(env: Env, key: string, prefix: string, max: number): Promise<boolean> {
-  for (let attempt = 0; attempt < 8; attempt++) {
+async function reserveCapacity(
+  env: Env,
+  key: string,
+  prefix: string,
+  max: number,
+  deadline: number,
+): Promise<boolean> {
+  for (let attempt = 0; ; attempt++) {
     const current = await env.LAB.get(key);
     let used = current ? (await current.json<{ used: number }>()).used : 0;
     if (!current) {
@@ -251,11 +286,12 @@ async function reserveCapacity(env: Env, key: string, prefix: string, max: numbe
       httpMetadata: { contentType: 'application/json' },
     });
     if (saved) return true;
+    if (!(await casRetry(attempt, deadline))) return false;
   }
-  return false;
 }
 
 async function postRun(req: Request, env: Env, origin: string | null, ctx: Ctx): Promise<Response> {
+  const deadline = Date.now() + CAS_BUDGET_MS;
   if (!(await env.RUNS_LIMIT.limit({ key: limitKey(req, 'run') })).success) {
     return reply(429, { error: 'Too many runs at once. Try again in a minute.' }, origin);
   }
@@ -284,7 +320,13 @@ async function postRun(req: Request, env: Env, origin: string | null, ctx: Ctx):
   if (!parsed.ok) return reply(400, { error: parsed.error }, origin);
   const now = Date.now();
   if (
-    !(await reserveCapacity(env, `private/capacity/${dayOf(now)}.json`, `runs/${dayOf(now)}/`, RUNS_PER_DAY))
+    !(await reserveCapacity(
+      env,
+      `private/capacity/${dayOf(now)}.json`,
+      `runs/${dayOf(now)}/`,
+      RUNS_PER_DAY,
+      deadline,
+    ))
   )
     return reply(503, { error: 'The notebook is full or busy. Try again later.' }, origin);
   const id = runId(crypto.getRandomValues(new Uint8Array(10)));
@@ -311,6 +353,7 @@ async function postRun(req: Request, env: Env, origin: string | null, ctx: Ctx):
       stored.byteLength,
       'private/run-byte-capacity',
       8 * 1024 * 1024,
+      deadline,
     )) !== 'ok'
   )
     return reply(503, { error: 'The notebook byte budget is full or busy today.' }, origin);
@@ -336,9 +379,10 @@ async function reserveLinked(
   size: number,
   prefix = 'private/linked-capacity',
   maxBytes: number = LINKED_LIMITS.dailyBytes,
+  deadline = Date.now() + CAS_BUDGET_MS,
 ): Promise<'ok' | 'daily_capacity' | 'capacity_busy' | 'capacity_unavailable'> {
   const path = `${prefix}/${day}.json`;
-  for (let attempt = 0; attempt < 8; attempt++) {
+  for (let attempt = 0; ; attempt++) {
     const body = await env.LAB.get(path);
     const state = body
       ? await body.json<{ bytes: number; records: Record<string, number> }>()
@@ -362,13 +406,18 @@ async function reserveLinked(
       },
     );
     if (saved) return 'ok';
+    if (!(await casRetry(attempt, deadline))) return 'capacity_busy';
   }
-  return 'capacity_busy';
 }
 
-async function indexLinked(env: Env, day: string, entry: LinkedMeta): Promise<boolean> {
+async function indexLinked(
+  env: Env,
+  day: string,
+  entry: LinkedMeta,
+  deadline = Date.now() + CAS_BUDGET_MS,
+): Promise<boolean> {
   const key = linkedIndexKey(day);
-  for (let attempt = 0; attempt < 8; attempt++) {
+  for (let attempt = 0; ; attempt++) {
     const body = await env.LAB.get(key);
     const old = body ? (await body.json<{ records: LinkedMeta[] }>()).records : [];
     if (old.some((r) => r.key === entry.key)) return true;
@@ -378,20 +427,28 @@ async function indexLinked(env: Env, day: string, entry: LinkedMeta): Promise<bo
       httpMetadata: { contentType: 'application/json' },
     });
     if (saved) return true;
+    if (!(await casRetry(attempt, deadline))) return false;
   }
-  return false;
 }
 
-/** CAS unions actual receipt days so the inbox never tries empty calendar manifests. */
-async function linkedDirectory(env: Env, now: number, day?: string): Promise<boolean> {
+/** CAS unions actual receipt days so the inbox never tries empty calendar manifests. When the stored list already
+ * equals the result (the day is listed and nothing has expired), there is nothing to write: most POSTs only read it. */
+async function linkedDirectory(
+  env: Env,
+  now: number,
+  day?: string,
+  deadline = Date.now() + CAS_BUDGET_MS,
+): Promise<boolean> {
   const key = 'private/linked-index.json';
-  for (let attempt = 0; attempt < 8; attempt++) {
+  for (let attempt = 0; ; attempt++) {
     const body = await env.LAB.get(key);
     const old = body ? (await body.json<{ days: string[] }>()).days : [];
     const oldest = dayOf(now - 180 * 86400000);
     const days = [...new Set([...old, ...(day ? [day] : [])])]
       .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d) && d >= oldest)
       .sort();
+    if (body && Array.isArray(old) && old.length === days.length && old.every((d, i) => d === days[i]))
+      return true;
     if (
       await env.LAB.put(key, JSON.stringify({ v: 2, days }), {
         onlyIf: body ? { etagMatches: body.etag } : { etagDoesNotMatch: '*' },
@@ -399,11 +456,16 @@ async function linkedDirectory(env: Env, now: number, day?: string): Promise<boo
       })
     )
       return true;
+    if (!(await casRetry(attempt, deadline))) return false;
   }
-  return false;
 }
 
-async function projectLinkedEvents(env: Env, record: LinkedEnvelope, receiptDay: string): Promise<boolean> {
+async function projectLinkedEvents(
+  env: Env,
+  record: LinkedEnvelope,
+  receiptDay: string,
+  deadline: number,
+): Promise<boolean> {
   if (record.kind !== 'events' || receiptDay < dayOf(Date.now() - 86400000)) return true;
   const key = keys.batch(`${receiptDay}T00`, `linked-${record.player}-${record.id}`);
   if (await env.LAB.get(key)) return true;
@@ -413,6 +475,7 @@ async function projectLinkedEvents(env: Env, record: LinkedEnvelope, receiptDay:
       `private/event-capacity/${receiptDay}.json`,
       keys.dayPrefix(receiptDay),
       EVENT_BATCHES_PER_DAY,
+      deadline,
     ))
   )
     return false;
@@ -490,6 +553,7 @@ export function postFailed(route: string, err: unknown): void {
 }
 
 async function postLinked(req: Request, env: Env, origin: string | null): Promise<Response> {
+  const deadline = Date.now() + CAS_BUDGET_MS;
   if (
     !(await env.EVENTS_LIMIT.limit({ key: limitKey(req, 'linked') })).success ||
     !(await env.EVENTS_ALL.limit({ key: 'linked' })).success
@@ -539,7 +603,7 @@ async function postLinked(req: Request, env: Env, origin: string | null): Promis
       new Blob([canonical]).stream().pipeThrough(new CompressionStream('gzip')),
     ).arrayBuffer();
     const day = dayOf(now);
-    const admission = await reserveLinked(env, day, key, stored.byteLength);
+    const admission = await reserveLinked(env, day, key, stored.byteLength, undefined, undefined, deadline);
     if (admission !== 'ok') return linkedAdmissionReply(admission, origin, now);
     const result = await env.LAB.put(key, stored, {
       onlyIf: { etagDoesNotMatch: '*' },
@@ -565,16 +629,22 @@ async function postLinked(req: Request, env: Env, origin: string | null): Promis
   if (!indexDay || !/^\d{4}-\d{2}-\d{2}$/.test(indexDay)) return reply(503, null, origin);
   const { data: _data, v: _v, privacyOverride: _override, ...fields } = record;
   if (
-    !(await indexLinked(env, indexDay, {
-      ...fields,
-      at: Number(object.customMetadata.at),
-      key,
-      size: object.size,
-    }))
+    !(await indexLinked(
+      env,
+      indexDay,
+      {
+        ...fields,
+        at: Number(object.customMetadata.at),
+        key,
+        size: object.size,
+      },
+      deadline,
+    ))
   )
     return linkedAdmissionReply('capacity_busy', origin, now);
-  if (!(await linkedDirectory(env, now, indexDay))) return linkedAdmissionReply('capacity_busy', origin, now);
-  if (!(await projectLinkedEvents(env, record, indexDay)))
+  if (!(await linkedDirectory(env, now, indexDay, deadline)))
+    return linkedAdmissionReply('capacity_busy', origin, now);
+  if (!(await projectLinkedEvents(env, record, indexDay, deadline)))
     return reply(503, { error: 'Event storage is full or busy today.' }, origin);
   return reply(200, { ok: true, id: record.id }, origin);
 }
