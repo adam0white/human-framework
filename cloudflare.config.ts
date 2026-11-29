@@ -19,7 +19,8 @@ export default defineConfig({
       enabled: true,
       redactQueryString: true,
       logs: { enabled: true, invocationLogs: true, headSamplingRate: 1 },
-      traces: { enabled: true, headSamplingRate: 0.1 },
+      // Every request traced while traffic is low (owner, 2026-11-29); lower it when traffic grows.
+      traces: { enabled: true, headSamplingRate: 1 },
       issues: { enabled: true },
     },
     // Static assets come from apps/site/dist through Vite's publicDir (vite.config.ts).
