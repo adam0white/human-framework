@@ -55,6 +55,7 @@
  */
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { leadThenTail } from '../adapters/text-match.ts';
 import type { GameAdapter, Observation, PlayAction, PlayEvent } from '../src/index.ts';
 
 type Verdict = 'assented' | 'complied' | 'deferred' | 'modified' | 'refused' | 'commanded';
@@ -367,7 +368,10 @@ export class NeighboursAdapter implements GameAdapter {
         else if (/^You set off to /.test(t)) mk('work-started', 0, 0.3, ['work:', 'pledge:']);
         else if (/passed with no hour recorded/.test(t)) mk('pledge-lapsed', -0.6, 0.85);
         else if (/no longer stands/.test(t)) mk('pledge-released', -0.15, 0.5);
-        else if (/promise to .* stood|your promise now stands|waits on what they do/.test(t))
+        else if (
+          /your promise now stands|waits on what they do/.test(t) ||
+          leadThenTail(t, /promise to /, ' stood')
+        )
           mk('pledge', 0.1, 0.5);
         else if (/^You (asked|urged|promised|took up|were back)|answered: |chose to /.test(t))
           continue; // replies: above
