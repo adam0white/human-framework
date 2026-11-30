@@ -47,7 +47,7 @@
   "devDependencies": {
     "@babel/parser": "8.1.0",
     "@biomejs/biome": "2.6.5",
-    "@cloudflare/vite-plugin": "2.0.0-rc.1",
+    "@cloudflare/vite-plugin": "2.0.0-rc.4",
     "@types/node": "26.6.6",
     "cf": "1.0.0-rc.1",
     "happy-dom": "21.0.4",
