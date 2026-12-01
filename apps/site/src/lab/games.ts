@@ -56,6 +56,8 @@ export const LAB_PROTOTYPES: readonly string[] = [
   'kitchen',
   // Two Advisors (`experiments/advisors/`): a faith-inspired season of delayed consequences.
   'advisors',
+  // Body Defence (`experiments/defence/`): immune cells against microbes, tower defence in tissue.
+  'defence',
 ];
 /** Every game id the lab accepts records for. */
 export const LAB_GAME_IDS: ReadonlySet<string> = new Set([...LAB_GAMES.map((g) => g.id), ...LAB_PROTOTYPES]);
