@@ -2,8 +2,8 @@
 
 ## Reporting a vulnerability
 
-Report vulnerabilities privately through GitHub's private vulnerability reporting:
-[Security → Report a vulnerability](https://github.com/adam0white/human-framework/security/advisories/new).
+Report vulnerabilities privately through GitHub's private vulnerability reporting: open this repository's
+**Security** tab and choose [Report a vulnerability](https://github.com/adam0white/human-framework/security/advisories/new).
 Please do not open a public issue for a security problem.
 
 Include what you found, how to reproduce it, and what an attacker could do with it. The project is maintained
