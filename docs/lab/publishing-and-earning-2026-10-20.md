@@ -56,7 +56,7 @@ Rules for every option: no ads during play, no loot boxes, gacha, random paid re
 
 Revised after the Codex review below: employment terms come first, and real players before any premium work.
 
-1. **By 2026-10-24 (owner): settle employment terms and set a ceiling.** Read the signed Othram agreement for invention assignment, moonlighting and disclosure terms; get a written carve-out from David if it is ambiguous. Set a monthly time and cash ceiling for this work. No money flows before this step.
+1. **By 2026-10-24 (owner): settle employment terms and set a ceiling.** Read the signed employment agreement for invention assignment, moonlighting and disclosure terms; get a written carve-out from the employer if it is ambiguous. Set a monthly time and cash ceiling for this work. No money flows before this step.
 2. **By 2026-11-03: one game on itch.io, free with pay-what-you-want, plus 20 real players.** The Night Watch first (owner-accepted). Agents prepare the zip, page text, screenshots and a GIF locally; the owner creates the account and presses publish. Check fullscreen, wake lock, saves, playtest export and telemetry inside itch's iframe. Make one targeted community post (a subreddit for slow simulation games) and gather 20 independent players; observe understanding, voluntary replay and quit points, and compare them with the simulated cohort (game-lab idea #4). Add a quiet Ko-fi link to the end screen. A "Show HN" for HF itself can go in the same week; it tells the framework story, not a sales pitch.
 3. **By 2026-12-03: 30-day review, then decide on a premium version.** Fund a premium "full" Night Watch or Pass (itch first, Steam later) only if behaviour and purchases justify it (rough bar, **assumed**: voluntary replays from several outsiders and some paid PWYW). Otherwise keep the games free and record the result in docs/findings.md.
 
@@ -66,7 +66,7 @@ Portals, Steam and app stores wait until step 3 says yes. A devlog posts on rele
 
 Agents create no accounts and publish nothing. The owner decides:
 
-1. **Employment check first.** Othram employment terms may cover side projects, IP and outside income (**assumed**; unknown). Confirm with the employer agreement, or with David, before any money flows.
+1. **Employment check first.** Employment terms may cover side projects, IP and outside income (**assumed**; unknown). Confirm with the employer agreement, or with the employer, before any money flows.
 2. **Seller identity.** Sell as Adam White personally, or form an LLC. Legal name and address appear on store pages, payouts and tax forms (Steam and app stores show them publicly; itch less so, **assumed**).
 3. **Taxes.** US W-9 for each platform; income is self-employment income (**assumed**; ask a tax adviser). Sales tax/VAT is handled by itch, Steam and the app stores as marketplace facilitators (**assumed**), but not by a direct Ko-fi or own-site sale.
 4. **Accounts and payments.** Which accounts to open (itch, Ko-fi, later Steamworks, Google/Apple), which payout method (PayPal, Stripe, bank), and who owns the credentials (owner only).
@@ -80,7 +80,7 @@ Codex (`codex exec`, read-only) reviewed the brief. Its main points, and what ch
 
 - "The plan risks confusing distribution with demand." Eleven games show production capacity, not an audience; simulated playtesters cannot establish demand. **Adopted:** step 2 now requires 20 independent real players.
 - Budget **$0 at first**. Its illustrative, assumed numbers: PWYW about $50/month (1,000 players × 1% × $5); supporters about $100/month (20 × $5); a finished premium game about $1,000 gross (100 × $10); portal ads about $300 per 100,000 monetized impressions. **Adopted** as the planning baseline; sponsorship is budgeted at zero.
-- Employment ownership comes first: Othram's terms are unknown, and personal time and hardware do not settle ownership. **Adopted** as step 1.
+- Employment ownership comes first: the employer.s terms are unknown, and personal time and hardware do not settle ownership. **Adopted** as step 1.
 - Steam is premature; the larger cost is packaging, testing, store assets and support, multiplied per game. App-store web wrappers face Apple's [minimum-functionality review](https://developer.apple.com/app-store/review/guidelines/#minimum-functionality). **Agreed.**
 - CrazyGames' Basic Launch earns nothing; money requires Full Launch with their SDK ([requirements](https://docs.crazygames.com/requirements/intro/)). Poki weighs advertiser comfort ([content guide](https://developers.poki.com/guide/content-player-safety)), so quiet faith scenes may need edits; whether that fits the owner's values is an owner call. **Recorded**; portals are one-game experiments at most.
 - MIT gives HF licensing no scarcity; sell support, integration or additional products. **Agreed.**
