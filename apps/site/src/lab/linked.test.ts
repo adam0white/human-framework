@@ -667,3 +667,75 @@ describe('event capacity shared with the anonymous endpoint (security review 202
     expect(res.status).toBe(200);
   });
 });
+
+describe('linked event records once the day event capacity is full (security review 2026-12-01)', () => {
+  const eventsRecord = (id: string) => {
+    const at = Date.now();
+    return envelope({
+      id,
+      game: 'lantern',
+      kind: 'events',
+      at,
+      data: {
+        vp: 'phone',
+        started: at - 500,
+        e: [
+          ['start', 0],
+          ['end', 500],
+        ],
+      },
+    });
+  };
+  it('stores the record and answers 200, so a full public tally cannot refuse honest records all day', async () => {
+    // One address at 30 linked records a minute fills the 1,000 shared batches in about 34 minutes. Before this
+    // change every later events record was stored and still answered 503, so clients retried it until UTC midnight.
+    const { env, store, post } = setup();
+    await env.LAB.put(`private/event-capacity/${dayOf(Date.now())}.json`, JSON.stringify({ used: 1000 }));
+    const record = eventsRecord('8'.repeat(32));
+    const res = await post(record, { Origin: 'https://play.adamwhite.work' });
+    expect(res.status).toBe(200);
+    expect(store.has(linkedKey(record as Parameters<typeof linkedKey>[0]))).toBe(true);
+    expect([...store.keys()].some((key) => key.startsWith('ev/'))).toBe(false);
+  });
+  it('still answers 503 when the capacity counter is only busy', async () => {
+    const sleep = vi.spyOn(casWait, 'sleep').mockResolvedValue();
+    try {
+      const { env, post } = setup();
+      const put = env.LAB.put;
+      env.LAB.put = async (key, value, options) =>
+        key.startsWith('private/event-capacity/') ? null : put(key, value, options);
+      const res = await post(eventsRecord('7'.repeat(32)), { Origin: 'https://play.adamwhite.work' });
+      expect(res.status).toBe(503);
+    } finally {
+      sleep.mockRestore();
+    }
+  });
+});
+
+it('linked retention still runs when an earlier cron step keeps failing', async () => {
+  const { env, store } = setup();
+  const now = Date.now();
+  const day = dayOf(now - 181 * 86400000);
+  const parsed = parseLinked(JSON.stringify(envelope()), now);
+  if (!parsed.ok) throw new Error('fixture');
+  const key = linkedKey(parsed.record);
+  await env.LAB.put(key, 'stored');
+  await env.LAB.put(
+    `private/linked-capacity/${day}.json`,
+    JSON.stringify({ bytes: 6, records: { [key]: 6 } }),
+  );
+  const list = env.LAB.list;
+  env.LAB.list = async (options) => {
+    if (options?.prefix === 'ev/') throw new Error('event scan failed');
+    return list(options);
+  };
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+  try {
+    const pending: Promise<unknown>[] = [];
+    await worker.scheduled({}, env, { waitUntil: (p) => pending.push(p) });
+    await Promise.all(pending);
+  } finally {
+    error.mockRestore();
+  }
+  expect(store.has(key)).toBe(false);
+});

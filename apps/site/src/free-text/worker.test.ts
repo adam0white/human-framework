@@ -42,17 +42,18 @@ function bucket(): Env['LAB'] {
 test('concurrent reservations preserve the daily and lifetime hard caps', async () => {
   const b = bucket();
   const results = await Promise.all(
-    Array.from({ length: 20 }, (_, i) => reserveTranslation(b, `browser${i}`, '2026-10-23')),
+    Array.from({ length: 20 }, (_, i) => reserveTranslation(b, `browser${i}`, '2026-10-23', `address${i}`)),
   );
   expect(results.filter(Boolean).length).toBeLessThanOrEqual(10);
   let total = results.filter(Boolean).length;
   for (let day = 24; day < 29; day++)
-    for (let i = 0; i < 10; i++) total += Number(await reserveTranslation(b, 'browser', `2026-10-${day}`));
+    for (let i = 0; i < 10; i++)
+      total += Number(await reserveTranslation(b, 'browser', `2026-10-${day}`, `address${i}`));
   expect(total).toBe(25);
 });
 test('invalid bodies and missing binding never invoke AI or reserve capacity', async () => {
   const env: TranslationEnv = { LAB: bucket() };
-  expect((await translate({ text: 'x' }, env)).status).toBe(400);
+  expect((await translate({ text: 'x' }, env, '192.0.2.1')).status).toBe(400);
   expect(
     (
       await translate(
@@ -62,11 +63,13 @@ test('invalid bodies and missing binding never invoke AI or reserve capacity', a
           acts: [{ id: 'rest', label: 'Rest' }],
         },
         env,
+        '192.0.2.1',
       )
     ).status,
   ).toBe(503);
-  for (let i = 0; i < 10; i++) expect(await reserveTranslation(env.LAB, 'browser', '2026-10-23')).toBe(true);
-  expect(await reserveTranslation(env.LAB, 'browser', '2026-10-23')).toBe(false);
+  for (let i = 0; i < 10; i++)
+    expect(await reserveTranslation(env.LAB, 'browser', '2026-10-23', `address${i}`)).toBe(true);
+  expect(await reserveTranslation(env.LAB, 'browser', '2026-10-23', 'address10')).toBe(false);
 });
 
 test('a provider error reserves the failed call and blocks subsequent inference', async () => {
@@ -83,9 +86,9 @@ test('a provider error reserves the failed call and blocks subsequent inference'
     browser: '00000000-0000-0000-0000-000000000000',
     acts: [{ id: 'rest', label: 'Rest' }],
   };
-  expect((await translate(input, env)).status).toBe(503);
-  expect((await translate(input, env)).status).toBe(429);
-  expect(await reserveTranslation(env.LAB, 'other', '2026-10-24')).toBe(false);
+  expect((await translate(input, env, '192.0.2.1')).status).toBe(503);
+  expect((await translate(input, env, '192.0.2.1')).status).toBe(429);
+  expect(await reserveTranslation(env.LAB, 'other', '2026-10-24', 'address')).toBe(false);
 });
 
 test('translator dispatch shares the scripts daily ceiling', async () => {
@@ -109,6 +112,7 @@ test('translator dispatch shares the scripts daily ceiling', async () => {
           acts: [{ id: 'rest', label: 'Rest' }],
         },
         env,
+        '192.0.2.1',
       )
     ).status,
   ).toBe(429);
@@ -140,6 +144,7 @@ test('Clairic must reserve against the new UTC day after a midnight Clef respons
             acts: [{ id: 'rest', label: 'Rest' }],
           },
           env,
+          '192.0.2.1',
         )
       ).status,
     ).toBe(429);
@@ -147,4 +152,72 @@ test('Clairic must reserve against the new UTC day after a midnight Clef respons
   } finally {
     vi.useRealTimers();
   }
+});
+
+// Security review 2026-12-01: the browser id is client-chosen, so one sender used to spend the whole daily 10
+// (and, over three days, the lifetime 25) by sending ten browser ids.
+test('one address cannot spend the whole daily allocation with fresh browser ids', async () => {
+  let calls = 0;
+  const env: TranslationEnv = {
+    LAB: bucket(),
+    AI: {
+      async run() {
+        calls++;
+        return {};
+      },
+    },
+  };
+  const request = (i: number) => ({
+    text: 'rest',
+    browser: `00000000-0000-0000-0000-${String(i).padStart(12, '0')}`,
+    acts: [{ id: 'rest', label: 'Rest' }],
+  });
+  let admitted = 0;
+  for (let i = 0; i < 10; i++)
+    if ((await translate(request(i), env, '203.0.113.7')).status === 200) admitted++;
+  expect(admitted).toBe(3);
+  expect(calls).toBe(6);
+  expect((await translate(request(11), env, '198.51.100.9')).status).toBe(200);
+  // The counter holds a coarse bucket of a salted hash, never the address.
+  const stored = await (await env.LAB.get('ai-budget/free-text-v1.json'))?.text();
+  expect(stored).not.toContain('203.0.113');
+  expect(stored).not.toContain('198.51.100');
+});
+
+test('a counter written before per-address limits keeps its lifetime count', async () => {
+  const env: TranslationEnv = { LAB: bucket() };
+  const day = '2026-12-01';
+  await env.LAB.put(
+    'ai-budget/free-text-v1.json',
+    JSON.stringify({ count: 24, day, daily: 2, browsers: { a: 2 } }),
+  );
+  expect(await reserveTranslation(env.LAB, 'b', day, 'x')).toBe(true);
+  expect(await reserveTranslation(env.LAB, 'c', day, 'y')).toBe(false);
+  const state = JSON.parse((await (await env.LAB.get('ai-budget/free-text-v1.json'))?.text()) ?? '{}');
+  expect(state.count).toBe(25);
+});
+
+test('text the host always refuses spends no reservation and no inference', async () => {
+  let calls = 0;
+  const env: TranslationEnv = {
+    LAB: bucket(),
+    AI: {
+      async run() {
+        calls++;
+        return {};
+      },
+    },
+  };
+  const result = await translate(
+    {
+      text: 'rest tomorrow',
+      browser: '00000000-0000-0000-0000-000000000000',
+      acts: [{ id: 'rest', label: 'Rest' }],
+    },
+    env,
+    '203.0.113.7',
+  );
+  expect(result).toEqual({ status: 200, body: { candidate: null } });
+  expect(calls).toBe(0);
+  expect(await env.LAB.get('ai-budget/free-text-v1.json')).toBeNull();
 });
