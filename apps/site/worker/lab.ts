@@ -196,6 +196,11 @@ function addressKey(ip: string): string {
     return 'unknown';
   }
 }
+/** Translation budget group: an IPv4 address, or an IPv6 /48, since one site or VPS commonly holds a whole /48. */
+function translationAddress(req: Request): string {
+  const key = addressKey(req.headers.get('CF-Connecting-IP') ?? 'unknown');
+  return key.endsWith('::/64') ? `${key.split(':').slice(0, 3).join(':')}::/48` : key;
+}
 const limitKey = (req: Request, route: string) =>
   `${route}:${addressKey(req.headers.get('CF-Connecting-IP') ?? 'unknown')}`;
 
@@ -210,13 +215,13 @@ async function postEvents(req: Request, env: Env, origin: string | null): Promis
   if (privacySignal(req.headers) && !parsed.batch.privacyOverride) return reply(204, null, origin);
   const hour = hourOf(Date.now());
   if (
-    !(await reserveCapacity(
+    (await reserveCapacity(
       env,
       `private/event-capacity/${hour.slice(0, 10)}.json`,
       keys.dayPrefix(hour.slice(0, 10)),
       ANONYMOUS_EVENT_BATCHES_PER_DAY,
       deadline,
-    ))
+    )) !== 'ok'
   ) {
     return reply(503, { error: 'Event capacity is full or busy for today.' }, origin);
   }
@@ -265,7 +270,7 @@ async function reserveCapacity(
   prefix: string,
   max: number,
   deadline: number,
-): Promise<boolean> {
+): Promise<'ok' | 'full' | 'busy'> {
   for (let attempt = 0; ; attempt++) {
     const current = await env.LAB.get(key);
     let used = current ? (await current.json<{ used: number }>()).used : 0;
@@ -278,15 +283,15 @@ async function reserveCapacity(
         cursor = page.truncated ? page.cursor : undefined;
         if (!cursor || used >= max) break;
       }
-      if (cursor) return false;
+      if (cursor) return 'full';
     }
-    if (!Number.isInteger(used) || used < 0 || used >= max) return false;
+    if (!Number.isInteger(used) || used < 0 || used >= max) return 'full';
     const saved = await env.LAB.put(key, JSON.stringify({ used: used + 1 }), {
       onlyIf: current ? { etagMatches: current.etag } : { etagDoesNotMatch: '*' },
       httpMetadata: { contentType: 'application/json' },
     });
-    if (saved) return true;
-    if (!(await casRetry(attempt, deadline))) return false;
+    if (saved) return 'ok';
+    if (!(await casRetry(attempt, deadline))) return 'busy';
   }
 }
 
@@ -320,13 +325,13 @@ async function postRun(req: Request, env: Env, origin: string | null, ctx: Ctx):
   if (!parsed.ok) return reply(400, { error: parsed.error }, origin);
   const now = Date.now();
   if (
-    !(await reserveCapacity(
+    (await reserveCapacity(
       env,
       `private/capacity/${dayOf(now)}.json`,
       `runs/${dayOf(now)}/`,
       RUNS_PER_DAY,
       deadline,
-    ))
+    )) !== 'ok'
   )
     return reply(503, { error: 'The notebook is full or busy. Try again later.' }, origin);
   const id = runId(crypto.getRandomValues(new Uint8Array(10)));
@@ -469,16 +474,17 @@ async function projectLinkedEvents(
   if (record.kind !== 'events' || receiptDay < dayOf(Date.now() - 86400000)) return true;
   const key = keys.batch(`${receiptDay}T00`, `linked-${record.player}-${record.id}`);
   if (await env.LAB.get(key)) return true;
-  if (
-    !(await reserveCapacity(
-      env,
-      `private/event-capacity/${receiptDay}.json`,
-      keys.dayPrefix(receiptDay),
-      EVENT_BATCHES_PER_DAY,
-      deadline,
-    ))
-  )
-    return false;
+  const capacity = await reserveCapacity(
+    env,
+    `private/event-capacity/${receiptDay}.json`,
+    keys.dayPrefix(receiptDay),
+    EVENT_BATCHES_PER_DAY,
+    deadline,
+  );
+  // The record itself is already stored. A full day leaves it out of the public tally (forged records can fill
+  // the day's 1,000 batches in well under an hour); answering 503 would make clients retry it until midnight.
+  if (capacity === 'full') return true;
+  if (capacity === 'busy') return false;
   const d = record.data as { vp: 'phone' | 'tablet' | 'desktop'; e: StoredBatch['e'] };
   const batch: StoredBatch = {
     v: 1,
@@ -1012,7 +1018,11 @@ export default {
       try {
         const bytes = await readCapped(req.body, 12_000);
         if (!bytes) return reply(413, null, origin);
-        const result = await translate(JSON.parse(new TextDecoder().decode(bytes)), env);
+        const result = await translate(
+          JSON.parse(new TextDecoder().decode(bytes)),
+          env,
+          translationAddress(req),
+        );
         return reply(result.status, result.body, origin);
       } catch {
         return reply(503, { error: 'Translation unavailable. Choose from the menu.' }, origin);
@@ -1050,12 +1060,18 @@ export default {
   /** Every ten minutes: one bounded retention step and one private-index page. */
   async scheduled(_event: unknown, env: Env, ctx: Ctx): Promise<void> {
     const now = Date.now();
+    // Each step runs on its own: a step that keeps failing must not stop the others, above all the 180-day
+    // deletion of linked records that the privacy page promises.
+    const steps: [string, () => Promise<unknown>][] = [
+      ['cleanup', () => cleanup(env, now)],
+      ['run-index', () => rebuildRunIndex(env)],
+      ['linked-directory', () => linkedDirectory(env, now)],
+      ['linked-retention', () => cleanupLinked(env, now)],
+    ];
     ctx.waitUntil(
       (async () => {
-        await cleanup(env, now);
-        await rebuildRunIndex(env);
-        await linkedDirectory(env, now);
-        await cleanupLinked(env, now);
+        for (const [name, step] of steps)
+          await step().catch((err: unknown) => postFailed(`cron:${name}`, err));
       })(),
     );
   },

@@ -1,5 +1,13 @@
 /** Opt-in host prototype. One atomic R2 object reserves spend BEFORE inference; failures are never refunded. */
-import { CLAIRIC, CLEF, candidate, clairicInput, clefInput, type ListedAct } from '../src/free-text/core.ts';
+import {
+  CLAIRIC,
+  CLEF,
+  candidate,
+  clairicInput,
+  clefInput,
+  type ListedAct,
+  unsupportedText,
+} from '../src/free-text/core.ts';
 import type { Env } from './lab.ts';
 import { admitDaily } from './wai-budget.ts';
 
@@ -13,8 +21,27 @@ type Counter = {
   day: string;
   daily: number;
   browsers: Record<string, number>;
+  /** Random per-day salt; replaced with `addresses` when the UTC day changes. */
+  salt?: string;
+  /** Calls per 12-bit bucket of SHA-256(salt + address group). A bucket holds about a million IPv4 addresses. */
+  addresses?: Record<string, number>;
 };
-export async function reserveTranslation(bucket: Env['LAB'], browser: string, day: string): Promise<boolean> {
+/** The browser id is client-chosen; the address group (IPv4, IPv6 /48) bounds one sender below the daily total. */
+const PER_ADDRESS = 3;
+const PER_BROWSER = 10;
+const DAILY = 10;
+async function addressBucket(salt: string, address: string): Promise<string> {
+  const digest = new Uint8Array(
+    await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${salt}|${address}`)),
+  );
+  return (((digest[0] ?? 0) << 4) | ((digest[1] ?? 0) >> 4)).toString(16).padStart(3, '0');
+}
+export async function reserveTranslation(
+  bucket: Env['LAB'],
+  browser: string,
+  day: string,
+  address: string,
+): Promise<boolean> {
   for (let attempt = 0; attempt < 4; attempt++) {
     const old = await bucket.get(KEY);
     let state: Counter = { count: 0, day, daily: 0, browsers: {} };
@@ -32,14 +59,39 @@ export async function reserveTranslation(bucket: Env['LAB'], browser: string, da
         return false;
     }
     if (state.blocked || state.count >= CAP) return false;
-    if (state.day !== day) state = { ...state, day, daily: 0, browsers: {} };
+    // A counter from before per-address limits, or from an earlier day, starts a fresh salt for today.
+    if (state.day !== day || typeof state.salt !== 'string' || !state.addresses)
+      state = {
+        ...state,
+        ...(state.day !== day ? { daily: 0, browsers: {} } : {}),
+        day,
+        salt: [...crypto.getRandomValues(new Uint8Array(16))]
+          .map((b) => b.toString(16).padStart(2, '0'))
+          .join(''),
+        addresses: {},
+      };
+    const salt = state.salt as string;
+    const addresses = state.addresses as Record<string, number>;
+    const group = await addressBucket(salt, address);
     const used = state.browsers[browser] ?? 0;
-    if (!Number.isInteger(used) || used < 0 || used >= 10 || state.daily >= 10) return false;
+    const fromAddress = addresses[group] ?? 0;
+    if (
+      !Number.isInteger(used) ||
+      used < 0 ||
+      used >= PER_BROWSER ||
+      !Number.isInteger(fromAddress) ||
+      fromAddress < 0 ||
+      fromAddress >= PER_ADDRESS ||
+      state.daily >= DAILY
+    )
+      return false;
     const next: Counter = {
       count: state.count + 1,
       day,
       daily: state.daily + 1,
       browsers: { ...state.browsers, [browser]: used + 1 },
+      salt,
+      addresses: { ...addresses, [group]: fromAddress + 1 },
     };
     const saved = await bucket.put(KEY, JSON.stringify(next), {
       onlyIf: old ? { etagMatches: old.etag } : { etagDoesNotMatch: '*' },
@@ -94,11 +146,14 @@ export function translationRequest(
   }
   return { text: v.text.trim(), browser: v.browser, acts };
 }
-export async function translate(value: unknown, env: TranslationEnv) {
+/** `address` is the caller's address group (IPv4 address or IPv6 /48); it is hashed with a daily salt, never stored. */
+export async function translate(value: unknown, env: TranslationEnv, address: string) {
   const input = translationRequest(value);
   if (!input) return { status: 400, body: { error: 'Choose from the menu or shorten this request.' } };
   if (!env.AI) return { status: 503, body: { error: 'Translation is unavailable. The menu still works.' } };
-  if (!(await reserveTranslation(env.LAB, input.browser, new Date().toISOString().slice(0, 10))))
+  // candidate() refuses this text whatever the models answer, so do not spend a reservation on it.
+  if (unsupportedText(input.text)) return { status: 200, body: { candidate: null } };
+  if (!(await reserveTranslation(env.LAB, input.browser, new Date().toISOString().slice(0, 10), address)))
     return { status: 429, body: { error: 'Translation limit reached. Choose from the menu.' } };
   try {
     const bytes = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).length + 1024;
