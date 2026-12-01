@@ -214,7 +214,7 @@ async function postEvents(req: Request, env: Env, origin: string | null): Promis
       env,
       `private/event-capacity/${hour.slice(0, 10)}.json`,
       keys.dayPrefix(hour.slice(0, 10)),
-      EVENT_BATCHES_PER_DAY,
+      ANONYMOUS_EVENT_BATCHES_PER_DAY,
       deadline,
     ))
   ) {
@@ -718,6 +718,9 @@ async function rebuildRunIndex(env: Env): Promise<void> {
 const RAW_DAYS = 2;
 /** Accepted batches and retained session checkpoints stay bounded; capacity exceeds normal small-lab traffic. */
 const EVENT_BATCHES_PER_DAY = 1000;
+/** Anonymous batches stop once the shared day counter reaches this, so the rest stays for linked event records.
+ * No current client sends anonymous batches; without this share, forged ones could fill the day (security review 2026-11-30). */
+const ANONYMOUS_EVENT_BATCHES_PER_DAY = 200;
 const RAW_READS_PER_CRON = 24;
 
 type PreviewBudget = { left: number };

@@ -616,3 +616,54 @@ it('retains self-declared agent source in canonical records and private metadata
   expect(parseLinked(JSON.stringify(envelope({ runSource: 'human' })), Date.now()).ok).toBe(false);
   expect(parseLinked(JSON.stringify(envelope({ runSource: null })), Date.now()).ok).toBe(false);
 });
+
+describe('event capacity shared with the anonymous endpoint (security review 2026-11-30)', () => {
+  it('anonymous batches alone cannot use up the daily event capacity that linked event records need', async () => {
+    // No current client sends to /lab/api/events, but anyone can. Before the fix ~1000 forged anonymous batches made
+    // every linked events record answer 503 for the rest of the UTC day.
+    const { env, post } = setup();
+    const anonymous = () =>
+      worker.fetch(
+        new Request('https://human.adamwhite.work/lab/api/events', {
+          method: 'POST',
+          headers: { Origin: 'https://play.adamwhite.work', 'Content-Type': 'text/plain' },
+          body: JSON.stringify({
+            v: 1,
+            g: 'pass',
+            s: 'abcdefgh12345678',
+            b: {},
+            vp: 'phone',
+            e: [['start', 0]],
+          }),
+        }),
+        env,
+        { waitUntil: () => {} },
+      );
+    let accepted = 0;
+    for (let i = 0; i < 1001; i++) {
+      const res = await anonymous();
+      if (res.status !== 204) break;
+      accepted++;
+    }
+    expect(accepted).toBeLessThan(1000);
+    const at = Date.now();
+    const res = await post(
+      envelope({
+        id: '9'.repeat(32),
+        game: 'lantern',
+        kind: 'events',
+        at,
+        data: {
+          vp: 'phone',
+          started: at - 500,
+          e: [
+            ['start', 0],
+            ['end', 500],
+          ],
+        },
+      }),
+      { Origin: 'https://play.adamwhite.work' },
+    );
+    expect(res.status).toBe(200);
+  });
+});
