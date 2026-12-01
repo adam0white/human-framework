@@ -25,7 +25,7 @@ Report security problems privately, as described in [SECURITY.md](SECURITY.md).
   `performance.now` or other wall-clock or ambient inputs in simulation code; time comes from the host's
   simulated clock.
 - **Framework and games stay separate.** No game-specific code in `packages/human`; no framework logic in the
-  games under `apps/site`. A game needs something new from the framework → it becomes a general framework
+  games under `apps/site`. When a game needs something new from the framework, build it as a general framework
   feature with its own tests.
 - One module owns each slice of person state; see [docs/framework.md](docs/framework.md).
 - A new faculty lands with focused tests that pin its own behaviour (no exhaustive matrices), a headless scenario, and a scope paragraph in its module doc comment saying
