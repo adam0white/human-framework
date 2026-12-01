@@ -8,7 +8,11 @@ export const LINKED_LIMITS = {
   chunkBytes: 256 * 1024,
   chunks: 128,
   dailyBytes: 256 * 1024 * 1024,
-  dailyObjects: 20000,
+  /** Receipt days kept by the LinkedLedger Durable Object (worker/ledger.ts): about 1 KB a record measured, so
+   * 100,000 records is about 100 MB, inside dailyBytes. */
+  dailyObjects: 100000,
+  /** Days before ledgerCutover.day: one R2 counter and index object each, rewritten whole per record. */
+  legacyDailyObjects: 20000,
   retentionDays: 180,
 } as const;
 

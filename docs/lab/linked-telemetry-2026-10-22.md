@@ -42,7 +42,38 @@ The existing approved flow is the [roadmap exception](../hf-roadmap-2026-10-20.m
 
 Private linked records, legacy runs and private indexes expire after 180 days under R2 lifecycle rules. Legacy event raw data retains its separate two-calendar-day cleanup eligibility and aggregation-before-delete rule. Public aggregates remain free of player/session ids. Partial downloads and local copies require explicit local cleanup.
 
-The server budget is at most **20,000 linked reservations and 256 MiB compressed per UTC receipt day**, shared across games and human/agent sources. Failed stores retain reservations; retries of the same key and size spend none. At 180-day retention, the linked payload ceiling is 45 GiB (48.32 GB), plus the separate legacy-run ceiling of 8 MiB/day: 46.40625 GiB (49.83 GB) combined. Private manifests/counters and event projections add storage; these payload figures exclude them. Live R2 lifecycle rules for `linked/`, `private/`, `runs/` and the raw safety rule remain 180 days.
+Through the 2026-12-01 receipt day the server budget is at most **20,000 linked reservations and 256 MiB compressed per UTC receipt day**, shared across games and human/agent sources. Failed stores retain reservations; retries of the same key and size spend none. At 180-day retention, the linked payload ceiling is 45 GiB (48.32 GB), plus the separate legacy-run ceiling of 8 MiB/day: 46.40625 GiB (49.83 GB) combined. Private manifests/counters and event projections add storage; these payload figures exclude them. Live R2 lifecycle rules for `linked/`, `private/`, `runs/` and the raw safety rule remain 180 days.
+
+### Day ledger and write throughput (2026-12-01)
+
+From receipt day `ledgerCutover.day` (2026-12-02) on, admission, the day index and the day's event-batch counter live in **one SQLite Durable Object per UTC receipt day** (`LinkedLedger`, `apps/site/worker/ledger.ts`, binding `LEDGER`). Earlier days keep `private/linked-capacity/<day>.json`, the R2 day index and `private/event-capacity/<day>.json`, and `cleanupLinked` still retires them. Reason: every record read and conditionally rewrote two site-wide R2 objects whole (the counter, 1.75 MB at 20,000, and the index, 6.7 MB at 20,000), so one record committed per round trip site-wide and the round trip grew all day (games `docs/launch-readiness.md`, "Spike measurements").
+
+- **Daily cap: 100,000 records and 256 MiB per receipt day** (`LINKED_LIMITS.dailyObjects`; legacy days keep 20,000 as `legacyDailyObjects`). About 1 KB is stored a record, so the byte cap is not the binding one.
+- **Readers unchanged.** The object writes the whole day index to the same key, `private/linked-index/<day>.json`, in the same `{v:2, records}` shape, streamed from SQLite in 2,000-row pages. It writes from an alarm 5 s plus 1 ms per entry after new entries, at most 120 s, so the R2 index can lag by up to two minutes. At the cap the file is about 33 MB; `lab:inbox` now allows 60 s for `private/` downloads.
+- **Retention.** The object's alarm deletes the day's `linked/` objects (1,000 a step), its R2 index and all of its own storage 181 days after the receipt day starts, the same rule as `cleanupLinked`. The R2 lifecycle rules stay as they are. The alarm handler never throws; on an error it tries again a minute later.
+- **Failures.** A failing or overloaded object answers 503 `capacity_busy` with `Retry-After: 1`, the same as a lost CAS race. There is no CAS loop on the ledger path.
+- **Not changed:** the directory `private/linked-index.json` (one read a record, a write only when a day is added), the 1,000-a-day event-batch tally bound (the cleanup cron defers any day above it), the per-address and per-location rate limits (600 linked records a minute per location is the next limit at peak).
+- **Benchmark.** `scripts/lab-linked-bench.mjs` (loopback only) against `wrangler dev` with the rate limits raised in a local copy of `wrangler.jsonc`; `LEDGER_FROM` moves the first ledger day for that local copy only. Measured 2026-12-01 on a Mac at load average 40 to 97, half `events` records, local R2 and SQLite. Before is the R2 counter and index (no `LEDGER` binding); after is the ledger. "Day" is the day's records when the run started.
+
+| Day    | Writers |   Before: refused | Before: stored/s, p95 | After: refused | After: stored/s, p95 |
+| ------ | ------: | ----------------: | --------------------: | -------------: | -------------------: |
+| empty  |       1 |          0 of 100 |           12.2, 0.4 s |       0 of 100 |          21.7, 0.1 s |
+| empty  |      20 | 18 of 400 (4.5 %) |            8.5, 7.1 s |       0 of 400 |          35.0, 1.5 s |
+| empty  |      50 | 185 of 500 (37 %) |           3.2, 17.4 s |       0 of 500 |          20.5, 7.4 s |
+| 15,000 |       1 |           0 of 50 |            3.8, 0.5 s |       0 of 100 |          25.0, 0.1 s |
+| 15,000 |      20 |  97 of 200 (49 %) |           0.6, 25.7 s |       0 of 400 |          34.4, 1.4 s |
+| 15,000 |      50 | 262 of 300 (87 %) |           0.2, 44.4 s |       0 of 500 |         11.0, 11.7 s |
+
+Every refusal before was 503 `capacity_busy`. After, a one-writer record costs the same on a 15,000-record day as on an empty one. Between 20 and 50 writers after, the local trace shows the time in local R2 (`r2_put` 551 ms and `r2_get` 209 ms on average) while ledger SQLite statements took under 1 ms; that is this Mac's disk, not a shared object. The flushed local index held 15,953 entries, one per stored record. Not measured: production R2 and Durable Object latency.
+
+**Cost at 100,000 records a day** (Workers Paid; prices from the Durable Objects and Workers pricing pages, read 2026-12-01; R2 prices from memory, $4.50 per million Class A and $0.36 per million Class B after 1 million and 10 million free a month, $0.015 per GB-month):
+
+- Durable Object requests: 2 a record, 3 for `events` records: about 0.25 million a day, 7.5 million a month, about **$1** a month at $0.15 per million after the included 1 million.
+- SQLite rows written: about 6 a record (row, index entry, two counters, alarm): about 18 million a month, inside the included 50 million. Rows read: each flush reads the day's rows; about 1 billion a month at the cap, inside the included 25 billion.
+- Duration: one busy object all day is at most 0.125 GB × 86,400 s ≈ 10,800 GB-s a day, about 324,000 a month, inside the included 400,000 GB-s unless other Durable Objects on the account use the rest; the excess is billed at $12.50 per million GB-s (about $1 per 80,000 GB-s).
+- SQLite storage: about 400 B a record for 180 days ≈ 7 GB at steady state, above the included 5 GB: about **$0.40** a month at $0.20 per GB-month.
+- R2: one record write per record plus index flushes (at most one a minute at the cap) instead of three conditional writes, about 3.1 million Class A a month, about **$9.50**; record payloads about 1 KB, 18 GB at 180 days, about $0.27 a month.
+- Total at a sustained 100,000 records a day: **about $11 to $15 a month** above the plan fee. A one-day spike costs a fraction of that.
 
 Measured R2 counters and daily indexes on 2026-10-27:
 
