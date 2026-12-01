@@ -543,7 +543,8 @@ describe('lab worker', () => {
     const { env, store } = fakeEnv();
     const day = new Date().toISOString().slice(0, 10);
     store.set(`private/event-capacity/${day}.json`, {
-      body: new TextEncoder().encode('{"used":999}'),
+      // Anonymous batches have a share of 200 of the day's 1000 (worker/lab.ts ANONYMOUS_EVENT_BATCHES_PER_DAY).
+      body: new TextEncoder().encode('{"used":199}'),
       etag: '1',
     });
     const responses = await Promise.all(
