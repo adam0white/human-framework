@@ -1114,7 +1114,14 @@ export default {
       if (req.method === 'OPTIONS') return reply(204, null, origin);
       if (req.method !== 'POST') return reply(405, null, origin, { Allow: 'POST, OPTIONS' });
       try {
-        if (url.pathname === '/lab/api/linked') return await postLinked(req, env, origin);
+        if (url.pathname === '/lab/api/linked') {
+          // The storage chain (R2 put, day index, directory) must finish even if the phone drops the connection
+          // mid-request: work tied only to the request is cancelled on disconnect. The reply still waits for the
+          // result, so refusals stay visible to the client, and a retry of the same record is idempotent (games lab-efi).
+          const stored = postLinked(req, env, origin);
+          ctx.waitUntil(stored.catch(() => {}));
+          return await stored;
+        }
         return url.pathname === '/lab/api/events'
           ? await postEvents(req, env, origin)
           : await postRun(req, env, origin, ctx);
