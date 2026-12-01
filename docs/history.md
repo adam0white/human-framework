@@ -285,11 +285,11 @@ All private source/owner archives remain preserved. The shared owner checkout an
 
 ## 2026-10-24 simplify stopped at disk threshold
 
-Goal: finish the owner's15-game simplify direction in /Users/abdul/code/.lab-scratch/simplify/owner-request.md. Technical done is reviewed source, signed/rebased commits, exact green CI, fresh clean deployment and both-engine four-size live checks; Adam accepts game readiness.
+Goal: finish the owner's15-game simplify direction in ~/code/.lab-scratch/simplify/owner-request.md. Technical done is reviewed source, signed/rebased commits, exact green CI, fresh clean deployment and both-engine four-size live checks; Adam accepts game readiness.
 
 ### Done and verified
 
-- source head 9b55b614cb139271c29eccfd995e722c123552aa has signature G. Central9b55b61 and Pass a4f69da have task live receipts; this repo's exact state is recorded in /Users/abdul/code/.lab-scratch/simplify/report.md.
+- source head 9b55b614cb139271c29eccfd995e722c123552aa has signature G. Central9b55b61 and Pass a4f69da have task live receipts; this repo's exact state is recorded in ~/code/.lab-scratch/simplify/report.md.
 
 ### Done but unchecked
 
@@ -301,12 +301,12 @@ Goal: finish the owner's15-game simplify direction in /Users/abdul/code/.lab-scr
 
 The disk guard measured 4.63 GiB (<owner 5 GB stop rule) and stopped task workers by exact PID. No implementation restart occurred. Preserve this source worktree and owner files. On explicit resume, first verify disk headroom, read the report/STOP-DISK.md, then resume THIS source session 01a16f07-6b6b-7f03-956a-be3f3b8a745d rather than creating a duplicate writer. Required Node>=24/PATH, check:lane, signed Codex trailer, origin rebase, exact green CI and fresh latest-origin deploy rules still apply. No new playtest round or culture change is authorized.
 
-Next executable read: cat /Users/abdul/code/.lab-scratch/simplify/report.md. Reports/registry/queue/baselines and all saved session IDs are in that directory. The only post-stop repo write is this handoff bookkeeping; no new implementation or commit was made.
+Next executable read: cat ~/code/.lab-scratch/simplify/report.md. Reports/registry/queue/baselines and all saved session IDs are in that directory. The only post-stop repo write is this handoff bookkeeping; no new implementation or commit was made.
 
 
 ### 2026-10-24 owner resume: central simplify follow-up
 
-The owner resumed with 17 GiB free. The preceding stop is historical. Voice dialogue and memory presentation, Well status sentences, Watch dialogue and impressions, ordinary failure messages, tablet roster readability and all15 catalogue premises are updated. Technical diagnostics and shelf development metadata require exact `?lab=1`. Published client0.4.6/kit0.5.6 bytes remain unchanged. The single independent Codex review is complete; no new playtest round was run. Exact source, CI, live and cleanup evidence will be recorded outside the worktree in `/Users/abdul/code/.lab-scratch/simplify/workers/hf.md`. Owner readiness remains open. The owner now requires clean merged simplify source and deployment worktrees to be removed after verified delivery; preserve all setting and unrelated worktrees.
+The owner resumed with 17 GiB free. The preceding stop is historical. Voice dialogue and memory presentation, Well status sentences, Watch dialogue and impressions, ordinary failure messages, tablet roster readability and all15 catalogue premises are updated. Technical diagnostics and shelf development metadata require exact `?lab=1`. Published client0.4.6/kit0.5.6 bytes remain unchanged. The single independent Codex review is complete; no new playtest round was run. Exact source, CI, live and cleanup evidence will be recorded outside the worktree in `~/code/.lab-scratch/simplify/workers/hf.md`. Owner readiness remains open. The owner now requires clean merged simplify source and deployment worktrees to be removed after verified delivery; preserve all setting and unrelated worktrees.
 
 ### Plain narration native-contract follow-up, 2026-10-25
 

@@ -61,7 +61,7 @@ import {
 } from '@adam0white/human-framework';
 
 // Outline: spec, ada, offers, morningNote, until, world and resolve are host-authored.
-// need() unwraps a successful { ok, value } result or throws on refusal.
+// need() is a three-line host helper (see examples/minimal.ts) that unwraps { ok, value } or throws on refusal.
 const run = need(createRun(spec)); // seed, start, definitions, lifecycle, world
 need(createPerson(run, ada)); // authored state: body, character, agenda, habits, norms...
 let result = need(step(run, { until, inputs: [offers, morningNote] }));
@@ -93,10 +93,10 @@ A person's conscience weighs norms from a catalog the host supplies. The bundled
 - [docs/faculty-inventory.md](docs/faculty-inventory.md): every human faculty HF aims to model, marked Done, Partial, Missing or Excluded against the code.
 - [docs/roadmap.md](docs/roadmap.md): deferred framework work, missing faculties and the games' deferred lists, each with a target.
 - [docs/findings.md](docs/findings.md): results that cut against expectations.
-- [docs/lab/README.md](docs/lab/README.md): current lab references and preserved experiments, reviews and records.
-- [docs/games/](docs/games): one design doc per game ([colony](docs/games/colony.md), [voice](docs/games/voice.md), [watch](docs/games/watch.md)) and the owner's playtest notes, verbatim.
+- [docs/lab/README.md](docs/lab/README.md): working records from development: experiments, reviews and playtest evidence.
+- [docs/games/](docs/games): one design doc per game ([colony](docs/games/colony.md), [voice](docs/games/voice.md), [watch](docs/games/watch.md)) and playtest notes.
 - [research/](research): source records behind the norms and formulas, and [decisions on contested religious points](research/decisions.md).
-- [CHANGELOG.md](CHANGELOG.md), [HANDOFF.md](HANDOFF.md) (current state), [docs/releases.md](docs/releases.md) (release receipts), [docs/history.md](docs/history.md), [AGENTS.md](AGENTS.md) (contributor rules).
+- [CHANGELOG.md](CHANGELOG.md), [HANDOFF.md](HANDOFF.md) (maintainers' working state), [docs/releases.md](docs/releases.md) (release receipts), [docs/history.md](docs/history.md), [AGENTS.md](AGENTS.md) (contributor rules, written for people and AI coding agents).
 
 ## How it is built and repository layout
 
@@ -114,9 +114,11 @@ The engine is plain TypeScript with no runtime dependencies on a model, a UI or 
 
 ## Run it locally
 
-You need Node 26.12.0 (`.node-version`) and pnpm 12.16.1.
+You need Node 26.12.0 exactly (`.node-version`; `pnpm install` refuses other versions) and pnpm 12.16.1. With [fnm](https://github.com/Schniz/fnm):
 
 ```sh
+fnm install && fnm use      # reads .node-version
+npm install -g pnpm@12.16.1 # if pnpm is missing
 pnpm install --frozen-lockfile
 npm run dev                 # the site, with the three example games
 npm run examples            # builds the package and runs the headless examples
