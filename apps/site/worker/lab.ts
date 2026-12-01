@@ -41,8 +41,11 @@ import {
   linkedKey,
   parseLinked,
 } from '../src/lab/linked.ts';
+import { type Admission, type LedgerCall, ledgerCutover } from './ledger.ts';
 import { translate } from './translate.ts';
 import { dailyAdmission } from './wai-budget.ts';
+
+export { LinkedLedger } from './ledger.ts';
 
 // Minimal platform types (the subset this Worker uses), so the site needs no extra type package.
 type R2Object = {
@@ -58,7 +61,7 @@ type R2Bucket = {
   get(key: string): Promise<R2Body | null>;
   put(
     key: string,
-    value: string | ArrayBuffer | Uint8Array,
+    value: string | ArrayBuffer | Uint8Array | ReadableStream,
     options?: {
       httpMetadata?: { contentType?: string };
       customMetadata?: Record<string, string>;
@@ -77,7 +80,15 @@ type R2Bucket = {
 type RateLimit = { limit(options: { key: string }): Promise<{ success: boolean }> };
 type Fetcher = { fetch(input: Request | string): Promise<Response> };
 type Ctx = { waitUntil(p: Promise<unknown>): void };
+type DurableObjectNamespace = {
+  idFromName(name: string): unknown;
+  get(id: unknown): { fetch(input: string, init?: RequestInit): Promise<Response> };
+};
 export type Env = {
+  /** LinkedLedger (ledger.ts): per-day admission, index and event counter from ledgerCutover.day on. */
+  LEDGER?: DurableObjectNamespace;
+  /** Local benchmark only (scripts/lab-linked-bench.mjs): an earlier first ledger day. Unset in production. */
+  LEDGER_FROM?: string;
   WAI_BUDGET_KEY?: string;
   AI?: { run(model: string, input: unknown): Promise<unknown> };
   LAB: R2Bucket;
@@ -214,15 +225,21 @@ async function postEvents(req: Request, env: Env, origin: string | null): Promis
   if (!parsed.ok) return reply(400, { error: parsed.error }, origin);
   if (privacySignal(req.headers) && !parsed.batch.privacyOverride) return reply(204, null, origin);
   const hour = hourOf(Date.now());
-  if (
-    (await reserveCapacity(
-      env,
-      `private/event-capacity/${hour.slice(0, 10)}.json`,
-      keys.dayPrefix(hour.slice(0, 10)),
-      ANONYMOUS_EVENT_BATCHES_PER_DAY,
-      deadline,
-    )) !== 'ok'
-  ) {
+  const day = hour.slice(0, 10);
+  const admitted = ledgerDay(env, day)
+    ? (await ledgerOr(
+        () => ledger<'ok' | 'full'>(env, { op: 'events', day, max: ANONYMOUS_EVENT_BATCHES_PER_DAY }),
+        'busy' as const,
+        'events',
+      )) === 'ok'
+    : (await reserveCapacity(
+        env,
+        `private/event-capacity/${day}.json`,
+        keys.dayPrefix(day),
+        ANONYMOUS_EVENT_BATCHES_PER_DAY,
+        deadline,
+      )) === 'ok';
+  if (!admitted) {
     return reply(503, { error: 'Event capacity is full or busy for today.' }, origin);
   }
   const stored: StoredBatch = { ...parsed.batch, h: hour };
@@ -257,6 +274,31 @@ async function casRetry(attempt: number, deadline: number): Promise<boolean> {
   if (Date.now() + ms > deadline) return false;
   await casWait.sleep(ms);
   return true;
+}
+
+/** Receipt days from ledgerCutover.day on use the LinkedLedger Durable Object; earlier days keep the R2 objects. */
+const ledgerDay = (env: Env, day: string) => !!env.LEDGER && day >= (env.LEDGER_FROM ?? ledgerCutover.day);
+
+/** One call to the day's ledger. A refused or failed call throws; callers answer it as a short busy 503. */
+async function ledger<T>(env: Env, call: LedgerCall): Promise<T> {
+  const ns = env.LEDGER;
+  if (!ns) throw new Error('ledger binding missing');
+  const res = await ns.get(ns.idFromName(call.day)).fetch('https://ledger/', {
+    method: 'POST',
+    body: JSON.stringify(call),
+  });
+  if (!res.ok) throw new Error(`ledger ${call.op} answered ${res.status}`);
+  return (await res.json()) as T;
+}
+
+/** Ledger failures (an overloaded or restarting object) count as busy, like a lost CAS race. */
+async function ledgerOr<T>(call: () => Promise<T>, busy: T, route: string): Promise<T> {
+  try {
+    return await call();
+  } catch (err) {
+    postFailed(`ledger:${route}`, err);
+    return busy;
+  }
 }
 
 /** At most 200 successful reservations per UTC day. Failed stores consume their reservation.
@@ -400,7 +442,10 @@ async function reserveLinked(
     )
       return 'capacity_unavailable';
     if (Object.hasOwn(state.records, key)) return state.records[key] === size ? 'ok' : 'capacity_unavailable';
-    if (Object.keys(state.records).length >= LINKED_LIMITS.dailyObjects || state.bytes + size > maxBytes)
+    if (
+      Object.keys(state.records).length >= LINKED_LIMITS.legacyDailyObjects ||
+      state.bytes + size > maxBytes
+    )
       return 'daily_capacity';
     const saved = await env.LAB.put(
       path,
@@ -426,7 +471,7 @@ async function indexLinked(
     const body = await env.LAB.get(key);
     const old = body ? (await body.json<{ records: LinkedMeta[] }>()).records : [];
     if (old.some((r) => r.key === entry.key)) return true;
-    if (old.length >= LINKED_LIMITS.dailyObjects) return false;
+    if (old.length >= LINKED_LIMITS.legacyDailyObjects) return false;
     const saved = await env.LAB.put(key, JSON.stringify({ v: 2, records: [...old, entry] }), {
       onlyIf: body ? { etagMatches: body.etag } : { etagDoesNotMatch: '*' },
       httpMetadata: { contentType: 'application/json' },
@@ -474,13 +519,19 @@ async function projectLinkedEvents(
   if (record.kind !== 'events' || receiptDay < dayOf(Date.now() - 86400000)) return true;
   const key = keys.batch(`${receiptDay}T00`, `linked-${record.player}-${record.id}`);
   if (await env.LAB.get(key)) return true;
-  const capacity = await reserveCapacity(
-    env,
-    `private/event-capacity/${receiptDay}.json`,
-    keys.dayPrefix(receiptDay),
-    EVENT_BATCHES_PER_DAY,
-    deadline,
-  );
+  const capacity = ledgerDay(env, receiptDay)
+    ? await ledgerOr(
+        () => ledger<'ok' | 'full'>(env, { op: 'events', day: receiptDay, max: EVENT_BATCHES_PER_DAY }),
+        'busy' as const,
+        'events',
+      )
+    : await reserveCapacity(
+        env,
+        `private/event-capacity/${receiptDay}.json`,
+        keys.dayPrefix(receiptDay),
+        EVENT_BATCHES_PER_DAY,
+        deadline,
+      );
   // The record itself is already stored. A full day leaves it out of the public tally (forged records can fill
   // the day's 1,000 batches in well under an hour); answering 503 would make clients retry it until midnight.
   if (capacity === 'full') return true;
@@ -609,7 +660,22 @@ async function postLinked(req: Request, env: Env, origin: string | null): Promis
       new Blob([canonical]).stream().pipeThrough(new CompressionStream('gzip')),
     ).arrayBuffer();
     const day = dayOf(now);
-    const admission = await reserveLinked(env, day, key, stored.byteLength, undefined, undefined, deadline);
+    const size = stored.byteLength;
+    const admission = ledgerDay(env, day)
+      ? await ledgerOr<Admission | 'capacity_busy'>(
+          () =>
+            ledger<Admission>(env, {
+              op: 'admit',
+              day,
+              key,
+              size,
+              maxObjects: LINKED_LIMITS.dailyObjects,
+              maxBytes: LINKED_LIMITS.dailyBytes,
+            }),
+          'capacity_busy',
+          'admit',
+        )
+      : await reserveLinked(env, day, key, size, undefined, undefined, deadline);
     if (admission !== 'ok') return linkedAdmissionReply(admission, origin, now);
     const result = await env.LAB.put(key, stored, {
       onlyIf: { etagDoesNotMatch: '*' },
@@ -634,20 +700,23 @@ async function postLinked(req: Request, env: Env, origin: string | null): Promis
   const indexDay = object.customMetadata.indexDay;
   if (!indexDay || !/^\d{4}-\d{2}-\d{2}$/.test(indexDay)) return reply(503, null, origin);
   const { data: _data, v: _v, privacyOverride: _override, ...fields } = record;
-  if (
-    !(await indexLinked(
-      env,
-      indexDay,
-      {
-        ...fields,
-        at: Number(object.customMetadata.at),
-        key,
-        size: object.size,
-      },
-      deadline,
-    ))
-  )
-    return linkedAdmissionReply('capacity_busy', origin, now);
+  const storedSize = object.size;
+  const entry: LinkedMeta = { ...fields, at: Number(object.customMetadata.at), key, size: storedSize };
+  const indexed = ledgerDay(env, indexDay)
+    ? await ledgerOr(
+        () =>
+          ledger<boolean>(env, {
+            op: 'index',
+            day: indexDay,
+            key,
+            size: storedSize,
+            entry: JSON.stringify(entry),
+          }),
+        false,
+        'index',
+      )
+    : await indexLinked(env, indexDay, entry, deadline);
+  if (!indexed) return linkedAdmissionReply('capacity_busy', origin, now);
   if (!(await linkedDirectory(env, now, indexDay, deadline)))
     return linkedAdmissionReply('capacity_busy', origin, now);
   if (!(await projectLinkedEvents(env, record, indexDay, deadline)))
