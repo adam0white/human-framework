@@ -19,6 +19,11 @@
   },
   // Private bucket: event batches, daily aggregates, opt-in runs and the private run index. No public access.
   "r2_buckets": [{ "binding": "LAB", "bucket_name": "hf-lab" }],
+  // One SQLite Durable Object per UTC receipt day for linked records (apps/site/worker/ledger.ts): admission budget,
+  // the day index it writes to R2 and the day's event-batch counter. It holds the same keys and index entries as the
+  // R2 index and deletes them, and itself, at 180 days. Added 2026-12-01 for launch traffic.
+  "durable_objects": { "bindings": [{ "name": "LEDGER", "class_name": "LinkedLedger" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["LinkedLedger"] }],
   // Per client address, in memory at the edge only (never stored). Period must be 10 or 60 seconds.
   "ratelimits": [
     { "name": "EVENTS_LIMIT", "namespace_id": "4101", "simple": { "limit": 30, "period": 60 } },

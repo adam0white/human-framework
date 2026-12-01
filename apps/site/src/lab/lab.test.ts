@@ -352,7 +352,7 @@ function fakeEnv(limited = false) {
       get: async (key: string) => obj(key),
       put: async (
         key: string,
-        value: string | ArrayBuffer | Uint8Array,
+        value: string | ArrayBuffer | Uint8Array | ReadableStream,
         opts?: {
           customMetadata?: Record<string, string>;
           onlyIf?: { etagMatches?: string; etagDoesNotMatch?: string };

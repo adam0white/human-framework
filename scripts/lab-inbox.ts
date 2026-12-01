@@ -156,7 +156,8 @@ function download(key: string, file: string) {
     ],
     options: {
       cwd: root,
-      timeout: Math.min(10_000, remaining),
+      // A day index reaches about 33 MB at the 100,000-record daily cap; payloads stay small.
+      timeout: Math.min(key.startsWith('private/') ? 60_000 : 10_000, remaining),
       killSignal: 'SIGKILL' as const,
     },
   };
