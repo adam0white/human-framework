@@ -1,6 +1,8 @@
+import { DatabaseSync } from 'node:sqlite';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { describe, expect, it, vi } from 'vitest';
 import worker, { casWait, cleanupLinked, type Env } from '../../worker/lab.ts';
+import { type LedgerState, LinkedLedger, ledgerCutover } from '../../worker/ledger.ts';
 import { dayOf } from './core.ts';
 import { LINKED_LIMITS, linkedKey, parseLinked } from './linked.ts';
 
@@ -139,7 +141,10 @@ function setup(delay = { get: 0, put: 0 }) {
         if (options?.onlyIf?.etagDoesNotMatch === '*' && old) return null;
         if (options?.onlyIf?.etagMatches && options.onlyIf.etagMatches !== old?.etag) return null;
         store.set(key, {
-          bytes: typeof value === 'string' ? new TextEncoder().encode(value) : new Uint8Array(value),
+          bytes:
+            typeof value === 'string'
+              ? new TextEncoder().encode(value)
+              : new Uint8Array(value as ArrayBuffer),
           etag: String(++revision),
           customMetadata: options?.customMetadata,
         });
@@ -738,4 +743,238 @@ it('linked retention still runs when an earlier cron step keeps failing', async 
     error.mockRestore();
   }
   expect(store.has(key)).toBe(false);
+});
+
+/** LinkedLedger objects over node:sqlite, one per day name, with a recorded alarm instead of a timer. */
+function ledgerNamespace(env: Env) {
+  const objects = new Map<string, { ledger: LinkedLedger; alarm: number | null; reset(): void }>();
+  const open = (name: string) => {
+    let found = objects.get(name);
+    if (!found) {
+      let db = new DatabaseSync(':memory:');
+      const slot = {
+        alarm: null as number | null,
+        reset: () => {
+          db = new DatabaseSync(':memory:');
+        },
+        ledger: undefined as unknown as LinkedLedger,
+      };
+      const state: LedgerState = {
+        storage: {
+          sql: {
+            exec: (query, ...bindings) => {
+              const rows = db.prepare(query).all(...bindings) as Record<string, string | number | null>[];
+              return { toArray: () => rows };
+            },
+          },
+          getAlarm: async () => slot.alarm,
+          setAlarm: async (at) => {
+            slot.alarm = at;
+          },
+          deleteAlarm: async () => {
+            slot.alarm = null;
+          },
+          deleteAll: async () => slot.reset(),
+        },
+      };
+      slot.ledger = new LinkedLedger(state, env);
+      found = slot;
+      objects.set(name, found);
+    }
+    return found;
+  };
+  const LEDGER: NonNullable<Env['LEDGER']> = {
+    idFromName: (name) => name,
+    get: (id) => ({ fetch: (input, init) => open(String(id)).ledger.fetch(new Request(input, init)) }),
+  };
+  return { LEDGER, objects, open };
+}
+
+describe('linked records kept by the day ledger (Durable Object) from the cutover day', () => {
+  const withLedger = (delay = { get: 0, put: 0 }) => {
+    const ctx = setup(delay);
+    const ns = ledgerNamespace(ctx.env);
+    ctx.env.LEDGER = ns.LEDGER;
+    return { ...ctx, ...ns };
+  };
+  const cut = (day: string) => {
+    const before = ledgerCutover.day;
+    ledgerCutover.day = day;
+    return () => {
+      ledgerCutover.day = before;
+    };
+  };
+  const read = (store: ReturnType<typeof setup>['store'], key: string) =>
+    JSON.parse(new TextDecoder().decode(required(store.get(key)).bytes));
+
+  it('takes 50 concurrent records against slow R2 with no busy refusal and no shared R2 object rewritten per record', async () => {
+    const restore = cut('2000-01-01');
+    try {
+      const { env, store, post, open } = withLedger({ get: 20, put: 30 });
+      const writes = new Map<string, number>();
+      const put = env.LAB.put;
+      env.LAB.put = async (key, value, options) => {
+        writes.set(key, (writes.get(key) ?? 0) + 1);
+        return put(key, value, options);
+      };
+      const ids = Array.from({ length: 50 }, (_, i) => (i + 1).toString(16).padStart(32, '0'));
+      const answers = await Promise.all(ids.map((id) => post(envelope({ id }))));
+      expect(answers.map((r) => r.status)).toEqual(ids.map(() => 200));
+      const day = dayOf(Date.now());
+      // Only the record objects and one directory write: no day counter or day index in R2 per record.
+      expect([...writes.keys()].filter((k) => k.startsWith('private/'))).toEqual([
+        'private/linked-index.json',
+      ]);
+      expect(store.has(`private/linked-capacity/${day}.json`)).toBe(false);
+      // The day index appears in the same R2 key and shape once the object's alarm flushes it.
+      const slot = open(day);
+      expect(slot.alarm).not.toBeNull();
+      await slot.ledger.alarm();
+      const index = read(store, `private/linked-index/${day}.json`);
+      expect(index.v).toBe(2);
+      expect(index.records.map((r: { id: string }) => r.id).sort()).toEqual(ids);
+      expect(index.records[0]).toMatchObject({
+        key: `linked/${'b'.repeat(32)}/${ids[0]}.json.gz`,
+        game: 'pass',
+      });
+      // A retry stores nothing new and does not duplicate the entry.
+      expect((await post(envelope({ id: ids[0] }))).status).toBe(200);
+      await slot.ledger.alarm();
+      expect(read(store, `private/linked-index/${day}.json`).records).toHaveLength(50);
+    } finally {
+      restore();
+    }
+  });
+
+  it('keeps days before the cutover on the R2 counter and index', async () => {
+    const restore = cut('2999-01-01');
+    try {
+      const { store, post, objects } = withLedger();
+      expect((await post(envelope())).status).toBe(200);
+      const day = dayOf(Date.now());
+      expect(Object.keys(read(store, `private/linked-capacity/${day}.json`).records)).toHaveLength(1);
+      expect(read(store, `private/linked-index/${day}.json`).records).toHaveLength(1);
+      expect(objects.size).toBe(0);
+    } finally {
+      restore();
+    }
+  });
+
+  it('admits up to the daily cap, refuses the next with 429 and still acknowledges a stored record', async () => {
+    const restore = cut('2000-01-01');
+    try {
+      const { post, open } = withLedger();
+      expect((await post(envelope())).status).toBe(200);
+      const day = dayOf(Date.now());
+      open(day).ledger['setMeta']('count', LINKED_LIMITS.dailyObjects);
+      const full = await post(envelope({ id: 'e'.repeat(32) }));
+      expect(full.status).toBe(429);
+      expect(await full.json()).toMatchObject({ code: 'daily_capacity' });
+      expect((await post(envelope())).status).toBe(200);
+      expect(LINKED_LIMITS.dailyObjects).toBeGreaterThanOrEqual(100000);
+    } finally {
+      restore();
+    }
+  });
+
+  it('answers a failing ledger with a short busy 503, which the client retries', async () => {
+    const restore = cut('2000-01-01');
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const { env, post } = withLedger();
+      env.LEDGER = {
+        idFromName: (name) => name,
+        get: () => ({ fetch: async () => Promise.reject(new Error('Durable Object is overloaded')) }),
+      };
+      const busy = await post(envelope());
+      expect(busy.status).toBe(503);
+      expect(await busy.json()).toMatchObject({ code: 'capacity_busy' });
+      expect(busy.headers.get('Retry-After')).toBe('1');
+    } finally {
+      error.mockRestore();
+      restore();
+    }
+  });
+
+  it('shares the day event counter: anonymous batches stop at 200, linked projections at 1,000', async () => {
+    const restore = cut('2000-01-01');
+    try {
+      const { env, store, post, open } = withLedger();
+      const anonymous = () =>
+        worker.fetch(
+          new Request('https://human.adamwhite.work/lab/api/events', {
+            method: 'POST',
+            headers: { Origin: 'https://play.adamwhite.work', 'Content-Type': 'text/plain' },
+            body: JSON.stringify({
+              v: 1,
+              g: 'pass',
+              s: 'abcdefgh12345678',
+              b: {},
+              vp: 'phone',
+              e: [['start', 0]],
+            }),
+          }),
+          env,
+          { waitUntil: () => {} },
+        );
+      let accepted = 0;
+      for (let i = 0; i < 205; i++) if ((await anonymous()).status === 204) accepted++;
+      expect(accepted).toBe(200);
+      const at = Date.now();
+      const events = (id: string) =>
+        envelope({ id, kind: 'events', at, data: { vp: 'phone', e: [['start', 0]] } });
+      expect((await post(events('9'.repeat(32)))).status).toBe(200);
+      expect([...store.keys()].filter((k) => k.startsWith('ev/'))).toHaveLength(201);
+      open(dayOf(at)).ledger['setMeta']('events', 1000);
+      expect((await post(events('8'.repeat(32)))).status).toBe(200);
+      expect([...store.keys()].filter((k) => k.startsWith('ev/'))).toHaveLength(201);
+      expect([...store.keys()].some((k) => k.startsWith('private/event-capacity/'))).toBe(false);
+    } finally {
+      restore();
+    }
+  });
+
+  it('deletes the day records, its R2 index and its own storage once the day is past retention', async () => {
+    const restore = cut('2000-01-01');
+    const clock = vi.spyOn(Date, 'now');
+    try {
+      const { store, post, open } = withLedger();
+      const start = Date.parse('2026-12-05T10:00:00Z');
+      clock.mockReturnValue(start);
+      expect((await post(envelope({ at: start }))).status).toBe(200);
+      const slot = open('2026-12-05');
+      await slot.ledger.alarm();
+      expect(store.has('private/linked-index/2026-12-05.json')).toBe(true);
+      // After the flush the next alarm is the retention deadline: 181 days after the receipt day starts.
+      expect(slot.alarm).toBe(Date.parse('2026-12-05T00:00:00Z') + 181 * 86400000);
+      clock.mockReturnValue(required(slot.alarm));
+      await slot.ledger.alarm();
+      expect([...store.keys()].filter((k) => k.startsWith('linked/'))).toHaveLength(0);
+      await slot.ledger.alarm();
+      expect(store.has('private/linked-index/2026-12-05.json')).toBe(false);
+      expect(slot.alarm).toBeNull();
+    } finally {
+      clock.mockRestore();
+      restore();
+    }
+  });
+
+  it('writes a 100,000-entry day index that parses, with the declared length', async () => {
+    const { env, store } = setup();
+    const { open } = ledgerNamespace(env);
+    const slot = open('2026-12-05');
+    const day = '2026-12-05';
+    const call = (body: unknown) =>
+      slot.ledger.fetch(new Request('https://ledger/', { method: 'POST', body: JSON.stringify(body) }));
+    for (let i = 0; i < 100000; i++) {
+      const id = i.toString(16).padStart(32, '0');
+      const key = `linked/${'b'.repeat(32)}/${id}.json.gz`;
+      // Direct index calls (a lost admission) also count the record.
+      await call({ op: 'index', day, key, size: 900, entry: JSON.stringify({ id, key, note: 'ü' }) });
+    }
+    await slot.ledger.alarm();
+    const index = read(store, `private/linked-index/${day}.json`);
+    expect(index.records).toHaveLength(100000);
+    expect(index.records[99999].note).toBe('ü');
+  }, 120_000);
 });

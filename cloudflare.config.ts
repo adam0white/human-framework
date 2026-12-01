@@ -1,4 +1,4 @@
-import { bindings, defineConfig, triggers } from 'cf/config';
+import { bindings, defineConfig, exports, triggers } from 'cf/config';
 
 const rateLimit = (namespace: string, limit: number) =>
   bindings.rateLimit({ namespace, simple: { limit, period: 60 } });
@@ -31,7 +31,11 @@ export default defineConfig({
     domains: ['human.adamwhite.work'],
     // Every ten minutes: advance bounded aggregation/deletion and one private run-index page.
     triggers: [triggers.scheduled({ schedule: '*/10 * * * *' })],
+    // One SQLite Durable Object per UTC receipt day for linked records (apps/site/worker/ledger.ts): admission budget,
+    // the day index it writes to R2 and the day's event-batch counter. Deletes its data at 180 days. Added 2026-12-01.
+    exports: { LinkedLedger: exports.durableObject({ storage: 'sqlite' }) },
     env: {
+      LEDGER: bindings.durableObject({ worker: 'human-framework', exportName: 'LinkedLedger' }),
       // Private bucket: event batches, daily aggregates, opt-in runs and the private run index. No public access.
       LAB: bindings.r2({ name: 'hf-lab' }),
       // Owner-authorized default-off free-text prototype; lifetime $1 reservation in R2.
