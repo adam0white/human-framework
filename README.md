@@ -1,17 +1,36 @@
 # HF (Human Framework)
 
-[![CI](https://github.com/adam0white/human-framework/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/adam0white/human-framework/actions/workflows/ci.yml)
+[![CI](https://github.com/adam0white/human-framework/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/adam0white/human-framework/actions/workflows/ci.yml) [![npm](https://img.shields.io/npm/v/@adam0white/human-framework)](https://www.npmjs.com/package/@adam0white/human-framework)
 
-HF is a deterministic, explainable model of a simulated person, written in TypeScript (`@adam0white/human-framework`). A person has a body, needs, emotions, memory, beliefs, habits, relationships, values, a conscience and a will, and faculties for learning, aging, marriage, upbringing and death over decades, all always on. At each decision they weigh many urges, including suggestions from outside voices such as a player, and choose an action. Decision records expose scored terms and template narration, and a person may refuse a suggestion.
+A TypeScript library for game characters who decide for themselves: you suggest, and each person weighs it against their body, needs, habits, duties and trust, then answers yes, not now, or no.
 
-## Status
+**Play now: [human.adamwhite.work](https://human.adamwhite.work)**
 
-- **HF 4.x** uses one run API with every faculty always on. See the [changelog](CHANGELOG.md) and [release receipts](docs/releases.md) for version and publication details. Older archives can require a fresh start.
-- **Three in-site example games**, live at [human.adamwhite.work](https://human.adamwhite.work); more games built on HF are listed on [/games/](https://human.adamwhite.work/games/):
-  - [Twice at the Well](https://human.adamwhite.work/colony/): a colony sim played side by side without and with HF.
-  - [The Day You Say Nothing](https://human.adamwhite.work/voice/): you are a voice in one man's head; he may refuse you.
-  - [The Night Watch](https://human.adamwhite.work/watch/): a village's night watch over generations, endless.
-- A 2026-10-29 audit of 20 live release manifests found 14 games reporting HF 4.x and six reporting 3.x. All audited manifests reported `dirty:false`. The next live audit is due 2026-11-03. Central Watch, Voice and Well report 3.2.0; Neighbours and Valley report 3.0.0; Child reports 3.2.0. See the [live status and remaining work](docs/hf4-game-needs.md#current-live-status).
+![The Human Framework home page](docs/screenshots/home.webp)
+
+HF is a deterministic, explainable model of a simulated person (`@adam0white/human-framework`). A person has a body, needs, emotions, memory, beliefs, habits, relationships, values, a conscience and a will, and faculties for learning, aging, marriage, upbringing and death over decades, all always on. At each decision they weigh many urges, including suggestions from outside voices such as a player, and choose an action. Decision records expose scored terms and template narration, and a person may refuse a suggestion. Runs are seeded and replay exactly from their saves.
+
+## Games built on HF
+
+Three example games live in this repository's site; the rest live in the [games repository](https://github.com/adam0white/games) and are listed on [human.adamwhite.work/games/](https://human.adamwhite.work/games/).
+
+| Game                                                           | What you do                                                                                           | Source |
+| -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | ------ |
+| [The Two Voices](https://play.adamwhite.work/murmur/)          | Spend a week as one of two voices in a woman's head; each evening she reflects on her choices.        | games  |
+| [The Stairwell](https://play.adamwhite.work/stairwell/)        | Be the caretaker of a seven-flat building and decide what to share about the residents.               | games  |
+| [The Pass](https://play.adamwhite.work/pass/)                  | Run a small kitchen for four weeks; your staff can disagree with you.                                 | games  |
+| [The Glance](https://play.adamwhite.work/glance/)              | Run the night desk at a dam during a stormy week while tired keepers read the gauges.                 | games  |
+| [The Night Watch](https://human.adamwhite.work/watch/)         | Guide a walled village's watch through many winters as its people grow old and raise new generations. | here   |
+| [The Day You Say Nothing](https://human.adamwhite.work/voice/) | Be a voice in a widower's head during Ramadan; he may refuse you.                                     | here   |
+| [Twice at the Well](https://human.adamwhite.work/colony/)      | Guide two copies of one village side by side: one obeys, one decides.                                 | here   |
+| [The Warren](https://play.adamwhite.work/warren/)              | Mark where a village digs its refuge; the villagers decide when to come.                              | games  |
+| [The Rope](https://play.adamwhite.work/rope/)                  | Lead five people up a mountain and back. Every one of them can say no.                                | games  |
+| [His Word](https://play.adamwhite.work/word/)                  | Settle a tailor's conflicting promises by asking what each person needs.                              | games  |
+| [The Left Hand](https://play.adamwhite.work/lefthand/)         | Carry help through a snowy village over three nights.                                                 | games  |
+
+<img src="docs/screenshots/watch.webp" width="560" alt="The Night Watch"> <img src="docs/screenshots/home-phone.webp" width="200" alt="The home page on a phone">
+
+The [games repository](https://github.com/adam0white/games) also holds games that do not use HF, at [play.adamwhite.work](https://play.adamwhite.work/).
 
 ## Quick start
 
@@ -79,19 +98,32 @@ A person's conscience weighs norms from a catalog the host supplies. The bundled
 - [research/](research): source records behind the norms and formulas, and [decisions on contested religious points](research/decisions.md).
 - [CHANGELOG.md](CHANGELOG.md), [HANDOFF.md](HANDOFF.md) (current state), [docs/releases.md](docs/releases.md) (release receipts), [docs/history.md](docs/history.md), [AGENTS.md](AGENTS.md) (contributor rules).
 
-## Repository
+## How it is built and repository layout
 
-| Path               | What                                                                                                                    |
-| ------------------ | ----------------------------------------------------------------------------------------------------------------------- |
-| `packages/human`   | the framework (`@adam0white/human-framework`): `src/`, `test/`, `examples/`                                             |
-| `apps/site`        | the games and the home page (React 19 shells, Canvas 2D maps, Vite; deployed as a Cloudflare Worker with static assets) |
-| `scripts`          | release, deploy, API doc and bench scripts                                                                              |
-| `docs`, `research` | documentation and sources                                                                                               |
-| `archive`          | the earlier v0 codebase (tag `v0.16-final`) and v0-era research; provenance, not built or maintained                    |
+The engine is plain TypeScript with no runtime dependencies on a model, a UI or a server: person state is plain JSON and all randomness is seeded RNG held in state, so a save replays exactly. The site is React 19 and Canvas 2D, built with Vite and served by one Cloudflare Worker with static assets.
 
-## Commands
+| Path                                      | What                                                                                                 |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `packages/human`                          | the framework (`@adam0white/human-framework` on npm): `src/`, `test/`, `examples/`                   |
+| `packages/lab-client`, `packages/lab-kit` | the play-recording client and feedback kit that the games share                                      |
+| `packages/playtester`                     | HF people as synthetic playtesters (private, not published)                                          |
+| `apps/site`                               | the home page, the game list and the three example games                                             |
+| `scripts`                                 | release, deploy, API doc and bench scripts                                                           |
+| `docs`, `research`                        | documentation and sources                                                                            |
+| `archive`                                 | the earlier v0 codebase (tag `v0.16-final`) and v0-era research; provenance, not built or maintained |
 
-For repository development, use the shared lab Node 26.12.0 with `/opt/homebrew/bin` first on `PATH`.
+## Run it locally
+
+You need Node 26.12.0 (`.node-version`) and pnpm 12.16.1.
+
+```sh
+pnpm install --frozen-lockfile
+npm run dev                 # the site, with the three example games
+npm run examples            # builds the package and runs the headless examples
+npm run check:lane          # the checks for the files you changed
+```
+
+## All commands
 
 - `npm run check`: lint (Biome), typecheck and tests, with no wall-clock assertions. `npm run check:lane` runs the checks for the files you changed; run it before every commit.
 - `npm run bench`: the timing budgets (`*.timing.ts`), one file at a time, printing each measurement; run it alone on a quiet machine (`BENCH_SCALE=3` multiplies every budget). `npm run bench:hyperfine` times the headless 20-person, 30-day village run with [hyperfine](https://github.com/sharkdp/hyperfine).
@@ -110,9 +142,3 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Report vulnerabilities privately as desc
 - **Code** (everything outside the documentation directories, including `packages/human`, `apps/site`, `scripts` and the archived v0 code): [MIT](LICENSE).
 - **Documentation and research** (`docs/`, `research/`, and the archived prose in `archive/research/` and `archive/v0/docs/`): [CC BY 4.0](docs/LICENSE). Quotations from third-party sources keep their own terms.
 - **Third-party data**: the archived learning-pilot dataset under `archive/v0/artifacts/learning-pilot/data-access/` mirrors [OSF project xzm5c](https://osf.io/xzm5c/), which its authors released under [CC0 1.0](archive/v0/artifacts/learning-pilot/data-access/LICENSE-OSF-CC0.txt); credit Zhang, McDougle and Leonard (2025).
-
-### Repository development
-
-Use the shared Node 26.12.0 and pnpm 12.14.0. Run `pnpm install --frozen-lockfile` to install this repository. The default store (`~/Library/pnpm/store` on macOS) shares dependency files across worktrees. `npm run check`, `npm run build`, and the other script commands still work. Published-package consumers can keep their preferred installer.
-
-For moving to another machine or cloud session, use the [exit runbook](docs/lab/machine-exit-2026-11-12.md) and [durable direction index](docs/lab/exit-knowledge-2026-11-12.md). Private evidence and WAI state require separate verified custody.
