@@ -30,4 +30,4 @@ A top-level handoff changes future recording identity only. Earlier server recor
 
 WebKit rejected a successful asynchronous same-origin shelf reply because its window source did not equal the iframe. A transferred request-specific reply port fixes that startup failure without weakening the old window-source checks. The request is still admitted only from an approved origin and the actual parent frame.
 
-The historical BIL recording-ID split cause is unproven. Both engines retained one ID in the director's unblocked baseline. Deliberately blocking the identity iframe reproduces a split; top-level navigation recovers a central ID for future recording. This is a controlled failure-mode regression, not proof of ITP or recovery of historical identities.
+The historical outside-player recording-ID split cause is unproven. Both engines retained one ID in the director's unblocked baseline. Deliberately blocking the identity iframe reproduces a split; top-level navigation recovers a central ID for future recording. This is a controlled failure-mode regression, not proof of ITP or recovery of historical identities.
