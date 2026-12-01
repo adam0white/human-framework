@@ -210,6 +210,35 @@ describe('linked lab records', () => {
     }
   });
 
+  it('keeps the storage work alive past a client disconnect (waitUntil), and still replies with its result', async () => {
+    // games lab-efi: canceled POSTs from phones could drop a record mid-write.
+    const { env } = setup();
+    const kept: Promise<unknown>[] = [];
+    const id = 'd'.repeat(32);
+    const response = await worker.fetch(
+      new Request('https://human.adamwhite.work/lab/api/linked', {
+        method: 'POST',
+        headers: { Origin: 'https://play.adamwhite.work' },
+        body: gzipSync(
+          JSON.stringify(
+            envelope({
+              id,
+              game: 'lantern',
+              kind: 'run',
+              at: Date.now(),
+              data: { format: 'kit-lab/1', outcome: 'dark' },
+            }),
+          ),
+        ),
+      }),
+      env,
+      { waitUntil: (p: Promise<unknown>) => kept.push(p) },
+    );
+    expect(response.status).toBe(200);
+    expect(kept).toHaveLength(1);
+    expect(((await kept[0]) as Response).status).toBe(200);
+  });
+
   it('stores every part of a long kit run with its input trace, whole', async () => {
     // kit/lab.js (games repository) sends a long run as numbered run records under one runId; each part holds
     // up to about 64 KB of game events and trace. A part at four times that is still stored unchanged.
