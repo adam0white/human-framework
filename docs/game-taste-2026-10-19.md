@@ -108,7 +108,7 @@ Ranking is my judgment from sections 1 and 2. Fit is to taste first, HF strength
 ### 6. The Meeting (chair a neighbourhood vote)
 
 - **Pitch:** chair a recurring meeting about one shared problem; each person's stance shifts with trust and tiredness.
-- **Why it fits:** an assistant proposal, not his. It matches the employer's consensus culture and uses received plans, trust and refusal. Risk: little to do between meetings (his Night Watch complaint).
+- **Why it fits:** an assistant proposal, not his. It uses received plans, trust and refusal. Risk: little to do between meetings (his Night Watch complaint).
 - **First minute:** a leaking roof is on the agenda, four people are late, one arrives angry. You choose who speaks first.
 
 ## 4. Open questions for Adam
