@@ -176,7 +176,7 @@ Owner implementation direction: first-visit notice covers recording and automati
 ## 2026-10-24 — Simplify the games (Adam, verbatim)
 
 [A personal remark about a family member is removed here.]
-Noting down some feedback from first outside player, Safari on iPad. Do we already receive his logs?
+Noting down some feedback from a first outside player, Safari on iPad. Do we already receive his logs?
 Some sentences are difficult to understand, like "20 minutes for a plate" isn't interpreted as meal break. He also disliked that the games cater to Turkish culture with some Turkish words. I never asked for this, I think we can target a more HN friendly culture for English speaking world. Though let's discuss this first, since kapıcı and whatnot may not translate immediately, and I like that we have a specific taste.
 iPad serves mobile version I think, which has tiny text. We don't need to think about every device, but we can have a more dynamic approach to the UI. We don't need branch protection.
 He tried and quit Pass and the two voices because of the same issue, it felt like reading broken sentences. Yet he disliked that it's difficult to understand. I had the same thing but couldn't name it. I don't think our games are ready for more eyes yet.
