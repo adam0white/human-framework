@@ -315,7 +315,7 @@ Since 2.1 the functions that take a time follow one rule.
 
 Both routine drivers take `RoutineSource = (person, day) => Routine`. Wrap a fixed routine in `() => routine`. A community source captures the community in a closure; bind a new closure after restoring a different community. `onDay` runs before anyone's routine day. Each source runs immediately before that person's day, so later sources can observe earlier people's changes. Precomputing all routines at dawn can change those reads. Coarse routine days do not run the ordinary decision loop.
 
-Existing mutable defaults remain assignment-based settings for the entire module instance. Keep them fixed during a run. Person snapshots do not store them. Hosts must save effective settings or overrides against a known pristine baseline, restore that baseline, then apply the saved settings before continuing. Applying overrides over another run's settings can leak tuning. Existing frozen defaults remain frozen. See [tuning defaults](../packages/human/README.md#tuning-defaults-q5).
+Existing mutable defaults remain assignment-based settings for the entire module instance. Keep them fixed during a run. Person snapshots do not store them. Hosts must save effective settings or overrides against a known pristine baseline, restore that baseline, then apply the saved settings before continuing. Applying overrides over another run's settings can leak tuning. Existing frozen defaults remain frozen. See [tuning defaults](https://github.com/adam0white/human-framework/blob/v3.2.0/packages/human/README.md#tuning-defaults-q5).
 
 ## Host protocols
 
@@ -337,14 +337,14 @@ Existing mutable defaults remain assignment-based settings for the entire module
 
 HF models the person. The host owns everything else, by design rather than as a gap: space, maps, pathfinding and travel (folded into `Affordance.duration`); inventory, money and jobs; job reservation and contention between people claiming the same work; work priorities (expressible as goals or standing suggestions); factions and who belongs to which group (`joinGroups` takes the host's names); combat resolution, weapons and hit rolls (HF decides fight, flee or comply at each interrupt and owns injuries, bleeding and downing); world events and their RNG. A RimWorld-like colony was the test case for this boundary (gap analysis, 2026-10-04): its five blocking gaps (direct control, mental breaks, injury depth, insiders and outsiders, save migration) were closed in engine 1.6.0 and are covered above. Cost at that scale: HF does nothing between a person's events, `decide` grows linearly with the number of offers (about 26 µs at 14 offers, 455 µs at 300, measured 2026-10-04), and the host's `affordancesFor` (pathfinding per offer) is expected to dominate. Current timings are in `npm run bench`.
 
-For concrete offer/outcome boundaries, see [expected benefits and observed outcomes](../packages/human/README.md#expected-benefits-and-observed-outcomes). Advertised recovery, promised payment and possible company are not evidence that those effects occurred.
+For concrete offer/outcome boundaries, see [expected benefits and observed outcomes](https://github.com/adam0white/human-framework/blob/v3.2.0/packages/human/README.md#expected-benefits-and-observed-outcomes). Advertised recovery, promised payment and possible company are not evidence that those effects occurred.
 
 ## Locked decisions (2026-10-02, after the early game-design review)
 
 - No single willpower fuel. Acting against impulse comes from competing terms, real fatigue cost, habits and precommitments.
 - Decisions read the **perceived** body; performance and health use the true body. Chronic sleep loss is under-perceived.
 - Traits only scale terms (coefficients). They never branch logic.
-- Interrupts: the host processes `activity.reviewAt` by calling `decide`, then `reviewed` for continuation or reconciling an interruption before beginning another activity. Awake reviews are normally at most 30 minutes apart; sleep has a longer cadence, capped by body thresholds and pending-commitment wake reviews. `tick` alone does not dispatch the host's decision loop. See [scheduled activity reviews](../packages/human/README.md#scheduled-activity-reviews).
+- Interrupts: the host processes `activity.reviewAt` by calling `decide`, then `reviewed` for continuation or reconciling an interruption before beginning another activity. Awake reviews are normally at most 30 minutes apart; sleep has a longer cadence, capped by body thresholds and pending-commitment wake reviews. `tick` alone does not dispatch the host's decision loop. See [scheduled activity reviews](https://github.com/adam0white/human-framework/blob/v3.2.0/packages/human/README.md#scheduled-activity-reviews).
 - Hosts must offer zero-prerequisite floor affordances (rest in place, wait). Tests check that nobody starves while food is reachable.
 - Learned expectations deviate from advertisements by a clamped step per outcome. The trace shows both.
 - Narration cites recalled episodes when memory changed a choice.

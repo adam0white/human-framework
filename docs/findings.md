@@ -106,8 +106,8 @@ Commands, from the Island checkout containing `HF4.md`:
 export PATH=/opt/homebrew/bin:$PATH
 pnpm install --frozen-lockfile
 npm view @adam0white/human-framework version
-npm run rerun:hf4 -- /Users/abdul/code/.lab-scratch/codex/island-rerun
-npm run rerun:hf4 -- /Users/abdul/code/.lab-scratch/codex/island-rerun --summarize
+npm run rerun:hf4 -- ~/code/.lab-scratch/codex/island-rerun
+npm run rerun:hf4 -- ~/code/.lab-scratch/codex/island-rerun --summarize
 ```
 
 The batch command asserts that registry latest is exactly 4.5.1 before running seeds 1–10, repeats seed 1 and runs all replay controls. If registry latest has moved, it deliberately refuses: use the exact pinned single-arm command for historical reproduction, `node src/run.ts --mind hf4 --seed 1 --out /absolute/scratch/hf4-1.json`, changing `--seed` through 10. `--summarize` re-reads the retained recordings without changing actor traces. This records the roadmap-sweep ten-seed rerun even though the result is negative; publication, framework integration work, host adoption and player acceptance remain separate.

@@ -188,7 +188,7 @@ const lines: string[] = [
   '',
   '## Modules',
   '',
-  groupNames.map((g) => `[\`${g}\`](#${g.replace(/[^a-z0-9]/gi, '').toLowerCase()})`).join(' · '),
+  groupNames.map((g) => `[\`${g}\`](#${g.toLowerCase().replace(/[^a-z0-9_-]/g, '')})`).join(' · '),
   '',
 ];
 const code = (s: string) => `\`${s.replace(/`/g, "'")}\``;

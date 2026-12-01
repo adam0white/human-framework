@@ -382,7 +382,7 @@ That investigation-only checkpoint is superseded by the2026-11-02 F-2739 source 
 
 > I would not return voluntarily tonight; I might come back another evening if I could follow up with Yusuf about the timber token and Zehra, or hear a more personal reason for his choices, but I would not return just to watch the construction stages.
 
-Source: [maya/report.md:1](/Users/abdul/code/.lab-scratch/playtest/light-1030/source-packets/well-retest1/maya/report.md) (exact quote at line 1).
+Source: maya/report.md:1 (private) (exact quote at line 1).
 Route: **fix:well**; status: **open**; group: **D**; scope: display-only recorded context candidate; personal reply and story acceptance open.
 Owner of words: Maya Chen. Execution owner: root’s sole central host-app writer for adopted source work; root coordinates the remaining evidence and review gates.
 Reason: Authoring preference and return condition; later thread not reached. Maya might return another evening for the Yusuf timber-token and Zehra follow-up or a more personal explanation, but not tonight or only for construction stages. Her new return blocker is generic response and construction-detail distance; later interactions were not reached.
@@ -401,7 +401,7 @@ Later whole-return source: maya/report.md:86-92. Exact retained section:
 
 > I would return voluntarily another evening on desktop to try earlier roof orders and see whether I can finish before the storm; I would not leave it running, and I would not play again tonight.
 
-Source: [emre/report.md:1](/Users/abdul/code/.lab-scratch/playtest/light-1030/source-packets/well-retest1/emre/report.md) (exact quote at line 1).
+Source: emre/report.md:1 (private) (exact quote at line 1).
 Route: **fix:well**; status: **open**; group: **F**; scope: investigation only; actual browser/native-touch evidence required.
 Owner of words: Emre Kaya. Execution owner: root’s sole central host-app writer for adopted source work; root coordinates the remaining evidence and review gates.
 Reason: Positive desktop return; separate TOOL phone observation; no balance mandate. Emre would return voluntarily on desktop to try earlier roof orders, a strategy rather than a missing-feature condition. Phone ended TOOL after two covered or off-screen dismiss failures. Desktop reached the storm ending and displayed a chapter-save message; cause and persistence are unknown and lost progress was not reported.
@@ -428,7 +428,7 @@ Cause and persistence remain unknown. Emre did not report lost progress. This is
 
 > I would not return voluntarily tonight or plan another evening as it is; I liked seeing people refuse and choose different work, but I do not want to manage the villages through the storm, and the replies I heard were less personal than I hoped.
 
-Source: [nia/report.md:1](/Users/abdul/code/.lab-scratch/playtest/light-1030/source-packets/well-retest1/nia/report.md) (exact quote at line 1).
+Source: nia/report.md:1 (private) (exact quote at line 1).
 Route: **fix:well**; status: **open**; group: **D**; scope: display-only recorded context candidate; personal reply and story acceptance open.
 Owner of words: Nia Okafor. Execution owner: root’s sole central host-app writer for adopted source work; root coordinates the remaining evidence and review gates.
 Reason: Return/taste condition; preserve refusal and management dislike. Nia would not plan another evening as it stands. She liked refusal and different work but found replies generic and did not want to manage both villages. Do not infer an actual trust cost from a warning.
@@ -450,7 +450,7 @@ Later whole-return source: nia/report.md:80-89. Exact retained section:
 
 > I would return voluntarily another evening if someone explained when cooking starts filling the storm reserve; I would close the game now and not leave it running.
 
-Source: [rosa/report.md:1](/Users/abdul/code/.lab-scratch/playtest/light-1030/source-packets/well-retest1/rosa/report.md) (exact quote at line 1).
+Source: rosa/report.md:1 (private) (exact quote at line 1).
 Route: **fix:well**; status: **open**; group: **C**; scope: bounded source candidate; actual same-tester/browser acceptance open.
 Owner of words: Rosa Alvarez. Execution owner: root’s sole central host-app writer for adopted source work; root coordinates the remaining evidence and review gates.
 Reason: Conditional return; one-pool wording and unrelated-stage copy. Rosa would return another evening if the cooking and storm-reserve question were explained. She also names construction-stage text beside cooking as a new blocker. Her two title images do not establish person-panel geometry, and her two-stores wording is perception, not established mechanics.
@@ -469,7 +469,7 @@ Later whole-return source: rosa/report.md:110-116. Exact retained section:
 
 > I would not return voluntarily as it stands; I liked comparing the villages, but following the orders did not hold my attention.
 
-Source: [petra/report.md:1](/Users/abdul/code/.lab-scratch/playtest/light-1030/source-packets/well-retest1/petra/report.md) (exact quote at line 1).
+Source: petra/report.md:1 (private) (exact quote at line 1).
 Route: **fix:well**; status: **open**; group: **I**; scope: bounded source candidate; actual same-tester/browser acceptance open.
 Owner of words: Petra Horvat. Execution owner: root’s sole central host-app writer for adopted source work; root coordinates the remaining evidence and review gates.
 Reason: Return condition; reachable-after-scroll and unclear agreement. Petra would not return as it stands but might reconsider with more reachable choices and clearer agreed-order status. Phone scrolling reached an operable kitchen control; no globally unusable control or order guarantee follows.
@@ -488,7 +488,7 @@ Later whole-return source: petra/report.md:86-92. Exact retained section:
 
 > Let me follow up with Yusuf about the timber token and Zehra when he brings them up.
 
-Source: [maya/report.md:5](/Users/abdul/code/.lab-scratch/playtest/light-1030/source-packets/well-retest1/maya/report.md) (exact quote at line 5).
+Source: maya/report.md:5 (private) (exact quote at line 5).
 Route: **fix:well**; status: **open**; group: **D**; scope: display-only recorded context candidate; personal reply and story acceptance open.
 Owner of words: Maya Chen. Execution owner: root’s sole central host-app writer for adopted source work; root coordinates the remaining evidence and review gates.
 Reason: Authoring expansion only; actual disclosure gate exists, no complete follow-up implemented in inspected path. Review how Yusuf’s timber-token and Zehra thread can be followed when actually reached. Maya did not encounter it in either short visit, so absence is not established.
@@ -498,7 +498,7 @@ Target: 2026-11-03 (inspection, not a delivery or acceptance date).
 
 > Give Yusuf a more specific answer when he changes my request. “I adapted the advice” showed what happened, but left me wanting to know why.
 
-Source: [maya/report.md:6](/Users/abdul/code/.lab-scratch/playtest/light-1030/source-packets/well-retest1/maya/report.md) (exact quote at line 6).
+Source: maya/report.md:6 (private) (exact quote at line 6).
 Route: **fix:well**; status: **open**; group: **D**; scope: display-only recorded context candidate; personal reply and story acceptance open.
 Owner of words: Maya Chen. Execution owner: root’s sole central host-app writer for adopted source work; root coordinates the remaining evidence and review gates.
 Reason: Generic reply source confirmed; personal reason depends on matched evidence. Inspect the generic adapted-advice answer in the reached interaction. Maya wants a specific personal reason, without inventing a hidden motive or forcing assent.
@@ -508,7 +508,7 @@ Target: 2026-11-03 (inspection, not a delivery or acceptance date).
 
 > Put the personal interaction somewhere easier to find among the construction details.
 
-Source: [maya/report.md:7](/Users/abdul/code/.lab-scratch/playtest/light-1030/source-packets/well-retest1/maya/report.md) (exact quote at line 7).
+Source: maya/report.md:7 (private) (exact quote at line 7).
 Route: **fix:well**; status: **open**; group: **A**; scope: bounded source candidate; actual same-tester/browser acceptance open.
 Owner of words: Maya Chen. Execution owner: root’s sole central host-app writer for adopted source work; root coordinates the remaining evidence and review gates.
 Reason: Presentation preference; personal thread not absent merely because unvisited. Review the placement of personal interactions among construction details. Maya says the presentation contributed to a new return blocker; later interactions were not reached.
@@ -518,7 +518,7 @@ Target: 2026-11-03 (inspection, not a delivery or acceptance date).
 
 > Make the speech-dismiss control usable on the phone. The driver reported it covered or off screen twice, including after I closed Yusuf’s panel.
 
-Source: [emre/report.md:5](/Users/abdul/code/.lab-scratch/playtest/light-1030/source-packets/well-retest1/emre/report.md) (exact quote at line 5).
+Source: emre/report.md:5 (private) (exact quote at line 5).
 Route: **fix:well**; status: **source fixed (fixed 5ad017c03272dcea8adc77a183cbb88cd5cab9d8, 2026-11-02)**; group: **F**; scope: bounded map-overlay control correction. Exact review/CI, delivery and live verification remain.
 Owner of words: Emre Kaya. Execution owner: root’s sole central host-app writer for adopted source work; root coordinates the remaining evidence and review gates.
 Reason: The old failure records contain no target bounds or covering element. A separate actual native-touch UI component reproduced the obstruction at360x690 and1280x800 after panel closure. The absolute map viewport painted over the static dismiss button. The named control now uses the existing map-control stack and cannot shrink. Both sizes pass native touch without keyboard fallback. The fixture authors one speech line and an already-dismissed notice state. It is not a reconstruction of the historical native run or proof that every phone control works.
@@ -528,7 +528,7 @@ Target: 2026-11-03 (delivery/live check, not player acceptance).
 
 > Explain the suggestion reason “Under protest: curiosity:unknown” in words I can use to decide.
 
-Source: [emre/report.md:6](/Users/abdul/code/.lab-scratch/playtest/light-1030/source-packets/well-retest1/emre/report.md) (exact quote at line 6).
+Source: emre/report.md:6 (private) (exact quote at line 6).
 Route: **fix:well**; status: **open**; group: **E**; scope: bounded source candidate; actual same-tester/browser acceptance open.
 Owner of words: Emre Kaya. Execution owner: root’s sole central host-app writer for adopted source work; root coordinates the remaining evidence and review gates.
 Reason: Raw reason fallback source defect. Inspect the displayed under-protest reason for usable plain wording. Do not infer the person’s private state or fabricate a reason.
@@ -538,7 +538,7 @@ Target: 2026-11-03 (inspection, not a delivery or acceptance date).
 
 > Explain how a person was injured when I open the injury notice. Samira’s panel showed her sheltering, but I did not see the cause.
 
-Source: [emre/report.md:7](/Users/abdul/code/.lab-scratch/playtest/light-1030/source-packets/well-retest1/emre/report.md) (exact quote at line 7).
+Source: emre/report.md:7 (private) (exact quote at line 7).
 Route: **fix:well**; status: **open**; group: **G**; scope: bounded source candidate; actual same-tester/browser acceptance open.
 Owner of words: Emre Kaya. Execution owner: root’s sole central host-app writer for adopted source work; root coordinates the remaining evidence and review gates.
 Reason: Notice context lost on navigation; no invented injury cause. Inspect what can truthfully be shown when an injury notice is opened. Samira’s panel showed sheltering and the cause was not seen; do not invent an injury cause.
@@ -548,7 +548,7 @@ Target: 2026-11-03 (inspection, not a delivery or acceptance date).
 
 > Give me more specific personal replies explaining a person’s choice. Danyal’s unavailable-option line and Samira’s “adapted the advice” sounded generic.
 
-Source: [nia/report.md:5](/Users/abdul/code/.lab-scratch/playtest/light-1030/source-packets/well-retest1/nia/report.md) (exact quote at line 5).
+Source: nia/report.md:5 (private) (exact quote at line 5).
 Route: **fix:well**; status: **open**; group: **D**; scope: display-only recorded context candidate; personal reply and story acceptance open.
 Owner of words: Nia Okafor. Execution owner: root’s sole central host-app writer for adopted source work; root coordinates the remaining evidence and review gates.
 Reason: Generic replies source confirmed; unavailable is not established system failure. Review the reached generic replies from Danyal and Samira as Nia’s new return blocker. Preserve personal agency and distinguish unavailable options from an established system defect.
@@ -558,7 +558,7 @@ Target: 2026-11-03 (inspection, not a delivery or acceptance date).
 
 > Put the action choices ahead of the long construction inventories, especially on phone.
 
-Source: [nia/report.md:6](/Users/abdul/code/.lab-scratch/playtest/light-1030/source-packets/well-retest1/nia/report.md) (exact quote at line 6).
+Source: nia/report.md:6 (private) (exact quote at line 6).
 Route: **fix:well**; status: **open**; group: **A**; scope: bounded source candidate; actual same-tester/browser acceptance open.
 Owner of words: Nia Okafor. Execution owner: root’s sole central host-app writer for adopted source work; root coordinates the remaining evidence and review gates.
 Reason: Source ordering confirmed; reachability failure not established. Review placement of action choices before repeated construction inventory, especially on phone. Nia saw actions below the visible edge; that does not establish they were unreachable by scrolling.
@@ -568,7 +568,7 @@ Target: 2026-11-03 (inspection, not a delivery or acceptance date).
 
 > Show me what insisting actually cost, if anything, after the answer.
 
-Source: [nia/report.md:7](/Users/abdul/code/.lab-scratch/playtest/light-1030/source-packets/well-retest1/nia/report.md) (exact quote at line 7).
+Source: nia/report.md:7 (private) (exact quote at line 7).
 Route: **fix:well**; status: **open**; group: **H**; scope: bounded source candidate; actual same-tester/browser acceptance open.
 Owner of words: Nia Okafor. Execution owner: root’s sole central host-app writer for adopted source work; root coordinates the remaining evidence and review gates.
 Reason: Actual cost unproven; use bounded recorded consequences only. Review how an actual consequence of insistence can be shown if one occurs. A warning that trust may be affected does not prove a cost or authorize a hidden-state forecast.
@@ -578,7 +578,7 @@ Target: 2026-11-03 (inspection, not a delivery or acceptance date).
 
 > Tell me in one short sentence when cooking changes from ordinary meals to the storm reserve.
 
-Source: [rosa/report.md:5](/Users/abdul/code/.lab-scratch/playtest/light-1030/source-packets/well-retest1/rosa/report.md) (exact quote at line 5).
+Source: rosa/report.md:5 (private) (exact quote at line 5).
 Route: **fix:well**; status: **open**; group: **C**; scope: bounded source candidate; actual same-tester/browser acceptance open.
 Owner of words: Rosa Alvarez. Execution owner: root’s sole central host-app writer for adopted source work; root coordinates the remaining evidence and review gates.
 Reason: One meal pool source confirmed; misleading reserve wording. Investigate the ordinary-food and storm-reserve explanation using source rules before describing when cooking fills the reserve. Rosa’s two-store interpretation is not proof of separate pools or a switch rule.
@@ -588,7 +588,7 @@ Target: 2026-11-03 (inspection, not a delivery or acceptance date).
 
 > Explain why “An incomplete stage does not establish why work is delayed” appears beside a person who is cooking, or leave it out there.
 
-Source: [rosa/report.md:6](/Users/abdul/code/.lab-scratch/playtest/light-1030/source-packets/well-retest1/rosa/report.md) (exact quote at line 6).
+Source: rosa/report.md:6 (private) (exact quote at line 6).
 Route: **fix:well**; status: **open**; group: **B**; scope: bounded source candidate; actual same-tester/browser acceptance open.
 Owner of words: Rosa Alvarez. Execution owner: root’s sole central host-app writer for adopted source work; root coordinates the remaining evidence and review gates.
 Reason: Unconditional unrelated disclaimer source confirmed. Inspect why incomplete-stage copy appears beside cooking and whether it is useful there. Rosa names it a new blocker; do not infer construction or food mechanics from placement.
@@ -598,7 +598,7 @@ Target: 2026-11-03 (inspection, not a delivery or acceptance date).
 
 > Keep the roof and meal totals on separate short lines.
 
-Source: [rosa/report.md:7](/Users/abdul/code/.lab-scratch/playtest/light-1030/source-packets/well-retest1/rosa/report.md) (exact quote at line 7).
+Source: rosa/report.md:7 (private) (exact quote at line 7).
 Route: **fix:well**; status: **open**; group: **A**; scope: bounded source candidate; actual same-tester/browser acceptance open.
 Owner of words: Rosa Alvarez. Execution owner: root’s sole central host-app writer for adopted source work; root coordinates the remaining evidence and review gates.
 Reason: Preserve existing short distinct roof/meal lines; reached panels only. Preserve the short separate roof and meal lines Rosa saw in reached person panels. She did not inspect every later screen.
@@ -608,7 +608,7 @@ Target: 2026-11-03 (inspection, not a delivery or acceptance date).
 
 > Put the available orders before the long construction details, especially on the phone.
 
-Source: [petra/report.md:5](/Users/abdul/code/.lab-scratch/playtest/light-1030/source-packets/well-retest1/petra/report.md) (exact quote at line 5).
+Source: petra/report.md:5 (private) (exact quote at line 5).
 Route: **fix:well**; status: **open**; group: **A**; scope: bounded source candidate; actual same-tester/browser acceptance open.
 Owner of words: Petra Horvat. Execution owner: root’s sole central host-app writer for adopted source work; root coordinates the remaining evidence and review gates.
 Reason: Source ordering confirmed; Petra operated Kitchen after scrolling. Review placement of available orders before long construction details. Petra scrolled and reached an operable kitchen order; her concern is effort and reach, not proof of a broken control.
@@ -618,7 +618,7 @@ Target: 2026-11-03 (inspection, not a delivery or acceptance date).
 
 > Explain what an agreement means when the person is doing something else.
 
-Source: [petra/report.md:6](/Users/abdul/code/.lab-scratch/playtest/light-1030/source-packets/well-retest1/petra/report.md) (exact quote at line 6).
+Source: petra/report.md:6 (private) (exact quote at line 6).
 Route: **fix:well**; status: **open**; group: **I**; scope: bounded source candidate; actual same-tester/browser acceptance open.
 Owner of words: Petra Horvat. Execution owner: root’s sole central host-app writer for adopted source work; root coordinates the remaining evidence and review gates.
 Reason: Assent/work distinction; no immediate compliance promise. Inspect how agreement and current activity are explained when a person is doing something else. Preserve agency and do not promise immediate execution or infer a cause.
@@ -628,7 +628,7 @@ Target: 2026-11-03 (inspection, not a delivery or acceptance date).
 
 > Explain what the opening conversation selection changes.
 
-Source: [petra/report.md:7](/Users/abdul/code/.lab-scratch/playtest/light-1030/source-packets/well-retest1/petra/report.md) (exact quote at line 7).
+Source: petra/report.md:7 (private) (exact quote at line 7).
 Route: **fix:well**; status: **open**; group: **J**; scope: bounded source candidate; actual same-tester/browser acceptance open.
 Owner of words: Petra Horvat. Execution owner: root’s sole central host-app writer for adopted source work; root coordinates the remaining evidence and review gates.
 Reason: Opening choice effect source confirmed, not cosmetic. Explain the opening conversation selection according to its actual source behavior. Petra did not establish an effect and her first phone session followed her cold desktop visit.
