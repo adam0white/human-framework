@@ -54,6 +54,8 @@ export const LAB_PROTOTYPES: readonly string[] = [
   'flame-b',
   // Sky Kitchen (`experiments/kitchen/`): catch falling ingredients, cook, serve at the register.
   'kitchen',
+  // Two Advisors (`experiments/advisors/`): a faith-inspired season of delayed consequences.
+  'advisors',
 ];
 /** Every game id the lab accepts records for. */
 export const LAB_GAME_IDS: ReadonlySet<string> = new Set([...LAB_GAMES.map((g) => g.id), ...LAB_PROTOTYPES]);
