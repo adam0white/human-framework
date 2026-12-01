@@ -217,7 +217,7 @@ Prayer and the fast are part of Halil's day, never the theme, goal or a scored m
 
 ## 12. World content and the opening gate
 
-The town's content landed with tests in [`sim/town.test.ts`](../../apps/site/src/voice/sim/town.test.ts) ("Game 2 world content"). As shipped, with the targets that could not be met as written ([findings](../findings.md), 2026-10-03):
+The town's content landed with tests in [`sim/town.test.ts`](https://github.com/adam0white/human-framework/blob/89240686102c595780bd8ffc6c452d95bf1f7a66/apps/site/src/voice/sim/town.test.ts) ("Game 2 world content"). As shipped, with the targets that could not be met as written ([findings](../findings.md), 2026-10-03):
 
 | #   | Content                 | As shipped                                                                                                                                                                                                                                                                                |
 | --- | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
