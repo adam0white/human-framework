@@ -132,10 +132,14 @@ export type Lab = {
   ): () => void;
   captureSave(value: unknown): void;
   log(level: 'error' | 'warn' | 'game', message: string): void;
-  /** Explicit feedback always sends. When recording is off it sends an unlinked note. sharePlay explicitly enables recording. */
+  /**
+   * Explicit feedback always sends. When recording is off it sends an unlinked note. sharePlay explicitly enables
+   * recording. noteOnly skips the fresh run snapshot that a note without `run` otherwise requests (the dialog sets it
+   * when its preview promised only the note).
+   */
   sendFeedback(
     note: string,
-    options?: { name?: string; run?: unknown; sharePlay?: boolean },
+    options?: { name?: string; run?: unknown; sharePlay?: boolean; noteOnly?: boolean },
   ): Promise<string>;
   /** Call before attaching a persisted/imported persona run or any upload hook. */
   setPersonaRecording(personaKey: string | null): void;
@@ -921,7 +925,7 @@ export function createLab(options: LabOptions): Lab {
       }
       try {
         if (options.run) await transport!.send('run', options.run);
-        else if (snapshot) {
+        else if (snapshot && !options.noteOnly) {
           let timeout: ReturnType<typeof setTimeout> | undefined;
           try {
             await Promise.race([

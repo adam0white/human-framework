@@ -72,6 +72,9 @@ it('labels an entire player timeline by its latest name and matches only unique 
   expect(legacyPlayer({ who: 'Old name' }, names)).toBeUndefined();
   names.delete(id('f'));
   expect(legacyPlayer({ who: ' Sam ' }, names)).toBe(id('a'));
+  // A note sent with recording off was promised no link to play history.
+  expect(legacyPlayer({ name: 'Sam', run: { feedbackOnly: true } }, names)).toBeUndefined();
+  expect(legacyPlayer({ who: id('a'), run: { feedbackOnly: true } }, names)).toBeUndefined();
 });
 
 it('keeps agent records separate from unattributed records even for a shared player', () => {

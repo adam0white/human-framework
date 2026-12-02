@@ -28,7 +28,7 @@ Send word has verdict, note, optional name and Submit on one page. When recordin
 
 ## Existing event counts and manually sent runs
 
-Older clients still send anonymous event batches and offer an explicit run-send dialog. The legacy run envelope can include an optional note and optional “who you are” label. It receives an `r-…` reference. Those voluntary labels remain in the private legacy record; the new linked protocol adds no name or contact field. Keep personal details out of notes and labels. Public feedback quotes must concern the game and omit personal detail.
+Older clients still send anonymous event batches and offer an explicit run-send dialog. The legacy run envelope can include an optional note and optional “who you are” label. It receives an `r-…` reference. Those voluntary labels remain in the private legacy record; the new linked protocol adds no name or contact field. A note sent with recording off is never matched to a linked timeline by its label. Keep personal details out of notes and labels. Public feedback quotes must concern the game and omit personal detail.
 
 Legacy raw event batches become eligible for cleanup when their UTC date is at least two calendar days behind today. Counts must be saved before deletion finishes; outages or backlogs extend this period. Final daily counts contain no session ids. Public [/lab/data.json](https://human.adamwhite.work/lab/data.json) contains aggregate counts and curated feedback, not linked records, saves or replays. Existing aggregate processing bounds and privacy controls remain in place.
 
