@@ -1003,4 +1003,15 @@ describe('lab ledger', () => {
     ]);
     expect(curated.ledger[0]?.words).toBe('x');
   });
+
+  it('flags home-directory paths and private run or record references in public rows', () => {
+    const head =
+      '## Ledger\n\n| id | date | game | kind | who | words | verdict | routes | source |\n|---|---|---|---|---|---|---|---|---|\n';
+    const md = `${head}| F-001 | 2026-10-19 | pass | owner | owner (run r-abcdefghij) | "x" | keep | none | a |\n| F-002 | 2026-10-19 | pass | owner | owner | "see [a.png](/Users/someone/a.png)" | keep | none | a |\n| F-003 | 2026-10-19 | pass | owner | owner | "id ${'0'.repeat(32)}" | keep | none | a |\n`;
+    expect(buildCurated({ ledger: md, lessons: '', asks: '' }).problems).toEqual([
+      'F-001: private run or record reference',
+      'F-002: home-directory path in a public row',
+      'F-003: private run or record reference',
+    ]);
+  });
 });

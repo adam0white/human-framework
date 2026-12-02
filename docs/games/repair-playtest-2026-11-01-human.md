@@ -8,11 +8,11 @@ Audio locators use elapsed time from the start of each recording: “Drive” is
 
 ## Private play-record locators
 
-Source: private `.lab-inbox/linked-index-2026-11-01.json` and targeted linked payloads, fetched 2026-11-03. The 2026-11-02 index has no records for the named-feedback-linked player. Sharing a browser identity supports association, not proof of who made every input.
+Source: private `.lab-inbox/linked-index-2026-11-01.json` and targeted linked payloads, fetched 2026-11-03. The 2026-11-02 index has no records for the named-feedback-linked player. Sharing a browser identity supports association, not proof of who made every input. Run, upload and player references are report-local labels (`ref-1`, `ref-2`, …); the private evidence store maps them to inbox ids.
 
 | Linked run                         | Indexed records (UTC, Nov 1) | Indexed build / HF      | Upload                             | Coverage                                                      |
 | ---------------------------------- | ---------------------------- | ----------------------- | ---------------------------------- | ------------------------------------------------------------- |
-| `2310cafee28a9789b6b5a4a90d8ef837` | 22:10:58–22:14:18            | `bc52f86f9828` / 4.11.0 | `c4b71c79469a1d722a2e090fea745f18` | 5/6 chunks inspected; incomplete export. No replay performed. |
+| `ref-1` | 22:10:58–22:14:18            | `bc52f86f9828` / 4.11.0 | `ref-2` | 5/6 chunks inspected; incomplete export. No replay performed. |
 
 ## Words available
 

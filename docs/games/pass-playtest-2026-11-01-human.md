@@ -8,13 +8,13 @@ Audio locators use elapsed time from the start of each recording: “Drive” is
 
 ## Private play-record locators
 
-Source: private `.lab-inbox/linked-index-2026-11-01.json` and targeted linked payloads, fetched 2026-11-03. The 2026-11-02 index has no records for the named-feedback-linked player. Sharing a browser identity supports association, not proof of who made every input.
+Source: private `.lab-inbox/linked-index-2026-11-01.json` and targeted linked payloads, fetched 2026-11-03. The 2026-11-02 index has no records for the named-feedback-linked player. Sharing a browser identity supports association, not proof of who made every input. Run, upload and player references are report-local labels (`ref-1`, `ref-2`, …); the private evidence store maps them to inbox ids.
 
 | Linked run                         | Indexed records (UTC, Nov 1) | Indexed build / HF      | Upload                             | Coverage                                                             |
 | ---------------------------------- | ---------------------------- | ----------------------- | ---------------------------------- | -------------------------------------------------------------------- |
-| `255a5ba269186a3b627452c7f6593948` | 22:01:36–22:10:36            | `288b2fda7c85` / 4.12.0 | `4acb4b9f2d9059462ef2cd94252ee76f` | 20/20 chunks reconstructed; 13 recorded inputs. No replay performed. |
+| `ref-1` | 22:01:36–22:10:36            | `288b2fda7c85` / 4.12.0 | `ref-2` | 20/20 chunks reconstructed; 13 recorded inputs. No replay performed. |
 
-Voice moves from Night Watch to The Pass at about 09:10. The cold-side question, meal-break warning, Dilek and Selim match this game. Filename-based time places the cold-side question near 22:00:09 UTC, in the earlier title/start records (`45048bb3667ea5076f9ab3c48fd19405`, 21:59:46–22:00:17 UTC); the active run above starts later. Its native log includes meal planning at minute 1044 and taking over grill at minute 1045, then asking/insisting on stations at minutes 1045–1047. Those are scene-level anchors, not proof that a particular spoken line aligns to that input.
+Voice moves from Night Watch to The Pass at about 09:10. The cold-side question, meal-break warning, Dilek and Selim match this game. Filename-based time places the cold-side question near 22:00:09 UTC, in the earlier title/start records (`ref-3`, 21:59:46–22:00:17 UTC); the active run above starts later. Its native log includes meal planning at minute 1044 and taking over grill at minute 1045, then asking/insisting on stations at minutes 1045–1047. Those are scene-level anchors, not proof that a particular spoken line aligns to that input.
 
 ## Game-related audio excerpts and proposed asks
 
@@ -42,7 +42,7 @@ English (translated from Turkish): How does that work? Oh my.
 
 | Session                                                         | Full return sentence | Disposition          | Routing                                                        |
 | --------------------------------------------------------------- | -------------------- | -------------------- | -------------------------------------------------------------- |
-| Historical desktop session / `255a5ba269186a3b627452c7f6593948` | Not supplied         | -; no return verdict | F-3165, F-3166; PROPOSED; owner confirmation target 2026-11-10 |
+| Historical desktop session / `ref-1` | Not supplied         | -; no return verdict | F-3165, F-3166; PROPOSED; owner confirmation target 2026-11-10 |
 
 ## Coordinator reading
 
