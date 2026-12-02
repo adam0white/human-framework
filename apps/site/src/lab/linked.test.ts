@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { describe, expect, it, vi } from 'vitest';
-import worker, { casWait, cleanupLinked, type Env } from '../../worker/lab.ts';
+import worker, { casWait, cleanupLinked, type Env, refusedLinked } from '../../worker/lab.ts';
 import { type LedgerState, LinkedLedger, ledgerCutover } from '../../worker/ledger.ts';
 import { dayOf } from './core.ts';
 import { LINKED_LIMITS, linkedKey, parseLinked } from './linked.ts';
@@ -322,16 +322,37 @@ describe('linked lab records', () => {
       const headers = { Origin: 'https://play.adamwhite.work' };
       expect((await post(envelope({ game: 'not-listed-yet' }), headers)).status).toBe(400);
       expect((await post(envelope({ game: 'pass', at: 1 }), headers)).status).toBe(400);
+      // An id sent in the game field is id-shaped, not a game name, and stays out of the log.
+      expect((await post(envelope({ game: 'c'.repeat(32) }), headers)).status).toBe(400);
       expect(warn.mock.calls.map(([line]) => JSON.parse(String(line)))).toEqual([
         { lab: 'linked-refused', error: 'bad game', game: 'not-listed-yet' },
         { lab: 'linked-refused', error: 'bad time', game: 'pass' },
+        { lab: 'linked-refused', error: 'bad game' },
       ]);
+      expect(JSON.stringify(warn.mock.calls)).not.toContain('c'.repeat(32));
       expect(error).toHaveBeenCalledTimes(1);
       expect(String(error.mock.calls[0]?.[0])).not.toContain('not-listed-yet');
       expect(JSON.stringify(warn.mock.calls)).not.toContain('b'.repeat(32));
     } finally {
       warn.mockRestore();
       error.mockRestore();
+    }
+  });
+
+  it('does not parse a refused text that failed the size and depth guard', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const parse = vi.spyOn(JSON, 'parse');
+    try {
+      const deep = `{"game":"pass","data":${'['.repeat(65)}0${']'.repeat(65)}}`;
+      refusedLinked('Record is too large or complex.', deep);
+      expect(parse.mock.calls.some(([text]) => text === deep)).toBe(false);
+      expect(JSON.parse(String(warn.mock.calls[0]?.[0]))).toEqual({
+        lab: 'linked-refused',
+        error: 'Record is too large or complex.',
+      });
+    } finally {
+      parse.mockRestore();
+      warn.mockRestore();
     }
   });
 

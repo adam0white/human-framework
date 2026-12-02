@@ -58,7 +58,23 @@ export async function reserveTranslation(
       )
         return false;
     }
-    if (state.blocked || state.count >= CAP) return false;
+    if (state.blocked || state.count >= CAP) {
+      // A finished counter keeps only its lifetime fields: the old day's salt, address buckets and browser ids go
+      // on the first later-day call, as the privacy page promises. A lost race leaves it to the next call.
+      if (old && state.day !== day)
+        await bucket.put(
+          KEY,
+          JSON.stringify({
+            count: state.count,
+            ...(state.blocked ? { blocked: true } : {}),
+            day,
+            daily: 0,
+            browsers: {},
+          }),
+          { onlyIf: { etagMatches: old.etag } },
+        );
+      return false;
+    }
     // A counter from before per-address limits, or from an earlier day, starts a fresh salt for today.
     if (state.day !== day || typeof state.salt !== 'string' || !state.addresses)
       state = {
