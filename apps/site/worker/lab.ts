@@ -15,6 +15,7 @@
 
 import {
   allowedOrigin,
+  boundedRunJson,
   type DayAggregate,
   type DaySnapshot,
   dayAccumulator,
@@ -582,15 +583,18 @@ export async function cleanupLinked(env: Env, now: number): Promise<void> {
 
 /**
  * Makes a refused linked record visible. Every refusal logs its reason code, plus the game id when the id is
- * slug-shaped (no player, session or run id, no payload). A record for a game the lab does not list also raises one
+ * slug-shaped and not id-shaped (no player, session or run id, no payload). A record for a game the lab does not list also raises one
  * Error with a fixed message, so Cloudflare Issues groups every such refusal into one issue, which starts the
  * project's issue routine (games workers/OBSERVABILITY.md). A page sending under an unregistered slug loses play.
  */
 export function refusedLinked(error: string, text: string): void {
   let game: string | undefined;
   try {
-    const raw = JSON.parse(text) as { game?: unknown };
-    if (typeof raw?.game === 'string' && /^[a-z0-9-]{1,40}$/.test(raw.game)) game = raw.game;
+    // Text the size and depth guard refused is not parsed here either. A value with a long hex run is an id sent
+    // in the wrong field, not a game name, and is left out.
+    const raw = (text && boundedRunJson(text) ? JSON.parse(text) : null) as { game?: unknown } | null;
+    if (typeof raw?.game === 'string' && /^[a-z0-9-]{1,40}$/.test(raw.game) && !/[a-f0-9]{16}/.test(raw.game))
+      game = raw.game;
   } catch {}
   console.warn(JSON.stringify({ lab: 'linked-refused', error, ...(game ? { game } : {}) }));
   if (error === 'bad game' && game)

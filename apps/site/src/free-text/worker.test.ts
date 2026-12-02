@@ -221,3 +221,22 @@ test('text the host always refuses spends no reservation and no inference', asyn
   expect(calls).toBe(0);
   expect(await env.LAB.get('ai-budget/free-text-v1.json')).toBeNull();
 });
+
+test('a capped or blocked counter drops the old day’s salt, address buckets and browser ids on a later day', async () => {
+  for (const terminal of [{ count: 25 }, { count: 3, blocked: true }]) {
+    const b = bucket();
+    const seeded = {
+      ...terminal,
+      day: '2026-10-23',
+      daily: 3,
+      browsers: { browser: 3 },
+      salt: 'ab',
+      addresses: { '0a1': 3 },
+    };
+    await b.put('ai-budget/free-text-v1.json', JSON.stringify(seeded));
+    expect(await reserveTranslation(b, 'other', '2026-10-24', 'address')).toBe(false);
+    const kept = await (await b.get('ai-budget/free-text-v1.json'))?.json<Record<string, unknown>>();
+    expect(kept).toEqual({ ...terminal, day: '2026-10-24', daily: 0, browsers: {} });
+    expect(await reserveTranslation(b, 'other', '2026-10-24', 'address')).toBe(false);
+  }
+});
