@@ -12,7 +12,8 @@ export function createShiftProtocol(options) {
   let serial = 0;
   let live = null;
   const agreements = [];
-  const seen = new Set();
+  // Message ids seen per actor: a joined `actor:id` string would let `a`+`b:c` collide with `a:b`+`c`.
+  const seen = new Map(actors.map((actor) => [actor, new Set()]));
   const receipts = new Map(actors.map((actor) => [actor, new Set()]));
   const snapshot = () => ({
     live: live ? { ...live, consents: [...live.consents] } : null,
@@ -29,8 +30,7 @@ export function createShiftProtocol(options) {
       if (!actors.includes(actor)) return { status: 'unknown-actor' };
       if (agreements.length) return { status: 'closed' };
       if (!message.id || typeof message.id !== 'string') return { status: 'invalid-id' };
-      const key = `${actor}:${message.id}`;
-      if (seen.has(key)) return { status: 'duplicate' };
+      if (seen.get(actor).has(message.id)) return { status: 'duplicate' };
       const kind = message.kind;
       if (!['propose', 'counter', 'accept', 'refuse', 'wait'].includes(kind))
         return { status: 'invalid-kind' };
@@ -59,7 +59,7 @@ export function createShiftProtocol(options) {
             });
         }
       }
-      seen.add(key);
+      seen.get(actor).add(message.id);
       return { status: 'applied', event: { actor, kind, ...snapshot() } };
     },
   };

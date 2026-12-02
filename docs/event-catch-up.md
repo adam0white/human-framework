@@ -1,5 +1,7 @@
 # Event-only catch-up prototype
 
+> Historical, HF 3.2 only. HF 4.0 removed `stepCommunity` and this option, and `packages/human/examples/event-catch-up-profile.ts` is not on `main`. Read and run this contract at the [v3.2.0 tag](https://github.com/adam0white/human-framework/tree/v3.2.0); it describes no current HF 4 API (checked 2026-12-02).
+
 P3 adds `StepOptions.catchUp: 'events'`. It requires `deathHandling: 'community'`.
 Omit `catchUp` to retain the exact eager driver. This is a host contract prototype,
 not an automatic optimization for Watch or another game. `runSilent` rejects

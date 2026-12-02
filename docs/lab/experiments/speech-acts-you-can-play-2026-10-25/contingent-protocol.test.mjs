@@ -45,6 +45,16 @@ test('duplicate proposal and acceptance messages cannot reset or manufacture con
   assert.deepEqual(p.snapshot(), final);
   assert.equal(final.agreements.length, 1);
 });
+test('actor and message ids containing a colon are not mistaken for one retry', () => {
+  const p = createShiftProtocol({ enabled: true, actors: ['a', 'a:b', 'z'] });
+  assert.equal(p.send('a', { id: 'b:c', kind: 'propose', slot: 'late' }).status, 'applied');
+  const id = p.snapshot().live.id;
+  for (const person of ['a:b', 'z']) p.noteAttended(person, id);
+  assert.equal(p.send('a:b', { id: 'c', kind: 'accept', parent: id }).status, 'applied');
+  assert.equal(p.send('a:b', { id: 'c', kind: 'accept', parent: id }).status, 'duplicate');
+  assert.equal(p.send('z', { id: 'q', kind: 'accept', parent: id }).status, 'applied');
+  assert.equal(p.snapshot().agreements.length, 1);
+});
 test('counter clears signatures; stale, forged and unattended responses cannot settle', () => {
   const p = ready(),
     old = propose(p, 'a', 'early');
