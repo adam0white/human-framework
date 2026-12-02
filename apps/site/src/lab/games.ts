@@ -60,6 +60,8 @@ export const LAB_PROTOTYPES: readonly string[] = [
   'defence',
   // Know Each Other (`experiments/pair/`): a quick game for two. Records start, finish and score only, never answers.
   'pair',
+  // Intern to CEO (`experiments/intern/`): an idle game that ends; prestige by training who replaces you.
+  'intern',
 ];
 /** Every game id the lab accepts records for. */
 export const LAB_GAME_IDS: ReadonlySet<string> = new Set([...LAB_GAMES.map((g) => g.id), ...LAB_PROTOTYPES]);
