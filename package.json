@@ -41,7 +41,6 @@
     "lab:play": "node scripts/lab-play.ts",
     "lab:wai-usage": "node scripts/lab-wai-budget.ts",
     "lab:wai-play": "node scripts/lab-wai-play.ts --run",
-    "lab:wai-install": "node scripts/install-wai-daily.ts",
     "knip": "knip"
   },
   "devDependencies": {

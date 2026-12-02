@@ -294,7 +294,7 @@ biography: [
 | `assent.minStrength`                     | 0.5–0.9          |
 | `assent.pressure`                        | 0.05–0.15        |
 | `doze.hazardScale`, `crisis.hazardScale` | 0.5–1.5          |
-| `promptings.practiceHalfLifeDays`        | 30–120           |
+| `promptings.practiceHalfLifeDays`        | 1–120            |
 | `promptings.echoRate`                    | 0.05–0.15        |
 
 ## Versions

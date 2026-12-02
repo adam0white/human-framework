@@ -50,9 +50,10 @@ test('identical water offers tie across place names; declared travel effort lowe
   };
   expect(score('near').utility).toBe(score('far').utility);
   expect(score('long-trip').utility).toBeLessThan(score('near').utility);
-  expect(score('long-trip').terms.find((term) => term.source === 'need:water')?.value).toBe(
-    score('near').terms.find((term) => term.source === 'need:water')?.value,
-  );
+  const water = (id: string) => score(id).terms.find((term) => term.source === 'need:water')?.value;
+  // Both terms must exist: comparing two missing terms would pass with the water need gone.
+  expect(water('near')).toBeGreaterThan(0);
+  expect(water('long-trip')).toBe(water('near'));
   expect(actor(run).body.hydration).toBe(0.2);
 });
 
