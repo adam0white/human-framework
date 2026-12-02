@@ -1,8 +1,8 @@
 import { canonicalCast } from '@adam0white/lab-client';
 /**
  * The Night Watch data (G3-1, G3-2): the wall, its posts, the cast and the threats. All of it is
- * game-side host data (spec §7, "Game-side only"). Numbers are engineering defaults tuned by the headless gate
- * test (`gate.test.ts`), not measurements of anything.
+ * game-side host data (spec §7, "Game-side only"). Numbers are engineering defaults tuned by a headless gate
+ * test (since retired), not measurements of anything.
  */
 
 export const SECTION_IDS = ['west', 'gate', 'mill', 'east'] as const;
