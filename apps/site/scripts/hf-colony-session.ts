@@ -10,11 +10,18 @@
  */
 import { PERSONAS, type Persona, playSession, readSession } from '../../../packages/playtester/src/index.ts';
 import { DEFAULT_SEED } from '../src/colony/sim/game.ts';
+import { CURRENT_RULES } from '../src/colony/sim/human-side.ts';
 import { ColonyAdapter } from './hf-colony-adapter.ts';
 
 const seeds = Number(process.argv.find((a) => a.startsWith('seeds='))?.slice(6) ?? 2);
 const json = process.argv.includes('json=1');
-const rules = process.argv.includes('rules=3') ? 3 : 4;
+// Only the current rules can start a game; an explicit older value is refused here, not deep in the constructor.
+const asked = process.argv.find((a) => a.startsWith('rules='))?.slice(6);
+if (asked !== undefined && Number(asked) !== CURRENT_RULES) {
+  console.error(`rules=${asked} is retired; only rules=${CURRENT_RULES} can start a game.`);
+  process.exit(2);
+}
+const rules = CURRENT_RULES;
 const rows: string[] = [
   '| persona | seed | ended | play min | at | engagement | orders | Human goals | longest lull | looked away |',
   '|---|---|---|---|---|---|---|---|---|---|',
