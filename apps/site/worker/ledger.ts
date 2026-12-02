@@ -34,11 +34,13 @@ export type LedgerState = {
   };
 };
 type LedgerBucket = {
+  head?(key: string): Promise<{ etag: string } | null>;
+  get(key: string): Promise<{ etag: string; json<T>(): Promise<T> } | null>;
   put(
     key: string,
     value: ReadableStream | Uint8Array | string,
     options?: { httpMetadata?: { contentType?: string } },
-  ): Promise<unknown>;
+  ): Promise<{ etag: string } | null>;
   delete(keys: string | string[]): Promise<void>;
 };
 export type LedgerEnv = { LAB: LedgerBucket };
@@ -159,18 +161,21 @@ export class LinkedLedger {
     if (this.alarmAt === undefined) this.alarmAt = await this.state.storage.getAlarm();
     // Keep an earlier alarm; it reschedules itself when it runs.
     if (this.alarmAt !== null && this.alarmAt <= next) return;
-    this.alarmAt = next;
-    await this.state.storage.setAlarm(next);
+    await this.setAlarm(next);
+  }
+
+  /** Caches the alarm time only once the durable write has succeeded: a failed write must not make a retry skip it. */
+  private async setAlarm(at: number): Promise<void> {
+    this.alarmAt = undefined;
+    await this.state.storage.setAlarm(at);
+    this.alarmAt = at;
   }
 
   async alarm(): Promise<void> {
     this.alarmAt = null;
     try {
       if (Date.now() >= this.expireAt()) {
-        if (!(await this.purgeStep())) {
-          this.alarmAt = Date.now() + 1_000;
-          await this.state.storage.setAlarm(this.alarmAt);
-        }
+        if (!(await this.purgeStep())) await this.setAlarm(Date.now() + 1_000);
         return;
       }
       await this.flush();
@@ -181,16 +186,49 @@ export class LinkedLedger {
           message: String(err).replace(/[0-9a-f]{32}/gi, '<id>'),
         }),
       );
-      this.alarmAt = Date.now() + 60_000;
-      await this.state.storage.setAlarm(this.alarmAt);
+      await this.setAlarm(Date.now() + 60_000);
       return;
     }
     await this.schedule();
   }
 
+  /**
+   * Keeps entries another writer put in the day's R2 index. The flush below rewrites that key whole, so an index
+   * this object did not write last (a build without the ledger, or one deployed without its binding, indexing the
+   * same day through the R2 path; see docs/lab/linked-telemetry-2026-10-22.md) would otherwise lose those entries.
+   * One HEAD per flush: the R2 index is read only when its etag is not the one this object last wrote. Such an
+   * index holds at most the R2 path's 20,000-entry cap, so reading it whole is bounded. An unreadable one is
+   * logged and replaced, as before.
+   */
+  private async adoptForeignIndex(day: string): Promise<void> {
+    const head = await (this.env.LAB.head ?? this.env.LAB.get).call(this.env.LAB, indexKey(day));
+    if (!head || head.etag === this.meta('etag')) return;
+    const body = await this.env.LAB.get(indexKey(day));
+    if (!body) return;
+    let records: unknown;
+    try {
+      records = (await body.json<{ records?: unknown }>()).records;
+    } catch {}
+    if (!Array.isArray(records)) {
+      console.error(JSON.stringify({ lab: 'ledger-foreign-index-unreadable' }));
+      return;
+    }
+    let adopted = 0;
+    for (const r of records as { key?: unknown; size?: unknown }[]) {
+      if (typeof r?.key !== 'string' || !Number.isSafeInteger(r.size)) continue;
+      const known = this.sql.exec('SELECT iseq FROM rec WHERE key = ?', r.key).toArray()[0];
+      if (known && known.iseq !== null) continue;
+      this.index({ op: 'index', day, key: r.key, size: Number(r.size), entry: JSON.stringify(r) });
+      adopted++;
+    }
+    if (adopted) console.warn(JSON.stringify({ lab: 'ledger-foreign-index-adopted', entries: adopted }));
+  }
+
   /** Writes `{v:2, records:[...]}` for every entry indexed so far, page by page, to the day's R2 index key. */
   async flush(): Promise<void> {
     const day = String(this.meta('day'));
+    // Before upTo is read: entries adopted here belong in this flush.
+    await this.adoptForeignIndex(day);
     const upTo = this.num('iseq');
     if (upTo === 0 || upTo === this.num('flushed')) return;
     const total = this.sql
@@ -221,6 +259,7 @@ export class LinkedLedger {
       yield encoder.encode(TAIL);
     }.call(this);
     const options = { httpMetadata: { contentType: 'application/json' } };
+    let written: { etag: string } | null;
     const Fixed = (globalThis as { FixedLengthStream?: new (n: number) => TransformStream })
       .FixedLengthStream;
     if (Fixed) {
@@ -230,7 +269,7 @@ export class LinkedLedger {
       const writer = writable.getWriter();
       for (const chunk of pages) await writer.write(chunk);
       await writer.close();
-      await put;
+      written = await put;
     } else {
       // Node tests: no FixedLengthStream; join the same bytes.
       const chunks = [...pages];
@@ -241,9 +280,10 @@ export class LinkedLedger {
         at += c.byteLength;
       }
       if (out.byteLength !== length) throw new Error('ledger flush length mismatch');
-      await this.env.LAB.put(indexKey(day), out, options);
+      written = await this.env.LAB.put(indexKey(day), out, options);
     }
     this.setMeta('flushed', upTo);
+    this.setMeta('etag', written?.etag ?? null);
   }
 
   /** One retention page: delete up to 1,000 linked objects; when none are left, the index and all storage. */

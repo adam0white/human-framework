@@ -131,6 +131,10 @@ function setup(delay = { get: 0, put: 0 }) {
   };
   const env: Env = {
     LAB: {
+      head: async (key) => {
+        await wait(delay.get);
+        return object(key);
+      },
       get: async (key) => {
         await wait(delay.get);
         return object(key);
@@ -1007,6 +1011,106 @@ describe('linked records kept by the day ledger (Durable Object) from the cutove
       clock.mockRestore();
       restore();
     }
+  });
+
+  it('keeps index entries the R2 path wrote for the same day when the ledger flushes it', async () => {
+    // Cutover split: a build without the ledger (or deployed without its binding) indexed part of the day
+    // through the R2 path; the ledger's flush rewrites the R2 index whole and used to drop those entries.
+    const restore = cut('2999-01-01');
+    try {
+      const { store, post, open } = withLedger();
+      const day = dayOf(Date.now());
+      const [a, b] = ['a1'.repeat(16), 'b2'.repeat(16)];
+      expect((await post(envelope({ id: a }))).status).toBe(200);
+      expect(store.has(`private/linked-capacity/${day}.json`)).toBe(true);
+      ledgerCutover.day = '2000-01-01';
+      expect((await post(envelope({ id: b }))).status).toBe(200);
+      await open(day).ledger.alarm();
+      const ids = read(store, `private/linked-index/${day}.json`).records.map((r: { id: string }) => r.id);
+      expect(ids.sort()).toEqual([a, b]);
+    } finally {
+      restore();
+    }
+  });
+
+  it('adopts entries appended by a ledger-less build after a flush, and reads its own index only once', async () => {
+    const restore = cut('2000-01-01');
+    try {
+      const { env, store, post, open, LEDGER } = withLedger();
+      const day = dayOf(Date.now());
+      const key = `private/linked-index/${day}.json`;
+      const [a, b, c, d] = ['a3', 'b4', 'c5', 'd6'].map((x) => x.repeat(16));
+      expect((await post(envelope({ id: a }))).status).toBe(200);
+      const slot = open(day);
+      await slot.ledger.alarm();
+      env.LEDGER = undefined;
+      expect((await post(envelope({ id: b }))).status).toBe(200);
+      env.LEDGER = LEDGER;
+      expect((await post(envelope({ id: c }))).status).toBe(200);
+      await slot.ledger.alarm();
+      const ids = () =>
+        read(store, key)
+          .records.map((r: { id: string }) => r.id)
+          .sort();
+      expect(ids()).toEqual([a, b, c]);
+      // The index it just wrote is its own: the next flush checks the etag and does not read the index.
+      const get = env.LAB.get;
+      let reads = 0;
+      env.LAB.get = async (k) => {
+        if (k === key) reads++;
+        return get(k);
+      };
+      expect((await post(envelope({ id: d }))).status).toBe(200);
+      await slot.ledger.alarm();
+      expect(reads).toBe(0);
+      expect(ids()).toEqual([a, b, c, d]);
+    } finally {
+      restore();
+    }
+  });
+
+  it('logs and replaces an unreadable day index instead of stalling the flush', async () => {
+    const restore = cut('2000-01-01');
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const { store, post, open, env } = withLedger();
+      const day = dayOf(Date.now());
+      await env.LAB.put(`private/linked-index/${day}.json`, 'not json');
+      expect((await post(envelope())).status).toBe(200);
+      await open(day).ledger.alarm();
+      expect(read(store, `private/linked-index/${day}.json`).records).toHaveLength(1);
+      expect(error).toHaveBeenCalledWith(JSON.stringify({ lab: 'ledger-foreign-index-unreadable' }));
+    } finally {
+      error.mockRestore();
+      restore();
+    }
+  });
+
+  it('schedules the alarm again on a retry after a failed alarm write', async () => {
+    const { env } = setup();
+    const { open } = ledgerNamespace(env);
+    const day = '2026-12-05';
+    const slot = open(day);
+    const storage = slot.ledger['state'].storage;
+    const setAlarm = storage.setAlarm;
+    let calls = 0;
+    storage.setAlarm = async (at) => {
+      calls++;
+      if (calls === 1) throw new Error('alarm write failed');
+      return setAlarm(at);
+    };
+    const call = () =>
+      slot.ledger.fetch(
+        new Request('https://ledger/', {
+          method: 'POST',
+          body: JSON.stringify({ op: 'index', day, key: 'linked/x/y.json.gz', size: 9, entry: '{}' }),
+        }),
+      );
+    await expect(call()).rejects.toThrow('alarm write failed');
+    expect(slot.alarm).toBeNull();
+    expect((await call()).status).toBe(200);
+    expect(calls).toBe(2);
+    expect(slot.alarm).not.toBeNull();
   });
 
   it('writes a 100,000-entry day index that parses, with the declared length', async () => {
