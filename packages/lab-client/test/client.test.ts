@@ -464,6 +464,20 @@ describe('linked lab client', () => {
     stop();
   });
 
+  it('sends only the note when the caller asks for note-only feedback, without sampling a run', async () => {
+    const lab = createLab({ game: 'voice', build: {} });
+    let calls = 0;
+    const stop = lab.trackRun(() => ({ seed: ++calls }));
+    await vi.waitFor(() => expect(calls).toBe(1));
+    await waitFor(1);
+    envelopes.length = 0;
+    await lab.sendFeedback('Only this note', { noteOnly: true });
+    await waitFor(1);
+    expect(calls).toBe(1);
+    expect(envelopes.map((e) => e.kind)).toEqual(['note']);
+    stop();
+  });
+
   it('keeps optional feedback names at the envelope top level and bounds them', async () => {
     const lab = createLab({ game: 'well', build: {} });
     await lab.sendFeedback('A note', { name: `  ${'N'.repeat(70)}  ` });
@@ -505,6 +519,7 @@ it('controls labelled feedback linkage, receipt and recording-off privacy withou
   const note = envelopes.find((e) => e.kind === 'note');
   const snapshot = envelopes.find((e) => e.kind === 'run');
   expect(note?.data).toEqual({ note: "I'm stopping" });
+  expect(receipt).toBe(note?.id);
   if (!snapshot) throw new Error('Missing run upload.');
   expect(JSON.parse((snapshot.data as { text: string }).text)).toEqual(run);
   for (const key of ['player', 'session', 'runId']) expect(note?.[key]).toBe(snapshot?.[key]);

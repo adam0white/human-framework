@@ -12,15 +12,18 @@ function setup(game = 'pass', deferRecording = false) {
     ...(deferRecording ? { preservation: 'preserve' as const, deferRecording: true } : {}),
   });
   const sent: string[] = [];
-  lab.sendFeedback = async (note, options = {}) => {
+  const options: Parameters<typeof lab.sendFeedback>[1][] = [];
+  lab.sendFeedback = async (note, option = {}) => {
+    options.push(option);
+    const opts = option;
     sent.push(
       JSON.stringify({
         v: 1,
         game: lab.game,
         build: lab.build(),
-        run: options.run ?? { feedbackOnly: true },
+        run: opts.run ?? { feedbackOnly: true },
         ...(note.trim() ? { note: note.trim() } : {}),
-        ...(options.name?.trim() ? { name: options.name.trim() } : {}),
+        ...(opts.name?.trim() ? { name: opts.name.trim() } : {}),
       }),
     );
     return 'r-example';
@@ -30,7 +33,7 @@ function setup(game = 'pass', deferRecording = false) {
     if (!node) throw new Error(`Missing dialog element: ${name}`);
     return node;
   };
-  return { lab, sent, find, document };
+  return { lab, sent, options, find, document };
 }
 const oversized = () => ({ state: 'x'.repeat(RUN_LIMITS.inflatedBytes) });
 const settled = () =>
@@ -210,7 +213,7 @@ describe('bounded send dialog', () => {
   });
 
   it('sends a note when the run cannot fit or be exported', async () => {
-    const { lab, find, sent } = setup();
+    const { lab, find, sent, options } = setup();
     lab.openSendDialog({ getRun: oversized });
     find('hflab-note').value = 'Please fix the crossing';
     await find('hflab-note').fire('input');
@@ -221,6 +224,8 @@ describe('bounded send dialog', () => {
       note: 'Please fix the crossing',
       run: { feedbackOnly: true },
     });
+    expect(options[0]).toMatchObject({ noteOnly: true });
+    expect(options[0]).not.toHaveProperty('run');
   });
 
   it.each([null, undefined])('shows a transport refusal when sending throws %s', async (failure) => {

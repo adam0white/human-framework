@@ -431,7 +431,9 @@ export function linkedTransport(options: {
         );
       }
     } else void drain();
-    return upload;
+    // A note is one piece: its record id is what the receiver acknowledges and the inbox shows, so the dialog's
+    // reference finds it. Chunked snapshots keep their shared upload reference.
+    return kind === 'note' && ids.length === 1 ? (ids[0] as string) : upload;
   }
   return { send, drain, clear, dispose };
 }

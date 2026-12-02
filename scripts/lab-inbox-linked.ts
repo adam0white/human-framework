@@ -109,11 +109,15 @@ export function playerNames(records: LinkedRecord[]): Map<string, string> {
   return names;
 }
 
-/** Legacy labels are hints: exact player id, or one unique current name. Never merge player ids. */
+/**
+ * Legacy labels are hints: exact player id, or one unique current name. Never merge player ids. A note sent with
+ * recording off (`run: {feedbackOnly: true}`) was promised no play-history link, so it never matches.
+ */
 export function legacyPlayer(
-  env: { who?: string; name?: string },
+  env: { who?: string; name?: string; run?: unknown },
   names: Map<string, string>,
 ): string | undefined {
+  if ((env.run as { feedbackOnly?: unknown } | null | undefined)?.feedbackOnly === true) return undefined;
   const label = (env.name || env.who)?.trim();
   if (!label) return undefined;
   if (names.has(label)) return label;

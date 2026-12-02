@@ -319,7 +319,8 @@ export function openSendDialog(options: SendDialogOptions): void {
       const id = await lab.sendFeedback(approvedNote, {
         name: approvedName,
         sharePlay: persona.checked,
-        ...(approvedRun !== undefined ? { run: approvedRun } : {}),
+        // The preview promised only the note, so no fresh snapshot may be sampled on Submit.
+        ...(approvedRun !== undefined ? { run: approvedRun } : { noteOnly: true }),
       });
       writeLocal(draftKey, null);
       writeLocal(nameKey, approvedName || null);

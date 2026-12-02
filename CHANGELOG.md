@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — Lab client after 0.5.19
+
+- Feedback dialog: when the preview promised only the note (the run could not be exported or did not fit), Submit passes `noteOnly` and `sendFeedback` no longer samples a fresh run snapshot.
+- A linked feedback note returns its acknowledged record id, so the reference the dialog shows finds the note in the inbox. Chunked snapshots still return their upload reference.
+- Inbox (`npm run lab:inbox`): a note sent with recording off never matches a linked timeline by name or id.
+
 ## Unreleased — Lab client 0.5.19 and kit 0.5.36
 
 - Use the HF 4.17 chapter projection for coarse life while retaining its serialized clock format; remove the Lab client HF 3 dependency. Preserve old test data as captured fixtures. Kit admits client 0.5.19. Publication and consumer adoption remain pending.
