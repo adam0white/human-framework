@@ -90,6 +90,11 @@ export function parseLedger(md: string): { rows: LedgerRow[]; problems: string[]
       .filter(Boolean);
     if (list.length === 0) problems.push(`${id}: not triaged (no routes)`);
     for (const r of list) if (!ROUTE.test(r)) problems.push(`${id}: unknown route "${r}"`);
+    // Rows are public (/lab/data.json): no home-directory paths and no private run, upload or player references.
+    if (/(?:\/Users\/|\/home\/|[A-Za-z]:\\Users\\)/.test(c.join('|')))
+      problems.push(`${id}: home-directory path in a public row`);
+    if (/\br-[a-z0-9]{10}\b|\b[0-9a-f]{32}\b/.test(c.join('|')))
+      problems.push(`${id}: private run or record reference`);
     rows.push({
       id,
       date,

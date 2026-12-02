@@ -8,11 +8,11 @@ Audio locators use elapsed time from the start of each recording: “Drive” is
 
 ## Private play-record locators
 
-Source: private `.lab-inbox/linked-index-2026-11-01.json` and targeted linked payloads, fetched 2026-11-03. The 2026-11-02 index has no records for the named-feedback-linked player. Sharing a browser identity supports association, not proof of who made every input.
+Source: private `.lab-inbox/linked-index-2026-11-01.json` and targeted linked payloads, fetched 2026-11-03. The 2026-11-02 index has no records for the named-feedback-linked player. Sharing a browser identity supports association, not proof of who made every input. Run, upload and player references are report-local labels (`ref-1`, `ref-2`, …); the private evidence store maps them to inbox ids.
 
-| Linked run                         | Indexed records (UTC, Nov 1) | Indexed build / HF      | Upload                             | Coverage                                                       |
-| ---------------------------------- | ---------------------------- | ----------------------- | ---------------------------------- | -------------------------------------------------------------- |
-| `88632a1d7aa5ede5ec7912e1b1035a1e` | 21:54:21–21:59:21            | `7d2c9fc5b7ee` / 4.15.0 | `ffc53e59f8410be19ceda38f9fb488bf` | 1/39 chunks inspected; incomplete export. No replay performed. |
+| Linked run | Indexed records (UTC, Nov 1) | Indexed build / HF      | Upload  | Coverage                                                       |
+| ---------- | ---------------------------- | ----------------------- | ------- | -------------------------------------------------------------- |
+| `ref-1`    | 21:54:21–21:59:21            | `7d2c9fc5b7ee` / 4.15.0 | `ref-2` | 1/39 chunks inspected; incomplete export. No replay performed. |
 
 Voice names Night Watch at about 03:30 and discusses posts, the lantern, wolves and the bell through about 08:45. The approximate filename-based start places this near the indexed 21:54–21:59 UTC run. The game and session association is strong; exact native moments remain unverified because the upload is incomplete.
 
@@ -40,9 +40,9 @@ English (translated from Turkish): How do I, um, put one of them here?
 
 ## Tester ledger
 
-| Session                                                 | Full return sentence | Disposition          | Routing                                                        |
-| ------------------------------------------------------- | -------------------- | -------------------- | -------------------------------------------------------------- |
-| Historical session / `88632a1d7aa5ede5ec7912e1b1035a1e` | Not supplied         | -; no return verdict | F-3163, F-3164; PROPOSED; owner confirmation target 2026-11-10 |
+| Session                      | Full return sentence | Disposition          | Routing                                                        |
+| ---------------------------- | -------------------- | -------------------- | -------------------------------------------------------------- |
+| Historical session / `ref-1` | Not supplied         | -; no return verdict | F-3163, F-3164; PROPOSED; owner confirmation target 2026-11-10 |
 
 ## Coordinator reading
 
