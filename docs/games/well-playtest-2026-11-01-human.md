@@ -10,9 +10,9 @@ Audio locators use elapsed time from the start of each recording: “Drive” is
 
 Source: private `.lab-inbox/linked-index-2026-11-01.json` and targeted linked payloads, fetched 2026-11-03. The 2026-11-02 index has no records for the named-feedback-linked player. Sharing a browser identity supports association, not proof of who made every input. Run, upload and player references are report-local labels (`ref-1`, `ref-2`, …); the private evidence store maps them to inbox ids.
 
-| Linked run                         | Indexed records (UTC, Nov 1) | Indexed build / HF      | Upload                             | Coverage                                                                                                                                                                               |
-| ---------------------------------- | ---------------------------- | ----------------------- | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ref-1` | 22:18:30–22:22:35            | `7d2c9fc5b7ee` / 4.15.0 | `ref-2` | Complete single-chunk note-linked export; internal game is colony, build dev, seed 20261003, and log empty. These internal fields differ from indexed game/build. No replay performed. |
+| Linked run | Indexed records (UTC, Nov 1) | Indexed build / HF      | Upload  | Coverage                                                                                                                                                                               |
+| ---------- | ---------------------------- | ----------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ref-1`    | 22:18:30–22:22:35            | `7d2c9fc5b7ee` / 4.15.0 | `ref-2` | Complete single-chunk note-linked export; internal game is colony, build dev, seed 20261003, and log empty. These internal fields differ from indexed game/build. No replay performed. |
 
 The note at 22:22:35 UTC explicitly attributes its feedback to the human playtester. It shares the indexed run and upload above. An earlier linked run, `ref-3`, spans 22:14:50–22:17:50 UTC; only 1/22 chunks of its sampled upload were inspected. No recorded audio span was confidently matched to either Well run.
 
@@ -50,8 +50,8 @@ Source: Submitted feedback, 2026-11-01 22:22:35 UTC. Submitted words above.
 
 ## Tester ledger
 
-| Session                                                 | Full return sentence | Disposition          | Routing                                                                |
-| ------------------------------------------------------- | -------------------- | -------------------- | ---------------------------------------------------------------------- |
+| Session                      | Full return sentence | Disposition          | Routing                                                                |
+| ---------------------------- | -------------------- | -------------------- | ---------------------------------------------------------------------- |
 | Historical session / `ref-1` | Not supplied         | -; no return verdict | F-3167, F-3168, F-3169; PROPOSED; owner confirmation target 2026-11-10 |
 
 ## Coordinator reading

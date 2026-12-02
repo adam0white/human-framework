@@ -10,9 +10,9 @@ Audio locators use elapsed time from the start of each recording: “Drive” is
 
 Source: private `.lab-inbox/linked-index-2026-11-01.json` and targeted linked payloads, fetched 2026-11-03. The 2026-11-02 index has no records for the named-feedback-linked player. Sharing a browser identity supports association, not proof of who made every input. Run, upload and player references are report-local labels (`ref-1`, `ref-2`, …); the private evidence store maps them to inbox ids.
 
-| Linked run                         | Indexed records (UTC, Nov 1) | Indexed build / HF      | Upload                             | Coverage                                                                                               |
-| ---------------------------------- | ---------------------------- | ----------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `ref-1` | 21:13:42–21:50:33            | `97009124b593` / 4.15.1 | `ref-2` | 12/12 chunks reconstructed; decoded wrapper checksum matches; 39 recorded inputs. No replay performed. |
+| Linked run | Indexed records (UTC, Nov 1) | Indexed build / HF      | Upload  | Coverage                                                                                               |
+| ---------- | ---------------------------- | ----------------------- | ------- | ------------------------------------------------------------------------------------------------------ |
+| `ref-1`    | 21:13:42–21:50:33            | `97009124b593` / 4.15.1 | `ref-2` | 12/12 chunks reconstructed; decoded wrapper checksum matches; 39 recorded inputs. No replay performed. |
 
 The note at 21:50:16 UTC shares this run. Its owner-written body says this is feedback from the play session and that an audio recording will follow. The selected feedback state is verbatim:
 
@@ -102,8 +102,8 @@ English (translated from Turkish): Then signup, login, and so on, and coming to 
 
 ## Tester ledger
 
-| Session                                                         | Full return sentence | Disposition                            | Routing                                                                                                        |
-| --------------------------------------------------------------- | -------------------- | -------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Session                              | Full return sentence | Disposition                            | Routing                                                                                                        |
+| ------------------------------------ | -------------------- | -------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
 | Historical desktop session / `ref-1` | Not supplied         | quit for submitted “I'm stopping” only | F-3155, F-3156, F-3157, F-3158, F-3159, F-3160, F-3161, F-3162; PROPOSED; owner confirmation target 2026-11-10 |
 
 ## Coordinator reading
