@@ -59,6 +59,8 @@ type R2Object = {
 type R2Body = R2Object & { text(): Promise<string>; json<T>(): Promise<T> };
 type R2List = { objects: R2Object[]; truncated: boolean; cursor?: string; delimitedPrefixes?: string[] };
 type R2Bucket = {
+  /** Optional only for test buckets; the R2 binding has it. */
+  head?(key: string): Promise<R2Object | null>;
   get(key: string): Promise<R2Body | null>;
   put(
     key: string,
