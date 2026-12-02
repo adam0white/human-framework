@@ -1,7 +1,7 @@
 name: CI
 
 # The same pieces as `npm run check` plus `npm run build`, run in parallel: one short job for lint, typecheck and
-# build, and the test suite split across shards. The `ci` job at the end is the one stable check name to require
+# build (including the deploy bundle), and the test suite split across shards. The `ci` job at the end is the one stable check name to require
 # in branch protection; it passes only when every other job passed, whatever the shard count.
 on:
   push:
@@ -46,6 +46,9 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run build
+      # The deploy bundle: the lab Worker plus the built site as its assets, as `npm run deploy` builds it.
+      - name: Deploy bundle (Worker and site assets)
+        run: pnpm exec vite build
       - name: API reference freshness
         run: node scripts/api-doc.ts --check
       - name: Packed HF consumer example
