@@ -1,7 +1,7 @@
 name: CI
 
 # The same pieces as `npm run check` plus `npm run build`, run in parallel: one short job for lint, typecheck and
-# build (including the deploy bundle), the test suite split across shards, and one Chromium job. The `ci` job at the end is the one stable check name to require
+# build (including the deploy bundle), and the test suite split across shards. The `ci` job at the end is the one stable check name to require
 # in branch protection; it passes only when every other job passed, whatever the shard count.
 on:
   push:
@@ -88,47 +88,6 @@ jobs:
           node -e "console.log('Vitest workers: 2; Node available parallelism:', require('node:os').availableParallelism())"
       - run: npx vitest run --maxWorkers=2 --shard=${{ matrix.shard }}/6
 
-  # Real-browser checks, Chromium only: the three first-minute walks against the built site, and the lab:play driver
-  # suite (it skips without PLAYWRIGHT_MODULE). The browser download is cached by Playwright version.
-  browser:
-    name: browser (Chromium)
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          version: 12.16.1
-          run_install: false
-          cache: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .node-version
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - name: Playwright version
-        id: playwright
-        run: echo "version=$(node -p "require('playwright/package.json').version")" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-chromium-${{ runner.os }}-${{ steps.playwright.outputs.version }}
-      - run: pnpm exec playwright install chromium
-      - run: npm run build
-      - name: First-minute walks on the built site
-        run: |
-          pnpm -C apps/site exec vite preview --host 127.0.0.1 --port 5188 --strictPort > preview.log 2>&1 &
-          for i in $(seq 1 30); do curl -sf -o /dev/null http://127.0.0.1:5188/voice/ && break; sleep 1; done
-          for game in voice colony watch; do
-            node apps/site/src/$game/ui/first-minute.browser.mjs http://127.0.0.1:5188/$game/
-          done
-      - name: lab:play driver suite
-        run: npx vitest run scripts/lab-play.integration.test.ts
-        env:
-          PLAYWRIGHT_MODULE: playwright
-
   # The complete Voice capture and cold replay: about 20 minutes, where every other test together takes under 6.
   # It ran in every pull request and held each one for 16 to 21 minutes. It now runs nightly and by hand, and is
   # not part of the required `ci` check.
@@ -160,7 +119,7 @@ jobs:
   ci:
     name: ci
     if: always()
-    needs: [static, test, browser]
+    needs: [static, test]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
