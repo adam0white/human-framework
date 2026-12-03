@@ -51,6 +51,14 @@ if [[ $command == rm ]]; then
   [[ $(git -C "$worktree" rev-parse --show-toplevel) == "$worktree" ]] || fail 'worktree root does not match managed path'
   [[ -n $force || -z $(git -C "$worktree" status --porcelain --untracked-files=all) ]] || fail 'worktree has uncommitted changes; use --force to remove it'
   branch=$(git -C "$worktree" symbolic-ref --short -q HEAD || true)
+  # A detached HEAD is kept only by this worktree's reflog, which removal deletes. Require another ref to hold it.
+  if [[ -z $branch ]]; then
+    head=$(git -C "$worktree" rev-parse HEAD)
+    if [[ -z $(git -C "$repo" for-each-ref --contains "$head" --count=1 --format='%(refname)') ]]; then
+      [[ -n $force ]] || fail "detached HEAD $head is on no branch, tag or remote ref; keep it with git branch <name> $head, or use --force to drop it"
+      printf 'Dropping detached commit %s (no ref holds it; recoverable only by this id until git gc).\n' "$head" >&2
+    fi
+  fi
   if [[ -n $force ]]; then
     git -C "$repo" worktree remove --force "$worktree"
   else

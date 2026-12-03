@@ -11,14 +11,18 @@ const pages = [
   'watch/index.html',
   'lab/index.html',
   'lab/privacy/index.html',
+  'lab/how-to-playtest/index.html',
+  'lab/identity/index.html',
+  'lab/people/index.html',
 ];
+// Deliberately static HTML with CSS; every other entry loads application JS.
+const staticPages = new Set(['lab/privacy/index.html', 'lab/how-to-playtest/index.html']);
 
 export function smokeSite(dist: string): void {
   const root = resolve(dist);
   for (const page of pages) {
     const html = readFileSync(resolve(root, page), 'utf8');
-    // Privacy is deliberately static HTML with CSS; the other entries load application JS.
-    if (page !== 'lab/privacy/index.html' && !/<script\b[^>]*\bsrc=["'][^"']+\.js["']/i.test(html))
+    if (!staticPages.has(page) && !/<script\b[^>]*\bsrc=["'][^"']+\.js["']/i.test(html))
       throw new Error(`${page}: missing bundled script`);
     for (const match of html.matchAll(/<(script|link)\b[^>]*\b(?:src|href)=["']([^"']+)["']/gi)) {
       // Alternate data, canonical links and API routes need no static file in dist.

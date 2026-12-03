@@ -1,7 +1,7 @@
 /** Opt-in workload benchmark. Node 26: node scripts/bench-g7.ts child|valley --mode quick|profile|full [--valley-repo /absolute/path] */
 import { deepStrictEqual } from 'node:assert';
 import { spawn } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { cpus, loadavg } from 'node:os';
 import { isAbsolute, resolve } from 'node:path';
@@ -26,10 +26,15 @@ function option(name: string) {
 const mode = option('--mode') ?? 'quick';
 function archiveControl(raw: string, history: unknown) {
   const path = option('--archive');
-  if (path) writeFileSync(path, raw);
   const baseline = option('--baseline-archive');
+  // Read the baseline before any write, and never let the new archive replace it (same path or a link to it).
+  const before = baseline ? JSON.parse(readFileSync(baseline, 'utf8')) : undefined;
+  if (path && baseline && existsSync(path) && realpathSync(path) === realpathSync(baseline))
+    throw new Error(
+      '--archive and --baseline-archive name the same file; the baseline would compare with itself',
+    );
+  if (path) writeFileSync(path, raw);
   if (!baseline) return;
-  const before = JSON.parse(readFileSync(baseline, 'utf8'));
   const after = JSON.parse(raw);
   deepStrictEqual(after.initial, before.initial, 'Initial authoring or parameters changed');
   deepStrictEqual(after.current, before.current, 'Reached simulation state changed');

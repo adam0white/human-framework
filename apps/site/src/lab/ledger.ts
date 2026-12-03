@@ -107,6 +107,17 @@ export function parseLedger(md: string): { rows: LedgerRow[]; problems: string[]
       source: linkTarget(source),
     });
   }
+  // The table parser stops at the first non-table line, so a stray blank line would silently drop later rows.
+  const lines = md.split('\n');
+  const start = lines.findIndex((l) => l.trim() === '## Ledger');
+  const end = lines.findIndex((l, i) => i > start && /^## /.test(l));
+  const written = lines
+    .slice(Math.max(start, 0), end < 0 ? undefined : end)
+    .filter((l) => /^\|\s*F-\d/.test(l.trim())).length;
+  if (written !== rows.length)
+    problems.push(
+      `ledger has ${written} F- rows but only ${rows.length} parse as one table (a gap splits it)`,
+    );
   return { rows, problems };
 }
 
