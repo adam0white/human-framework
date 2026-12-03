@@ -8,7 +8,28 @@ export type TelemetryLab = {
   setEventsOff?: (off: boolean) => void;
 };
 
-export const TELEMETRY_NOTICE = 'We record and link play across games on this device.';
+export const TELEMETRY_NOTICE =
+  'We record and link play across games on this device; switch Recording off in the menu.';
+/** The lab client's origin-wide off flag (lab-client identity.ts OFF_KEY); kit reads it without importing the optional peer. */
+const RECORDING_OFF_KEY = 'hf-lab-recording-off';
+
+/**
+ * Whether recording is off on this origin before any game override: the stored switch, Do Not Track or Global Privacy
+ * Control. The notice then says nothing rather than claim recording, and keeps its once flag for when recording is on.
+ */
+function recordingOffHere(): boolean {
+  const g = globalThis as {
+    navigator?: { globalPrivacyControl?: boolean; doNotTrack?: string | null };
+    doNotTrack?: string;
+  };
+  if (g.navigator?.globalPrivacyControl === true || g.navigator?.doNotTrack === '1' || g.doNotTrack === '1')
+    return true;
+  try {
+    return globalThis.localStorage?.getItem(RECORDING_OFF_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
 export function telemetryOn(lab: TelemetryLab): boolean {
   return lab.telemetryOn ?? lab.eventsOn ?? false;
 }
@@ -26,6 +47,7 @@ export function telemetryNotice(
   options: { preservation?: 'preserve' } = {},
 ): HTMLElement | null {
   const preserve = options.preservation === 'preserve';
+  if (recordingOffHere()) return null;
   if (!preserve && !once('telemetry-notice-v1', storage)) return null;
   const notice = document.createElement('p');
   notice.className = 'lk-telemetry-notice';
