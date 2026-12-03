@@ -1,5 +1,10 @@
 import { expect, it } from 'vitest';
-import { PROMPTINGS_DEFAULTS, promptIn, promptingsOwner, promptingTerms } from '../src/promptings/promptings.ts';
+import {
+  PROMPTINGS_DEFAULTS,
+  promptIn,
+  promptingsOwner,
+  promptingTerms,
+} from '../src/promptings/promptings.ts';
 import type { EffectiveParameters, FrameContext, PromptingsState } from '../src/run-schema.ts';
 
 const effective = {
