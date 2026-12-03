@@ -104,6 +104,8 @@ The sources keep apart (a) **blame**: is the person sinful for not praying or fa
 
 Everything in this section is an **engineering assumption** about how a framework that represents a person's *understanding* of a norm could use the record above. None of it is a ruling. It proposes no code change; it records what a change would have to respect.
 
+**Current engine (checked 2026-12-03):** the "Two axes" paragraph below describes the code before make-up debt for prayer existed, and is kept as history. In `packages/human/src/agenda/agenda.ts` (the missed-commitment path), a missed obligatory prayer now records an `OwedMakeUp`: reason `missed` when it closes `broken`, or `unconscious`/`sleep` when the person was downed or asleep through it, in which case it closes `released` with an excuse. The sunrise-close case is pinned by `packages/human/test/run-worship-calendar.test.ts` (Fajr owed after the window).
+
 **Two axes.** The sources separate blame (breach, guilt) from debt (qada). The framework today has both pieces but joins them only for the fast: `agenda/` releases an exempted fast instance and records an `OwedMakeUp` (reasons `illness`, `travel`, `necessity`), while a missed prayer closes `broken`, books a `salah` breach when the norm is linked (`person.ts` missed-commitment path), and records no make-up. As read in the code (not probed per state), that path does not look at whether the person was asleep, downed, in a break or commanded. Per the sources, a near-universal feature is missing: in almost every case below a missed prayer **is still owed**.
 
 | Framework state | Closest source category | Blame per sources | Debt per sources | Current behaviour | Right / wrong per the sources |

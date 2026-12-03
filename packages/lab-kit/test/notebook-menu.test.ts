@@ -47,7 +47,11 @@ describe('Notebook', () => {
     peer.version = '0.1.2';
     const getRun = () => ({ seed: 4 });
     const compact = (run: unknown) => run;
-    const openSendDialog = vi.fn(() => expect(document.querySelector('dialog[open]')).toBeNull());
+    // Record what was open when the client was called; production catches errors thrown inside this callback.
+    let openAtHandoff: Element | null | undefined;
+    const openSendDialog = vi.fn(() => {
+      openAtHandoff = document.querySelector('dialog[open]');
+    });
     const sheet = open({
       lab: { openSendDialog },
       getRun,
@@ -63,6 +67,7 @@ describe('Notebook', () => {
         compactNote: 'Seed and inputs replay everything.',
       }),
     );
+    expect(openAtHandoff).toBeNull();
   });
   it('omits unsupported compaction for 0.1.1 while keeping send available', async () => {
     peer.version = '0.1.1';

@@ -19,7 +19,7 @@ Research gathered 2026-10-04 by one subagent pass (Europe PMC and Crossref recor
 | F11 | Verhage et al. 2016, *Psychol Bull*, doi:10.1037/bul0000038 | Meta-analysis, N = 4,819 | Secure-autonomous transmission r = .31; sensitivity does not fully mediate | F |
 | F12 | van IJzendoorn & Bakermans-Kranenburg 1996, *J Consult Clin Psychol*, doi:10.1037/0022-006X.64.1.8 | Meta-analysis | Nonclinical mothers: autonomous (secure) 58% | F |
 | F13 | Jukic et al. 2013, *Hum Reprod*, doi:10.1093/humrep/det297 | Cohort, 125 pregnancies | Median ovulation-to-birth 268 days, range 37 days | F |
-| F14 | Wesselink et al. 2017, *AJOG*, doi:10.1016/j.ajog.2017.09.002; Dunson, Colombo & Baird 2002, *Hum Reprod*, doi:10.1093/humrep/17.5.1399 | Cohorts | Pregnant within 12 cycles: 79% at 25–27, 56% at 40–45; women 19–26 about twice as fecund per cycle as 35–39. Arithmetic on Wesselink: ≈ 0.12–0.15 per cycle including subfertile couples (our arithmetic; the per-cycle form is not checked against the abstract) | F |
+| F14 | Wesselink et al. 2017, *AJOG*, doi:10.1016/j.ajog.2017.09.002; Dunson, Colombo & Baird 2002, *Hum Reprod*, doi:10.1093/humrep/17.5.1399 | Cohorts | Pregnant within 12 cycles: 79% at 25–27, 56% at 40–45; women 19–26 about twice as fecund per cycle as 35–39. Arithmetic on Wesselink, assuming a constant per-cycle rate within each age group (1 − (1 − p)^(1/12)): ≈ 0.12 per cycle at 25–27 and ≈ 0.066 at 40–45, including subfertile couples (our arithmetic; the per-cycle form is not checked against the abstract; corrected 2026-12-03 from an earlier common range 0.12–0.15, which these figures do not support) | F |
 
 ## B. Attraction and partnering
 

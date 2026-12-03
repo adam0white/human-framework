@@ -117,7 +117,7 @@ The JSON retains detailed rationales and architecture consequences for each item
 
 ## Complete historical bibliography inventory
 
-The IDs map to the supplied bibliography numbers. Status is deliberately narrow: “not individually checked” does not imply invalidity; “verified” does not imply the report’s claim follows. All original titles, source lines and normalized URLs are in the JSON. This inventory is not an endorsement list.
+The IDs map to the supplied bibliography numbers. Statuses are as of the original audit; rows B13, Q29 and Q31 show the 2026-09-07 follow-up, which updated them. Status is deliberately narrow: “not individually checked” does not imply invalidity; “verified” does not imply the report’s claim follows. All original titles, source lines and normalized URLs are in the JSON. This inventory is not an endorsement list.
 
 | ID | Supplied source | Existence check | Claim assessment |
 |---|---|---|---|
@@ -149,9 +149,9 @@ The IDs map to the supplied bibliography numbers. Status is deliberately narrow:
 | Q26 | [Improving fluid intelligence with training on working memory - PNAS](https://www.pnas.org/doi/10.1073/pnas.0801268105) | work verified via primary alternative | limited contested transfer |
 | Q27 | [Increasing fluid intelligence is possible after all - PNAS](https://www.pnas.org/doi/10.1073/pnas.0803396105) | work verified via primary alternative | commentary not independent replication |
 | Q28 | [Failure of Working Memory Training to Enhance Cognition or Intelligence / PLOS One](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0063614) | verified direct | contradicts claim it is attached to |
-| Q29 | [Factors Influencing Attenuating Skill Decay in High-Risk Industries: A Scoping Review](https://www.mdpi.com/2313-576X/8/2/22) | not individually checked | not assessed |
+| Q29 | [Factors Influencing Attenuating Skill Decay in High-Risk Industries: A Scoping Review](https://www.mdpi.com/2313-576X/8/2/22) | checked 2026-09-07 in the [2026-09-07 follow-up](learning-source-followup-2026-09-07.md#q29-skill-decay-in-complex-high-risk-tasks) | scoped assessment in the follow-up: a map for a retention experiment, not a decay coefficient |
 | Q30 | [SKILL DECAY CURVES](https://mari.com/wp-content/uploads/The-Science-of-MARi-Skill-Decay.pdf) | not individually checked | not assessed |
-| Q31 | [Measuring Learning Transfer and Decay From Initial Skill Training - CNA.org.](https://www.cna.org/archive/CNA_Files/pdf/d0022799.a3.pdf) | not individually checked | not assessed |
+| Q31 | [Measuring Learning Transfer and Decay From Initial Skill Training - CNA.org.](https://www.cna.org/archive/CNA_Files/pdf/d0022799.a3.pdf) | access incomplete 2026-09-07 (PDF 404, indexed text only), see the [2026-09-07 follow-up](learning-source-followup-2026-09-07.md#q31-navy-initial-skill-transfer-and-decay-report) | not assessed (retrieval incomplete) |
 | Q32 | [(PDF) Developing a Model of Team Skill Decay - ResearchGate](https://www.researchgate.net/publication/320091360_Developing_a_Model_of_Team_Skill_Decay) | not individually checked | not assessed |
 | Q33 | [Resolving problems with the skill retention literature: An empirical demonstration and recommendations for researchers - PubMed](https://pubmed.ncbi.nlm.nih.gov/38108800/) | verified direct abstract | warns against universal decay |
 | B1 | [The evolutionary significance of variation in metabolic rates / Royal Society](https://royalsociety.org/blog/2024/01/variation-in-metabolic-rates-phil-trans-b/) | not individually checked | not assessed |
@@ -166,7 +166,7 @@ The IDs map to the supplied bibliography numbers. Status is deliberately narrow:
 | B10 | [The genetics of specific cognitive abilities - PMC - PubMed Central](https://pmc.ncbi.nlm.nih.gov/articles/PMC10184120/) | verified direct | contradicts claim it is attached to |
 | B11 | [Genetic Influences on Weight - MyHealth Alberta](https://myhealth.alberta.ca/Health/pages/conditions.aspx?hwid=ug1798) | not individually checked | apparent citation mismatch |
 | B12 | [The common genetic influence over processing speed and white matter microstructure: Evidence from the Old Order Amish and Human Connectome Projects - PubMed Central](https://pmc.ncbi.nlm.nih.gov/articles/PMC4691385/) | verified primary search content | supports sample estimates only |
-| B13 | [Testing the Effectiveness of Computerized Cognitive Training on an At-Risk Student Population - PubMed](https://pubmed.ncbi.nlm.nih.gov/39199107/) | not individually checked | not assessed |
+| B13 | [Testing the Effectiveness of Computerized Cognitive Training on an At-Risk Student Population - PubMed](https://pubmed.ncbi.nlm.nih.gov/39199107/) | checked 2026-09-07 in the [2026-09-07 follow-up](learning-source-followup-2026-09-07.md#b13-cognitive-training-in-an-at-risk-student-population) | scoped assessment in the follow-up: limited training lead, no control group |
 | B14 | [Big Five Personality Traits: The 5-Factor Model of Personality - Simply Psychology](https://www.simplypsychology.org/big-five-personality.html) | not individually checked | not assessed |
 | B15 | [Big 5 Personality Traits: The 5-Factor Model of Personality - Verywell Mind](https://www.verywellmind.com/the-big-five-personality-dimensions-2795422) | not individually checked | not assessed |
 | B16 | [www.simplypsychology.org](https://www.simplypsychology.org/big-five-personality.html#:~:text=Factors%20that%20Influence%20the%20Big%205&text=%281996%29%20conducted%20a%20study%20with,%2C%20and%2053%25%2C%20respectively.) | not individually checked | not assessed |
