@@ -136,7 +136,7 @@ interface PromptingsState {
 
 ### 6.7 How games use it quietly
 
-A character pauses before the forbidden thing, and the line reads "she let it pass". A playtester sees a person who sometimes resists and gets better at it, without a meter. Faith stays background texture (decisions.md, Games row).
+A character pauses before the forbidden thing, and the line reads "she let it pass". A playtester sees a person who sometimes resists and gets better at it, without a meter. Faith stays a quiet part of the life here, the default in decisions.md, Games row.
 
 ## 7. Later slices (menu, not started)
 

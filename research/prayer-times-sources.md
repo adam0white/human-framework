@@ -67,7 +67,9 @@ Not found: TDV entries "Kerahat Vakitleri", "İşrâk" and "Temkin" (only "Vakit
 
 ## 5. Engineering mapping (assumptions, not rulings)
 
-- The framework's `prayerWindow` (packages/human/src/agenda/prayer.ts) runs each window to the next prayer, so Fajr runs to Dhuhr. The sources above (TDV, the Hanafi fatwa sites, and Diyanet's 7-minute sunrise temkin) put the end of Fajr at sunrise. Ending Fajr at Dhuhr is therefore a simplification that the sources contradict, and the window as coded also covers the sunrise kerahat.
+**Current engine (checked 2026-12-03):** `prayerWindows` in `packages/human/src/agenda/prayer.ts` now ends Fajr at the supplied sunrise and Isha at the next supplied dawn; the control is `packages/human/test/run-worship-calendar.test.ts`. The first bullet below is an earlier observation, kept as history.
+
+- Earlier observation (superseded): the framework's `prayerWindow` (packages/human/src/agenda/prayer.ts) runs each window to the next prayer, so Fajr runs to Dhuhr. The sources above (TDV, the Hanafi fatwa sites, and Diyanet's 7-minute sunrise temkin) put the end of Fajr at sunrise. Ending Fajr at Dhuhr is therefore a simplification that the sources contradict, and the window as coded also covers the sunrise kerahat.
 - Isha running to the next day's Fajr matches the Hanafi validity bound; the makruh-after-midnight distinction is not modelled.
 - Which kerahat length (Diyanet 40-50 min, or about 20 min elsewhere), which Asr (Diyanet's asr-ı evvel or Abu Hanifa's two lengths) and which shafaq a host uses are host choices to be labelled as such. The town scenario is set in Turkey, which makes Diyanet's conventions the natural default for it; that is an engineering choice, not a finding.
 

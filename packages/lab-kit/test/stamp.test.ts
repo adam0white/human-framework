@@ -48,6 +48,8 @@ describe('release stamp', () => {
       'user.email=test@example.invalid',
       'commit',
       '--quiet',
+      // A throwaway fixture: never ask a developer's configured signer.
+      '--no-gpg-sign',
       '-m',
       'fixture',
     );

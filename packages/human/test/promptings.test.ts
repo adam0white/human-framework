@@ -1,5 +1,10 @@
 import { expect, it } from 'vitest';
-import { PROMPTINGS_DEFAULTS, promptingsOwner, promptingTerms } from '../src/promptings/promptings.ts';
+import {
+  PROMPTINGS_DEFAULTS,
+  promptIn,
+  promptingsOwner,
+  promptingTerms,
+} from '../src/promptings/promptings.ts';
 import type { EffectiveParameters, FrameContext, PromptingsState } from '../src/run-schema.ts';
 
 const effective = {
@@ -58,9 +63,11 @@ it('records only a noticed pull opposed by a held norm or goal and applies fault
   const first = decision.considered[0];
   if (!first) throw new Error('Missing considered option');
   first.terms.pop();
-  expect(
-    promptingsOwner.receive(state(), { decision, activity: null, noticed: [] }, ctx).state.recent,
-  ).toEqual([]);
+  // Without the opposing norm the detector sees no prompting, and a stale notice is refused.
+  expect(promptIn(first.terms)).toBeUndefined();
+  expect(() => promptingsOwner.receive(state(), { decision, activity: null, noticed }, ctx)).toThrow(
+    'Unqualified prompting notice',
+  );
 });
 it('uses matching cued practice and leaves survival decisions free of turning terms', () => {
   const s = state();

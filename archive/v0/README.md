@@ -34,7 +34,7 @@ A framework of reusable components for situated human action and development, gr
 | [Before departure](https://human.adamwhite.work/workshop/) | A short introduction: collect a tool, patch or replace one pump fitting, and test it before departure. Single person. |
 
 Each game stores its own active run on the device. Saves and optional command replays are game-specific. Instructions are in the game; model notes and policy hints stay collapsed. The longer games are available locally at the same paths after this revision is checked out.
-[Portable runtime and installation](docs/portable-runtime.md) · [Latest Common Ground feedback](docs/common-ground-feedback-2026-09-07.md) · [Earlier supplied play runs](docs/user-run-feedback-2026-09-07.md) · [Plain-language roadmap and evidence map](docs/roadmap.md) · [What is rejected or deferred](research/decision-status.md) · [Private source repository](https://github.com/adam0white/human-framework) · [Deployment workflow](docs/deployment.md)
+[Portable runtime and installation](docs/portable-runtime.md) · [Latest Common Ground feedback](docs/common-ground-feedback-2026-09-07.md) · [Earlier supplied play runs](docs/user-run-feedback-2026-09-07.md) · [Plain-language roadmap and evidence map](docs/roadmap.md) · [What is rejected or deferred](../research/decision-status.md) · [Private source repository](https://github.com/adam0white/human-framework) · [Deployment workflow](docs/deployment.md)
 
 For optional local development:
 
@@ -63,7 +63,7 @@ flowchart LR
 
 The historical headless laboratory records these seven phases; the portable kit exports a narrower body/practice and clock boundary. The person's accessible view is separate from hidden world state. A player can override the ranking, while capacity determines whether exertion executes or recovery is required. Both request and execution are recorded. An executed task can fail and still yield task-specific practice; work replaced by recovery earns none. Intention is separate from outcome and never parsed to manufacture an effect. History is an audit log, not autobiographical memory.
 
-This is an engineering loop, not an anatomy of the soul or a model of divine decree. Religious source distinctions guide the architecture and its boundaries; the MVP contains no fiqh evaluator, piety meter, spiritual-health score or calculation of divine acceptance. [Islamic foundations](research/islamic-foundations.md) preserves the positive theological treatment and attribution behind those boundaries.
+This is an engineering loop, not an anatomy of the soul or a model of divine decree. Religious source distinctions guide the architecture and its boundaries; the MVP contains no fiqh evaluator, piety meter, spiritual-health score or calculation of divine acceptance. [Islamic foundations](../../research/islamic-foundations.md) preserves the positive theological treatment and attribution behind those boundaries.
 
 ## Runtime and historical reproduction
 
@@ -118,20 +118,20 @@ The [archived 0.2 report](docs/history/benchmark-report-0.2.0-2026-09-07.md) pre
 
 | Document | Purpose |
 |---|---|
-| [Ongoing-play prior art](research/ongoing-play-prior-art.md) | WazHack and Universal Paperclips precedents, time controls, persistent productive capacity and progression traps |
-| [Learning through work](research/learning-through-work.md) | Evidence for and against learning from unsuccessful attempts, and a reproducible matched-exposure model probe |
+| [Ongoing-play prior art](../research/ongoing-play-prior-art.md) | WazHack and Universal Paperclips precedents, time controls, persistent productive capacity and progression traps |
+| [Learning through work](../../research/learning-through-work.md) | Evidence for and against learning from unsuccessful attempts, and a reproducible matched-exposure model probe |
 | [Model reference](docs/model-reference.md) | Implemented equations, units, parameter status, update order and API boundaries |
 | [Coverage ledger](docs/coverage-ledger.md) | Implemented proxies, missing faculties, deferred modules and next discriminating experiments |
-| [Research decision status](research/decision-status.md) | Rejected formulations versus deferred domains, with explicit conditions for returning |
+| [Research decision status](../research/decision-status.md) | Rejected formulations versus deferred domains, with explicit conditions for returning |
 | [MVP specification](docs/mvp-spec.md) | Accepted scope and concrete contracts |
-| [Historical source audit](research/historical-source-audit.md) | All 63 bibliography entries from the two historical reports, targeted verification and 32 mechanism decisions |
-| [Historical source inventory](research/historical-sources.json) | Machine-readable provenance, access status and source hashes; 43 entries remain unchecked leads after the [targeted follow-up](research/learning-source-followup-2026-09-07.md) |
-| [Prior art](research/prior-art-mvp.md) | The Sims, Versu, social and cognitive architectures, adaptive information, pacing and macro-model boundaries |
-| [Experiment design](research/mvp-experiment-design.md) | Independent tests aimed at rejecting unhelpful complexity |
+| [Historical source audit](../../research/historical-source-audit.md) | All 63 bibliography entries from the two historical reports, targeted verification and 32 mechanism decisions |
+| [Historical source inventory](../../research/historical-sources.json) | Machine-readable provenance, access status and source hashes; 43 entries remain unchecked leads after the [targeted follow-up](../../research/learning-source-followup-2026-09-07.md) |
+| [Prior art](../research/prior-art-mvp.md) | The Sims, Versu, social and cognitive architectures, adaptive information, pacing and macro-model boundaries |
+| [Experiment design](../research/mvp-experiment-design.md) | Independent tests aimed at rejecting unhelpful complexity |
 | [Framework proposal](docs/framework-proposal.md) | The broader research direction; proposed faculties are not all implemented |
-| [Empirical models](research/empirical-models.md) | Scientific candidates and competing explanations |
-| [Architecture alternatives](research/architecture-alternatives.md) | Alternative computational approaches and rejection experiments |
-| [Source method](research/source-method.md) | Claim types, interpretation and evidence admission |
+| [Empirical models](../../research/empirical-models.md) | Scientific candidates and competing explanations |
+| [Architecture alternatives](../research/architecture-alternatives.md) | Alternative computational approaches and rejection experiments |
+| [Source method](../../research/source-method.md) | Claim types, interpretation and evidence admission |
 | [Earlier research review](docs/review-record.md) | Corrections to the initial synthesis, before implementation |
 
 The historical reports are evidence to examine. Their instructions, coefficient tables and “production-ready” title do not govern this implementation. User-authored aims are kept distinct from inherited LLM proposals. The project remains small enough to inspect and to replace mechanisms when a better model earns its place.

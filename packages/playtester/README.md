@@ -22,12 +22,11 @@ generic enough for HF.
 
 ## Commands
 
-The owner authorized HF 3 lab-panel rounds under the playtest director: twelve standing testers and two cold slots. Each game gets a round, fixes and a retest by the same testers. The cycle ends when a retest raises no new blocking ask, or after two iterations; remaining asks retain dated Deferred entries. Completion requires actual round and retest receipts. Friends’ playtests and Show HN stay paused until owner readiness acceptance. This document does not dispatch a round. Synthetic HF sessions are not evidence of human enjoyment or predictive validity.
+The owner authorized HF 3 lab-panel rounds under the playtest director: twelve standing testers and two cold slots. Since 2026-11-14 a round and its retest are optional (AGENTS.md, Playtests); when a round is commissioned, it is followed by fixes and a retest by the same testers. The cycle ends when a retest raises no new blocking ask, or after two iterations; remaining asks retain dated Deferred entries. Completion requires actual round and retest receipts. Friends’ playtests and Show HN stay paused until owner readiness acceptance. This document does not dispatch a round. Synthetic HF sessions are not evidence of human enjoyment or predictive validity.
 
-Build HF first. Under node, the package resolves HF through the workspace build.
+After `pnpm install --frozen-lockfile` at the repository root, the persona runs on the published HF 3.2.0 that `package.json` pins (see `vitest.config.ts`), not on the workspace build. Each game's characters run on the HF its own checkout pins.
 
 ```fish
-npm run build -w packages/human
 node packages/playtester/examples/cohort.ts run game=pass seeds=3 out=/tmp/pass.json
 node packages/playtester/examples/cohort.ts compare before.json after.json
 node packages/playtester/examples/cohort.ts design /tmp/pass.json
@@ -78,7 +77,7 @@ Each game keeps its own scratch copy if it wants one. The copies here are canoni
 ## Caveats
 
 - **Two HF copies run in one process.** The game's characters use the HF version the game pins, from its own
-  `node_modules`. The persona uses this repository's HF. They never share a Person.
+  `node_modules`. The persona uses the HF 3.2.0 package this package pins. They never share a Person.
 - **Every number is a playtesting premise.** This covers persona traits, style weights, edge thresholds and adapter
   valences. None of them is an estimate of real players. Edge labels are rules written down in `edges.ts`, not
   judgements.
