@@ -11,21 +11,23 @@ import {
 import { fail, id, snapshot } from '../packages/lab-kit/src/frozen-forecast-json.ts';
 import { readFrozenStudy } from './frozen-forecast-study.ts';
 
+// One read bound for every input, including a receipt this CLI wrote.
+const MAX_INPUT_BYTES = 8 * 1024 * 1024;
 async function readJson(path: string): Promise<unknown> {
   let file: Awaited<ReturnType<typeof open>> | undefined;
   try {
     file = await open(path, constants.O_RDONLY | constants.O_NONBLOCK);
     const info = await file.stat();
-    if (!info.isFile() || info.size > 8 * 1024 * 1024) fail('input-invalid');
+    if (!info.isFile() || info.size > MAX_INPUT_BYTES) fail('input-invalid');
     // Read at most the bound plus one byte even if a file grows after stat.
-    const bytes = Buffer.alloc(8 * 1024 * 1024 + 1);
+    const bytes = Buffer.alloc(MAX_INPUT_BYTES + 1);
     let length = 0;
     while (length < bytes.length) {
       const result = await file.read(bytes, length, bytes.length - length, null);
       if (!result.bytesRead) break;
       length += result.bytesRead;
     }
-    if (length > 8 * 1024 * 1024) fail('input-invalid');
+    if (length > MAX_INPUT_BYTES) fail('input-invalid');
     return snapshot(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(0, length))));
   } catch {
     fail('input-invalid');
@@ -34,10 +36,13 @@ async function readJson(path: string): Promise<unknown> {
   }
 }
 async function output(path: string, value: unknown): Promise<void> {
+  // Compact JSON: score must be able to read the exact receipt freeze wrote, under the same input bound.
+  const text = `${JSON.stringify(value)}\n`;
+  if (Buffer.byteLength(text) > MAX_INPUT_BYTES) fail('output-too-large');
   let file: Awaited<ReturnType<typeof open>> | undefined;
   try {
     file = await open(path, 'wx', 0o600);
-    await file.writeFile(`${JSON.stringify(value, null, 2)}\n`);
+    await file.writeFile(text);
   } catch {
     fail('output-unavailable');
   } finally {

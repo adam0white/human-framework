@@ -73,6 +73,8 @@ await Promise.all(
         const res = await fetch(url, {
           method: 'POST',
           headers: { Origin: 'https://play.adamwhite.work' },
+          // Loopback only: a redirect could carry the body to another host, so treat it as a failure.
+          redirect: 'error',
           body,
         });
         const text = await res.text();

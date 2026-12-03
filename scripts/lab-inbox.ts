@@ -25,6 +25,7 @@
 import { execFile, execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import {
+  chmodSync,
   closeSync,
   existsSync,
   fstatSync,
@@ -250,7 +251,8 @@ type Envelope = {
   run: unknown;
 };
 
-mkdirSync(dir, { recursive: true });
+// The cache holds private player records: only the owning account may enter it.
+mkdirSync(dir, { recursive: true, mode: 0o700 });
 // A drain can overlap the hourly caller. One writer owns the cache until exit.
 // Any existing lock stops the run and is left alone, whether its writer is live, dead or unknown.
 // Only the operator removes a lock, and only after the owner has stopped.
@@ -290,6 +292,8 @@ try {
 }
 closeSync(lockFd);
 process.once('exit', releaseLock);
+// Tighten a root that an older run created with the default umask (often 0755).
+chmodSync(dir, 0o700);
 mkdirSync(join(dir, 'runs'), { recursive: true });
 mkdirSync(join(dir, 'replay'), { recursive: true });
 mkdirSync(join(dir, 'gz'), { recursive: true });

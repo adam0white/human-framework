@@ -27,9 +27,12 @@ function metadata(value: unknown) {
     )
   )
     return null;
+  // Primitive strings only: String(['shared']) would pass and later break the HTML renderer.
   if (
-    !['fresh', 'biography', 'continuing'].includes(String(value.arm)) ||
-    !['shared', 'local', 'file'].includes(String(value.scope)) ||
+    typeof value.arm !== 'string' ||
+    !['fresh', 'biography', 'continuing'].includes(value.arm) ||
+    typeof value.scope !== 'string' ||
+    !['shared', 'local', 'file'].includes(value.scope) ||
     typeof value.revision !== 'string' ||
     !hash.test(value.revision) ||
     !(
@@ -38,7 +41,18 @@ function metadata(value: unknown) {
     )
   )
     return null;
-  return value as Omit<PersonaMeasurement, 'player' | 'game' | 'runId'>;
+  const v = value as Omit<PersonaMeasurement, 'player' | 'game' | 'runId'>;
+  return {
+    probe: v.probe,
+    arm: v.arm,
+    scope: v.scope,
+    castId: v.castId,
+    branchId: v.branchId,
+    revision: v.revision,
+    parentRevision: v.parentRevision,
+    stage: v.stage,
+    outcome: v.outcome,
+  };
 }
 export function personaMeasurements(records: LinkedRecord[]) {
   const groups = new Map<string, LinkedRecord[]>();

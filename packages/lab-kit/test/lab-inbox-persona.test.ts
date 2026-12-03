@@ -56,6 +56,16 @@ it('does not join different recording identities or count malformed metadata', (
   expect(result.rows).toHaveLength(2);
 });
 
+it('rejects non-string arm and scope, which would break the inbox page, and keeps the valid row', () => {
+  const result = personaMeasurements([
+    run('pass', id('f'), { ...admission, arm: ['continuing'], scope: ['shared'] }),
+    run('goodhands', id('2'), { ...admission, extra: '<b>' }),
+  ]);
+  expect(result.rows).toHaveLength(1);
+  expect(typeof result.rows[0].arm).toBe('string');
+  expect(result.rows[0]).not.toHaveProperty('extra');
+});
+
 it('joins a later checkpoint from the same run without losing its revision evidence', () => {
   const early = { ...admission, stage: 'checkpoint' };
   const late = { ...early, revision: 'f'.repeat(64), parentRevision: early.revision };

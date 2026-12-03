@@ -39,6 +39,11 @@ describe('lab:inbox Clef suggestions', () => {
     expect(Object.keys(request.questions)).toHaveLength(12);
     expect(request.questions.has_bug).toMatchObject({ type: 'noul' });
     expect(buildNoteRequest(undefined, 'Three words here').state).toContain('Source kind: unknown');
+    // A first word that is not a known source category (a name or identifier) never leaves the machine.
+    const named = buildNoteRequest('SYNTHETIC-ID extra', 'Three neutral words');
+    expect(named.state).toBe('Source kind: unknown\nFeedback: Three neutral words');
+    expect(JSON.stringify(named)).not.toContain('SYNTHETIC');
+    expect(buildNoteRequest('Owner here', 'Three neutral words').state).toContain('Source kind: owner');
     expect(buildNoteRequest('owner', ' \n two words ')).toBeNull();
     expect(buildNoteRequest('owner', '')).toBeNull();
   });
