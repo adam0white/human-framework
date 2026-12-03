@@ -1004,6 +1004,16 @@ describe('lab ledger', () => {
     expect(curated.ledger[0]?.words).toBe('x');
   });
 
+  it('flags ledger rows a blank line cuts off from the table', () => {
+    const head =
+      '## Ledger\n\n| id | date | game | kind | who | words | verdict | routes | source |\n|---|---|---|---|---|---|---|---|---|\n';
+    const row = (n: string) => `| F-${n} | 2026-10-19 | pass | owner | owner | "x" | keep | none | a |\n`;
+    const md = `${head}${row('001')}\n${row('002')}\n## Later section\n\n| F-999 | not a ledger row |\n`;
+    const { problems, curated } = buildCurated({ ledger: md, lessons: '', asks: '' });
+    expect(curated.ledger).toHaveLength(1);
+    expect(problems).toEqual(['ledger has 2 F- rows but only 1 parse as one table (a gap splits it)']);
+  });
+
   it('flags home-directory paths and private run or record references in public rows', () => {
     const head =
       '## Ledger\n\n| id | date | game | kind | who | words | verdict | routes | source |\n|---|---|---|---|---|---|---|---|---|\n';

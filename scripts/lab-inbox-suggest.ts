@@ -72,9 +72,14 @@ export function noteQuestions() {
   return qs;
 }
 
+// `who` is free text a tester typed. Only a known source category leaves this machine; any other first word
+// (a name or an identifier) is sent as `unknown`. The list is the ledger's KINDS (apps/site/src/lab/ledger.ts)
+// plus `agent`, the label lab agents use.
+const SOURCE_KINDS = new Set(['owner', 'playtester', 'human', 'harness', 'cohort', 'telemetry', 'agent']);
 export function buildNoteRequest(who: string | undefined, note: string | undefined) {
   if (!note || note.trim().split(/\s+/u).length < 3) return null;
-  const kind = who?.trim().split(/\s+/u)[0] || 'unknown';
+  const first = who?.trim().split(/\s+/u)[0]?.toLowerCase() ?? '';
+  const kind = SOURCE_KINDS.has(first) ? first : 'unknown';
   return { model: 'clef', state: noteState(kind, note), questions: noteQuestions() };
 }
 

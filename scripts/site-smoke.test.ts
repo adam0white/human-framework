@@ -15,6 +15,9 @@ beforeEach(() => {
     'watch/index',
     'lab/index',
     'lab/privacy/index',
+    'lab/how-to-playtest/index',
+    'lab/identity/index',
+    'lab/people/index',
   ]) {
     const path = join(dist, `${page}.html`);
     mkdirSync(dirname(path), { recursive: true });
@@ -57,4 +60,12 @@ it('rejects an unbundled page', () => {
 it('rejects paths outside dist', () => {
   writeFileSync(join(dist, 'index.html'), '<script src="/../external.js"></script>');
   expect(() => smokeSite(dist)).toThrow('escaping asset');
+});
+it.each(['lab/how-to-playtest', 'lab/identity', 'lab/people'])('rejects a build that lost %s', (page) => {
+  rmSync(join(dist, `${page}/index.html`));
+  expect(() => smokeSite(dist)).toThrow(/ENOENT/);
+});
+it('requires the recording-preference frame and people shelf to load their bundled script', () => {
+  writeFileSync(join(dist, 'lab/identity/index.html'), '<main>Empty</main>');
+  expect(() => smokeSite(dist)).toThrow('lab/identity/index.html: missing bundled script');
 });

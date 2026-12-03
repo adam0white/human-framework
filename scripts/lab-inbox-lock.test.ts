@@ -1,5 +1,14 @@
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { expect, it, vi } from 'vitest';
@@ -203,6 +212,8 @@ it('removes only its own lock when it exits', () => {
     expect(Number.isInteger(held.pid)).toBe(true);
     expect(held.nonce).toBeTruthy();
     expect(existsSync(ordinary.lock)).toBe(false);
+    // The harness made the cache with the default umask; the run must close it to other accounts.
+    expect(statSync(join(ordinary.root, '.lab-inbox')).mode & 0o777).toBe(0o700);
   } finally {
     rmSync(replaced.root, { recursive: true, force: true });
     rmSync(ordinary.root, { recursive: true, force: true });

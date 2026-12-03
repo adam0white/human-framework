@@ -193,11 +193,25 @@ const lines: string[] = [
 ];
 const code = (s: string) => `\`${s.replace(/`/g, "'")}\``;
 const clip = (s: string, n = 140) => (s.length > n ? `${s.slice(0, n - 3)}...` : s);
+/** The right-hand side of `type Name<...> = body`. A generic default (`<K = X>`) holds an `=` of its own. */
+function typeBody(sig: string): string {
+  const rest = sig.replace(/^type [A-Za-z0-9_$]+\s*/, '');
+  let i = 0;
+  if (rest.startsWith('<'))
+    for (let depth = 0; i < rest.length; i++) {
+      depth += rest[i] === '<' ? 1 : rest[i] === '>' && rest[i - 1] !== '=' ? -1 : 0;
+      if (depth === 0) {
+        i++;
+        break;
+      }
+    }
+  return rest.slice(i).replace(/^\s*=\s*/, '');
+}
 /** For an export without a doc comment: a compact shape read from its declaration. */
 function shape(e: Entry): string {
   const sig = (e.signatures[0] ?? '').replace(/\s+/g, ' ');
   if (e.kind === 'function') return code(clip(sig.replace(/^function [A-Za-z0-9_$]+/, '').replace(/;$/, '')));
-  if (e.kind === 'type') return code(clip(sig.replace(/^type [^=]+=\s*/, '').replace(/;$/, '')));
+  if (e.kind === 'type') return code(clip(typeBody(sig).replace(/;$/, '')));
   const body = (e.signatures[0] ?? '').replace(/\/\*\*[\s\S]*?\*\//g, '');
   const keys: string[] = [];
   let depth = 0;

@@ -89,7 +89,7 @@ rules: [framework.md](framework.md). Package overview: [README](../packages/huma
 - `HostRequest` — `ActionRequest | CommunicationRequest`
 - `Id` — `string`
 - `ImpressionReading` — `{ targetId: PersonId; cues: readonly { key: string; value: number; confidence: Unit; seenAt?: Time; }[]; }`
-- `Input` — `keyof Payloads> = { [P in K]: { id: InputId; at: Time; source: SourceFor<P>; kind: P; payload: Payloads[P]; }; }[K]`
+- `Input` — `{ [P in K]: { id: InputId; at: Time; source: SourceFor<P>; kind: P; payload: Payloads[P]; }; }[K]`
 - `Inspection` — `{ /** Current world revision in the same snapshot as a host control selection. */ worldRevision?: number; /** Host control data only: exa...`
 - `InspectQuery` — `{ portable?: { person: PersonId; castId: Id; castRevision: Id; }; lifecycle?: LifecycleQuery; perspective: Perspective; people: readonly ...`
 - `Json` — `null | boolean | number | string | readonly Json[] | { readonly [key: string]: Json; }`
