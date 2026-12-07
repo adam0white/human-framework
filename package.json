@@ -48,7 +48,7 @@
     "@biomejs/biome": "2.6.5",
     "@cloudflare/vite-plugin": "2.0.0-rc.1",
     "@types/node": "26.6.6",
-    "cf": "1.0.0-rc.1",
+    "cf": "1.0.0-rc.7",
     "happy-dom": "21.0.4",
     "knip": "6.44.1",
     "playwright": "1.64.1",
