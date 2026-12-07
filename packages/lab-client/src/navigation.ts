@@ -1,6 +1,14 @@
 /** Top-level, one-device handoff. Never sends old origin IDs to the shelf or rewrites history. */
 
-import { IDENTITY_ORIGIN, localPlayer, OFF_KEY, PLAYER_KEY, readLocal, writeLocal } from './identity.ts';
+import {
+  IDENTITY_ORIGIN,
+  localPlayer,
+  OFF_KEY,
+  PLAYER_KEY,
+  privacySignal,
+  readLocal,
+  writeLocal,
+} from './identity.ts';
 import { PERSONA_ORIGINS } from './persona.ts';
 
 const KEY = 'hf-lab-navigation';
@@ -13,6 +21,8 @@ export function gameNavigation(href: string, now = Date.now()): string {
   if (typeof location === 'undefined' || location.origin !== IDENTITY_ORIGIN || !allowed(url)) return href;
   if (url.origin === IDENTITY_ORIGIN) return href;
   const off = readLocal(OFF_KEY) === '1';
+  // DNT or GPC: no id is created or carried. A game with its own override keeps its own id.
+  if (!off && privacySignal()) return href;
   url.hash = `${KEY}=${encodeURIComponent(JSON.stringify({ v: 1, at: now, to: url.origin, player: off ? null : localPlayer(), off, notice: readLocal(NOTICE_KEY) === '1' }))}`;
   return url.href;
 }
@@ -56,7 +66,7 @@ export function acceptGameNavigation(now = Date.now(), options: { preserve?: boo
         throw new Error('Existing recording identity or preference differs from navigation.');
       return true;
     }
-    if (!value.off && readLocal(OFF_KEY) === '1') return false;
+    if (!value.off && (readLocal(OFF_KEY) === '1' || privacySignal())) return false;
     // Future records use the central identity. Existing uploaded records retain their old IDs.
     const prior = readLocal(PLAYER_KEY);
     writeLocal(OFF_KEY, value.off ? '1' : null);

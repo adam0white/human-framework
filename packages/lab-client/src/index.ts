@@ -20,6 +20,7 @@ import {
   identityBridge,
   localPlayer,
   PLAYER_KEY,
+  privacySignal,
   OFF_KEY as RECORDING_OFF,
   readLocal,
   writeLocal,
@@ -159,11 +160,7 @@ type Env = {
   doNotTrack?: string;
 };
 
-/** True when the browser asks not to be tracked (Do Not Track or Global Privacy Control). */
-export function privacySignal(env: Env = globalThis as Env): boolean {
-  const nav = env.navigator;
-  return nav?.globalPrivacyControl === true || nav?.doNotTrack === '1' || env.doNotTrack === '1';
-}
+export { privacySignal };
 
 export function viewportClass(width: number): Viewport {
   return width < 600 ? 'phone' : width < 1024 ? 'tablet' : 'desktop';

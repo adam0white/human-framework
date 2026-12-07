@@ -16,9 +16,27 @@ export function writeLocal(key: string, value: string | null): void {
     else localStorage.setItem(key, value);
   } catch {}
 }
-export function localPlayer(): string {
+export type PrivacyEnv = {
+  navigator?: { globalPrivacyControl?: boolean; doNotTrack?: string | null };
+  doNotTrack?: string;
+};
+/** True when the browser asks not to be tracked (Do Not Track or Global Privacy Control). */
+export function privacySignal(env: PrivacyEnv = globalThis as PrivacyEnv): boolean {
+  const nav = env.navigator;
+  return nav?.globalPrivacyControl === true || nav?.doNotTrack === '1' || env.doNotTrack === '1';
+}
+/** Outside a game (no per-game override): recording is allowed unless switched off or a browser signal is on. */
+export function recordingAllowed(env: PrivacyEnv = globalThis as PrivacyEnv): boolean {
+  return readLocal(OFF_KEY) !== '1' && !privacySignal(env);
+}
+/** An existing valid id, never a new one. */
+export function storedPlayer(): string | null {
   const old = readLocal(PLAYER_KEY);
-  if (old && /^[a-f0-9]{32}$/.test(old)) return old;
+  return old && /^[a-f0-9]{32}$/.test(old) ? old : null;
+}
+export function localPlayer(): string {
+  const old = storedPlayer();
+  if (old) return old;
   const id = randomId();
   writeLocal(PLAYER_KEY, id);
   return id;
