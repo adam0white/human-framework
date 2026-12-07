@@ -1,4 +1,10 @@
-import { localPlayer, OFF_KEY, readLocal } from '../../../../packages/lab-client/src/identity.ts';
+import {
+  localPlayer,
+  OFF_KEY,
+  readLocal,
+  recordingAllowed,
+  storedPlayer,
+} from '../../../../packages/lab-client/src/identity.ts';
 import { preparePersonaLife } from '../../../../packages/lab-client/src/life.ts';
 import {
   acceptPersona,
@@ -12,6 +18,12 @@ import {
 } from '../../../../packages/lab-client/src/persona.ts';
 
 const EMPTY = (): PersonaShelfState => ({ revisions: [], heads: {} });
+const READ_ONLY = new Set<PersonaRequest['action']>(['list', 'history', 'get', 'prepare', 'prepareBatch']);
+/** Reads never touch identity. Other requests create an id only when recording is allowed (no switch off, no DNT/GPC). */
+function shelfPlayer(request: PersonaRequest): string | null {
+  if (READ_ONLY.has(request.action) || readLocal(OFF_KEY) === '1') return null;
+  return recordingAllowed() ? localPlayer() : storedPlayer();
+}
 function open(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open('hf-persona-shelf', 1);
@@ -29,7 +41,7 @@ export function shelfRequest(request: PersonaRequest): Promise<unknown> {
 }
 /** Validation/hash precedes transaction; compare and write share one readwrite transaction. */
 async function handleRequest(request: PersonaRequest): Promise<unknown> {
-  const capturedPlayer = readLocal(OFF_KEY) === '1' ? null : localPlayer();
+  const capturedPlayer = shelfPlayer(request);
   const recordingEpoch = capturedPlayer
     ? Array.from(
         new Uint8Array(
@@ -55,7 +67,7 @@ async function handleRequest(request: PersonaRequest): Promise<unknown> {
     throw new Error('A batch needs one to eight distinct pinned people.');
   const db = await open();
   return new Promise((resolve, reject) => {
-    const transaction = db.transaction('shelf', 'readwrite');
+    const transaction = db.transaction('shelf', READ_ONLY.has(request.action) ? 'readonly' : 'readwrite');
     const store = transaction.objectStore('shelf');
     const persist = (state: unknown) => {
       if (new TextEncoder().encode(JSON.stringify(state)).length > PERSONA_LIMITS.shelfBytes)
@@ -69,7 +81,7 @@ async function handleRequest(request: PersonaRequest): Promise<unknown> {
       try {
         let state: PersonaShelfState & { recordingEpochs?: Record<string, string> } = read.result ?? EMPTY();
         const recordingEpochs = { ...state.recordingEpochs };
-        const player = readLocal(OFF_KEY) === '1' ? null : localPlayer();
+        const player = shelfPlayer(request);
         const sameIdentity = player !== null && player === capturedPlayer;
         const epochMatches = sameIdentity && request.recordingEpoch === recordingEpoch;
         switch (request.action) {

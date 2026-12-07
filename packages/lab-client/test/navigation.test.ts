@@ -88,3 +88,21 @@ it('carries Recording off and the notice to each current-increment game', () => 
     expect(localStorage.getItem('hf-lab-player')).toBeNull();
   }
 });
+
+it.each([{ globalPrivacyControl: true }, { doNotTrack: '1' }])(
+  'neither creates nor carries a player id under a browser privacy signal (%o)',
+  (signal) => {
+    vi.stubGlobal('navigator', { ...navigator, ...signal });
+    vi.stubGlobal('location', { origin: 'https://human.adamwhite.work' });
+    expect(gameNavigation('https://pass.adamwhite.work/', 1000)).toBe('https://pass.adamwhite.work/');
+    localStorage.setItem('hf-lab-player', 'b'.repeat(32));
+    expect(gameNavigation('https://pass.adamwhite.work/', 1000)).toBe('https://pass.adamwhite.work/');
+    localStorage.clear();
+    expect(localStorage.getItem('hf-lab-player')).toBeNull();
+    // A handoff that carries an id is refused at the destination and stores nothing.
+    arrive();
+    expect(acceptGameNavigation(1000)).toBe(false);
+    expect(localStorage.getItem('hf-lab-player')).toBeNull();
+    expect(localStorage.getItem('hf-lab-top-level-player')).toBeNull();
+  },
+);

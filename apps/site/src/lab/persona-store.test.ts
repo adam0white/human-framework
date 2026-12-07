@@ -246,3 +246,41 @@ it('accepts a whole cast atomically and requires all pinned histories for record
   expect(await rawShelfRequest({ action: 'get', castId: ids[1] })).toEqual(other);
   for (const castId of ids) await rawShelfRequest({ action: 'delete', castId });
 });
+
+it.each([
+  ['Global Privacy Control', { globalPrivacyControl: true }],
+  ['Do Not Track', { doNotTrack: '1' }],
+  ['no signal', {}],
+])('reads the shelf without creating a player id (%s)', async (label, signal) => {
+  vi.stubGlobal('indexedDB', indexedDB);
+  vi.stubGlobal('navigator', { ...navigator, ...signal });
+  const stored = new Map<string, string>();
+  vi.stubGlobal('localStorage', {
+    getItem: (key: string) => stored.get(key) ?? null,
+    setItem: (key: string, value: string) => stored.set(key, value),
+    removeItem: (key: string) => stored.delete(key),
+  });
+  await rawShelfRequest({ action: 'list' });
+  await rawShelfRequest({ action: 'get', castId: 'hf.cast.none' });
+  await rawShelfRequest({ action: 'history', castId: 'hf.cast.none' });
+  expect(stored.get(PLAYER_KEY)).toBeUndefined();
+  if (label === 'no signal') return;
+  // Writes and recording checks under a browser signal also create no id.
+  const envelope = await createPersona({
+    format: 'hf-persona/1' as const,
+    castId: `hf.cast.signal.${label.length}`,
+    castRevision: '1',
+    branchId: 'branch',
+    parentRevision: null,
+    source: { game: 'pass', build: 'test', engine: '2.14.1', rules: '1' },
+    transfer: { person: { approved: true } },
+    limitations: [],
+  });
+  expect(await rawShelfRequest({ action: 'recording' })).toMatchObject({ recordingEpoch: null });
+  await rawShelfRequest({ action: 'put', envelope, authored: true });
+  expect(await rawShelfRequest({ action: 'recording', envelope })).toMatchObject({
+    sameEpoch: false,
+    recordingEpoch: null,
+  });
+  expect(stored.get(PLAYER_KEY)).toBeUndefined();
+});
