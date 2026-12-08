@@ -216,6 +216,24 @@ describe('linked lab records', () => {
     }
   });
 
+  it('accepts a record from the second host pocketpicnic.party and refuses a lookalike origin', async () => {
+    const { post } = setup();
+    const at = Date.now();
+    const id = 'c'.repeat(32);
+    const ok = await post(
+      envelope({ id, game: 'lantern', kind: 'run', at, data: { format: 'kit-lab/1', outcome: 'dark' } }),
+      { Origin: 'https://pocketpicnic.party' },
+    );
+    expect(ok.status).toBe(200);
+    expect(ok.headers.get('Access-Control-Allow-Origin')).toBe('https://pocketpicnic.party');
+    const evil = await post(
+      envelope({ id: 'b'.repeat(32), game: 'lantern', kind: 'run', at, data: { format: 'kit-lab/1' } }),
+      { Origin: 'https://pocketpicnic.party.evil.com' },
+    );
+    expect(evil.status).toBe(403);
+    expect(evil.headers.get('Access-Control-Allow-Origin')).toBeNull();
+  });
+
   it('keeps the storage work alive past a client disconnect (waitUntil), and still replies with its result', async () => {
     // games lab-efi: canceled POSTs from phones could drop a record mid-write.
     const { env } = setup();
