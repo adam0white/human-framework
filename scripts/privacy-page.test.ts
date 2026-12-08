@@ -21,3 +21,13 @@ it('the page and its text source carry the same date', () => {
     source.match(/Updated (\d{4}-\d{2}-\d{2})/)?.[1],
   );
 });
+
+it.each([
+  ['page', page],
+  ['text source', source],
+])('the %s discloses how automated runs receive a label', (_name, text) => {
+  const disclosure = text.split('\n').find((line) => line.includes('agent label')) ?? '';
+  expect(disclosure).toContain('when the browser reports that it is under automated control');
+  expect(disclosure).toContain('Missing labels mean unattributed activity');
+  expect(disclosure).toContain('does not identify a person, enable recording or submit feedback');
+});

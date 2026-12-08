@@ -174,10 +174,12 @@ hostWorker<MainToWorker | FileSessionRequest, WorkerReply>((msg, host) => {
       if (operation !== loadOperation) return;
       if (raw) imported = structuredClone(raw);
       fileImport = source;
+      target.autoPause = playback.autoPause;
       playback = target;
       host.gen = msg.gen;
       host.post({ type: 'replayed', result });
-      for (const reply of replies) host.post(reply);
+      for (const reply of replies)
+        host.post(reply.type === 'frame' ? { ...reply, playback: target.state() } : reply);
     })().catch((err) => {
       if (operation !== loadOperation) return;
       const message =

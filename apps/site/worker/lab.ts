@@ -62,7 +62,7 @@ type R2Object = {
   uploaded: Date;
   customMetadata?: Record<string, string>;
 };
-type R2Body = R2Object & { text(): Promise<string>; json<T>(): Promise<T> };
+type R2Body = R2Object & { body?: ReadableStream; text(): Promise<string>; json<T>(): Promise<T> };
 type R2List = { objects: R2Object[]; truncated: boolean; cursor?: string; delimitedPrefixes?: string[] };
 type R2Bucket = {
   /** Optional only for test buckets; the R2 binding has it. */
@@ -844,13 +844,11 @@ type Aggregate = DayAggregate & { sampled?: boolean; finalized?: boolean };
 async function dayAggregate(
   env: Env,
   day: string,
+  previous: Aggregate | null,
   budget: PreviewBudget,
   deadline: number,
 ): Promise<Aggregate> {
   if (Date.now() >= deadline) throw new Error('lab rebuild timed out');
-  const stored = await env.LAB.get(keys.dayAggregate(day));
-  const previous = stored ? await stored.json<Aggregate>() : null;
-  if (previous?.finalized) return previous;
   const page = await env.LAB.list({ prefix: keys.dayPrefix(day), limit: Math.max(1, budget.left) });
   if (!page.objects.length && previous) return previous;
   const acc = dayAccumulator(day);
@@ -986,23 +984,80 @@ async function liveRelease(env: Env, href: string): Promise<Live> {
 }
 
 const WINDOW_DAYS = 7;
+// A public request can read the private index only up to a bounded size, and never reads replay payloads.
+const MAX_LINKED_INDEX_BYTES = 8 * 1024 * 1024;
 let cached: { at: number; body: string } | undefined;
 let building: Promise<string> | undefined;
+
+async function countLinkedRuns(
+  env: Env,
+  day: string,
+  seen: Set<string>,
+  runsByGame: Record<string, number>,
+): Promise<boolean> {
+  const index = await env.LAB.get(linkedIndexKey(day));
+  if (!index) return true;
+  if (index.size > MAX_LINKED_INDEX_BYTES) {
+    await index.body?.cancel();
+    return false;
+  }
+  const manifest = await index.json<{ records?: LinkedMeta[] }>().catch(() => null);
+  if (!Array.isArray(manifest?.records)) return false;
+  let complete = true;
+  for (const record of manifest.records) {
+    if (!record || typeof record !== 'object') {
+      complete = false;
+      continue;
+    }
+    const { kind, game, player, session, runId, runSource } = record;
+    // Runs labelled as automated (declared or reported by the browser) are tests, not play.
+    if (kind !== 'run' || runSource === 'agent') continue;
+    if (
+      typeof game !== 'string' ||
+      typeof player !== 'string' ||
+      typeof session !== 'string' ||
+      typeof runId !== 'string'
+    ) {
+      complete = false;
+      continue;
+    }
+    // A playthrough can have multiple snapshots, each with several records, across receipt days.
+    const key = `${player}/${game}/${session}/${runId}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    runsByGame[game] = (runsByGame[game] ?? 0) + 1;
+  }
+  return complete;
+}
 
 async function buildData(env: Env, deadline: number): Promise<string> {
   const now = Date.now();
   const today = dayOf(now);
   const days = lastDays(now, WINDOW_DAYS);
+  const newestFirst = [...days].reverse();
+  const storedAggregates = await Promise.all(
+    newestFirst.map(async (day) => (await env.LAB.get(keys.dayAggregate(day)))?.json<Aggregate>()),
+  );
+  // Every game served here shares one release file.
+  const releaseKey = (href: string) => (href.startsWith('http') ? href : '/');
+  const releasePaths = [...new Set(LAB_GAMES.map((g) => releaseKey(g.href)))];
   const aggs = [];
-  // Reserve three R2 operations per day, one deferred list and each game's release fetch.
-  // Keep the complete rebuild below fifty subrequests as the game shelf grows.
+  // Per day: aggregate GET, legacy run LIST and linked index GET. An unfinished day also lists event batches.
+  // The deferred list and each distinct release fetch must fit alongside the preview's raw event GETs.
+  const fixedRequests = 3 * days.length + storedAggregates.filter((a) => !a?.finalized).length + 1;
   const previewBudget = {
-    left: Math.min(10, Math.max(0, 49 - (3 * WINDOW_DAYS + 1 + LAB_GAMES.length))),
+    left: Math.min(10, Math.max(0, 49 - fixedRequests - releasePaths.length)),
   };
-  for (const d of [...days].reverse()) aggs.push(await dayAggregate(env, d, previewBudget, deadline));
+  for (const [i, day] of newestFirst.entries()) {
+    const previous = storedAggregates[i] ?? null;
+    aggs.push(
+      previous?.finalized ? previous : await dayAggregate(env, day, previous, previewBudget, deadline),
+    );
+  }
   const events = mergeAggregates(aggs);
   const since = days[0] ?? today;
   const runsByGame: Record<string, number> = Object.create(null);
+  const linkedSeen = new Set<string>();
   let sampledRuns = false;
   for (const d of days) {
     const page = await env.LAB.list({ prefix: `runs/${d}/`, limit: 1000, include: ['customMetadata'] });
@@ -1011,15 +1066,18 @@ async function buildData(env: Env, deadline: number): Promise<string> {
       const game = r.customMetadata?.game;
       if (game) runsByGame[game] = (runsByGame[game] ?? 0) + 1;
     }
+    if (!(await countLinkedRuns(env, d, linkedSeen, runsByGame))) sampledRuns = true;
   }
   const deferred = await env.LAB.list({ prefix: 'private/deferred/', limit: 1000 });
   const deferredDays = deferred.objects.map((o) => o.key.split('/').at(-1)?.replace('.json', ''));
-  const lives = await Promise.all(LAB_GAMES.map((g) => liveRelease(env, g.href)));
-  const games = LAB_GAMES.map((g, i) => {
+  const lives = new Map(
+    await Promise.all(releasePaths.map(async (href) => [href, await liveRelease(env, href)] as const)),
+  );
+  const games = LAB_GAMES.map((g) => {
     const e = events[g.id];
     return {
       ...g,
-      live: lives[i] ?? null,
+      live: lives.get(releaseKey(g.href)) ?? null,
       telemetry: e
         ? {
             sessions: e.sessions,

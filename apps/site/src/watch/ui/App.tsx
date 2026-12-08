@@ -240,7 +240,10 @@ export function App() {
       </button>
       <RecordingPreference />
       {!frame && feedback && <FeedbackScreen actions={actions} onBack={() => setFeedback(false)} />}
-      <p>This file stays in this tab. Download it before closing.</p>
+      <p>
+        Download your game file before closing this tab. If Recording is on, the game sends a copy of the run
+        to the lab.
+      </p>
       <label>
         Open a game file{' '}
         <input

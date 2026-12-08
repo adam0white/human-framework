@@ -143,6 +143,64 @@ it.each([false, true])(
   },
 );
 
+it('offers one suggestion slowdown setting and restores it on the next native visit', async () => {
+  vi.resetModules();
+  window.history.replaceState(null, '', '/colony/');
+  window.localStorage.removeItem('colony.autoPause');
+  const { App } = await import('./App.tsx');
+  const post = vi.fn();
+  vi.stubGlobal(
+    'Worker',
+    class {
+      postMessage = post;
+      addEventListener() {}
+      removeEventListener() {}
+      terminate() {}
+    },
+  );
+  vi.stubGlobal('fetch', async () => new Response('{}'));
+  const node = document.createElement('div');
+  document.body.append(node);
+  const visit = async (on: boolean) => {
+    const root = createRoot(node);
+    try {
+      flushSync(() => root.render(createElement(App)));
+      await vi.waitFor(() =>
+        expect(post.mock.calls.find(([message]) => message.type === 'init')?.[0]).toMatchObject({
+          autoPause: on,
+        }),
+      );
+      flushSync(() =>
+        requireValue(node.querySelector<HTMLButtonElement>('button[aria-label="Game menu"]')).click(),
+      );
+      const controls = [...node.querySelectorAll('label')].filter(
+        (label) => label.textContent?.trim() === 'Slow down for suggestions',
+      );
+      expect(controls).toHaveLength(1);
+      const checkbox = requireValue(controls[0]?.querySelector<HTMLInputElement>('input[type=checkbox]'));
+      expect(checkbox.checked).toBe(on);
+      flushSync(() => checkbox.click());
+      expect(checkbox.checked).toBe(!on);
+      expect(post.mock.calls.some(([message]) => message.type === 'setAutoPause' && message.on === !on)).toBe(
+        true,
+      );
+      expect(window.localStorage.getItem('colony.autoPause')).toBe(on ? '0' : '1');
+    } finally {
+      flushSync(() => root.unmount());
+    }
+  };
+  try {
+    await visit(true);
+    post.mockClear();
+    await visit(false);
+  } finally {
+    window.localStorage.removeItem('colony.autoPause');
+    window.history.replaceState(null, '', '/');
+    node.remove();
+    vi.unstubAllGlobals();
+  }
+});
+
 it('file-mode Well App renders a chooser before any native save read or authored worker init', async () => {
   vi.resetModules();
   window.history.replaceState(null, '', '/colony/?file=1');
@@ -166,7 +224,11 @@ it('file-mode Well App renders a chooser before any native save read or authored
     root = createRoot(node);
   try {
     flushSync(() => root.render(createElement(App)));
-    expect(node.textContent).toContain('This file stays in this tab.');
+    const fileHelp = node.querySelector('[aria-label="Game file"] p');
+    expect(fileHelp?.textContent).toContain(
+      'If Recording is on, the game sends a copy of the run to the lab.',
+    );
+    expect(fileHelp?.textContent).toContain('Download your game file before closing this tab.');
     expect(node.querySelector('input[type=file]')).not.toBeNull();
     expect(node.textContent).not.toContain('Begin the first morning');
     expect(post.mock.calls.some(([message]) => message.type === 'init')).toBe(false);
