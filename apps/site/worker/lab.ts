@@ -42,7 +42,13 @@ import {
   linkedKey,
   parseLinked,
 } from '../src/lab/linked.ts';
-import { type Admission, type LedgerCall, ledgerCutover } from './ledger.ts';
+import {
+  type Admission,
+  type LedgerCall,
+  ledgerCutover,
+  PENDING_HOUR_MS,
+  publishLinkedDay,
+} from './ledger.ts';
 import { translate } from './translate.ts';
 import { dailyAdmission } from './wai-budget.ts';
 
@@ -617,11 +623,9 @@ export function postFailed(route: string, err: unknown): void {
 
 async function postLinked(req: Request, env: Env, origin: string | null): Promise<Response> {
   const deadline = Date.now() + CAS_BUDGET_MS;
-  if (
-    !(await env.EVENTS_LIMIT.limit({ key: limitKey(req, 'linked') })).success ||
-    !(await env.EVENTS_ALL.limit({ key: 'linked' })).success
-  )
+  if (!(await env.EVENTS_LIMIT.limit({ key: limitKey(req, 'linked') })).success)
     return reply(429, null, origin);
+  const globalLimit = await env.EVENTS_ALL.limit({ key: 'linked' });
   if (Number(req.headers.get('Content-Length') ?? 0) > LINKED_LIMITS.compressed)
     return reply(413, null, origin);
   const bytes = await readCapped(req.body, LINKED_LIMITS.compressed);
@@ -649,7 +653,13 @@ async function postLinked(req: Request, env: Env, origin: string | null): Promis
   // Privacy signals still suppress every kind of automatic recording.
   if (record.kind !== 'note' && privacySignal(req.headers) && !record.privacyOverride)
     return reply(204, null, origin);
+  const day = dayOf(now);
+  const useLedger = day >= (env.LEDGER_FROM ?? ledgerCutover.day);
+  // A separate fallback counter for a current day would let the two paths overspend the same byte ceiling.
+  if (useLedger && !env.LEDGER) return linkedAdmissionReply('capacity_busy', origin, now);
+  if (!useLedger && !globalLimit.success) return reply(429, null, origin);
   const key = linkedKey(record);
+  const { data: _data, v: _v, privacyOverride: _override, ...fields } = record;
   const canonical = JSON.stringify(record);
   // Content IDs survive a reload; timestamp changes alone must not duplicate a snapshot.
   const { at: _at, ...identity } = record;
@@ -660,34 +670,49 @@ async function postLinked(req: Request, env: Env, origin: string | null): Promis
   ]
     .map((b) => b.toString(16).padStart(2, '0'))
     .join('');
-  let object: R2Object | null = await env.LAB.get(key);
+  const head = () => (env.LAB.head ?? env.LAB.get).call(env.LAB, key);
+  let object = await head();
+  let queue = !globalLimit.success;
   if (!object) {
     const stored = await new Response(
       new Blob([canonical]).stream().pipeThrough(new CompressionStream('gzip')),
     ).arrayBuffer();
-    const day = dayOf(now);
     const size = stored.byteLength;
-    const admission = ledgerDay(env, day)
-      ? await ledgerOr<Admission | 'capacity_busy'>(
-          () =>
-            ledger<Admission>(env, {
-              op: 'admit',
-              day,
-              key,
-              size,
-              maxObjects: LINKED_LIMITS.dailyObjects,
-              maxBytes: LINKED_LIMITS.dailyBytes,
-            }),
-          'capacity_busy',
-          'admit',
-        )
+    const entry = JSON.stringify({ ...fields, key, size });
+    // Include the index entry. Leave room for its delimiter and numeric fields if a racing retry wins.
+    const footprint = size + new TextEncoder().encode(entry).byteLength + 32;
+    const admit = () =>
+      ledger<Admission>(env, {
+        op: 'prepare',
+        day,
+        key,
+        size: footprint,
+        maxObjects: LINKED_LIMITS.dailyObjects,
+        maxBytes: LINKED_LIMITS.dailyBytes,
+        hardObjects: LINKED_LIMITS.hardDailyObjects,
+        entry,
+        digest,
+        at: now,
+        queued: queue,
+      });
+    let admission = useLedger
+      ? await ledgerOr(admit, 'capacity_busy' as const, 'prepare')
       : await reserveLinked(env, day, key, size, undefined, undefined, deadline);
-    if (admission !== 'ok') return linkedAdmissionReply(admission, origin, now);
+    if (useLedger && admission === 'capacity_busy') {
+      // A restarted object needs a fresh stub. Repeating the reservation is idempotent.
+      queue = true;
+      admission = await ledgerOr(admit, 'capacity_busy' as const, 'prepare');
+    }
+    if (admission === 'conflict')
+      return reply(409, { error: 'Record ID already has different content.' }, origin);
+    if (admission !== 'ok' && admission !== 'queued') return linkedAdmissionReply(admission, origin, now);
+    queue = admission === 'queued';
     const result = await env.LAB.put(key, stored, {
       onlyIf: { etagDoesNotMatch: '*' },
       httpMetadata: { contentType: 'application/gzip' },
       customMetadata: {
         digest,
+        ...(useLedger ? { preparedAt: String(now) } : {}),
         ...(record.runSource ? { runSource: record.runSource } : {}),
         indexDay: day,
         id: record.id,
@@ -699,16 +724,26 @@ async function postLinked(req: Request, env: Env, origin: string | null): Promis
         at: String(record.at),
       },
     });
-    object = result ?? (await env.LAB.get(key));
+    object = result ?? (await head());
   }
   if (!object || object.customMetadata?.digest !== digest)
     return reply(409, { error: 'Record ID already has different content.' }, origin);
   const indexDay = object.customMetadata.indexDay;
   if (!indexDay || !/^\d{4}-\d{2}-\d{2}$/.test(indexDay)) return reply(503, null, origin);
-  const { data: _data, v: _v, privacyOverride: _override, ...fields } = record;
   const storedSize = object.size;
   const entry: LinkedMeta = { ...fields, at: Number(object.customMetadata.at), key, size: storedSize };
-  const indexed = ledgerDay(env, indexDay)
+  const inLedger = ledgerDay(env, indexDay);
+  const preparedAt = Number(object.customMetadata.preparedAt);
+  const canQueue = () => inLedger && Date.now() - preparedAt < PENDING_HOUR_MS;
+  const queued = () => reply(200, { ok: true, id: record.id, queued: true }, origin);
+  const busy = () => (canQueue() ? queued() : linkedAdmissionReply('capacity_busy', origin, now));
+  if (canQueue() && (queue || Date.now() >= deadline)) return queued();
+
+  // Keep the recovery ticket until the receipt day is discoverable and the ledger has the entry.
+  const directory = () => publishLinkedDay(env.LAB, indexDay, (attempt) => casRetry(attempt, deadline));
+  if (inLedger && !(await ledgerOr(directory, false, 'directory'))) return busy();
+  if (canQueue() && Date.now() >= deadline) return queued();
+  const indexed = inLedger
     ? await ledgerOr(
         () =>
           ledger<boolean>(env, {
@@ -722,9 +757,7 @@ async function postLinked(req: Request, env: Env, origin: string | null): Promis
         'index',
       )
     : await indexLinked(env, indexDay, entry, deadline);
-  if (!indexed) return linkedAdmissionReply('capacity_busy', origin, now);
-  if (!(await linkedDirectory(env, now, indexDay, deadline)))
-    return linkedAdmissionReply('capacity_busy', origin, now);
+  if (!indexed || (!inLedger && !(await directory()))) return busy();
   if (!(await projectLinkedEvents(env, record, indexDay, deadline)))
     return reply(503, { error: 'Event storage is full or busy today.' }, origin);
   return reply(200, { ok: true, id: record.id }, origin);

@@ -32,7 +32,8 @@ export default defineConfig({
     // Every ten minutes: advance bounded aggregation/deletion and one private run-index page.
     triggers: [triggers.scheduled({ schedule: '*/10 * * * *' })],
     // One SQLite Durable Object per UTC receipt day for linked records (apps/site/worker/ledger.ts): admission budget,
-    // the day index it writes to R2 and the day's event-batch counter. Deletes its data at 180 days. Added 2026-12-01.
+    // overflow tickets, the day index it writes to R2 and the day's event-batch counter. Deletes its data at 180 days.
+    // Added 2026-12-01.
     exports: { LinkedLedger: exports.durableObject({ storage: 'sqlite' }) },
     env: {
       LEDGER: bindings.durableObject({ worker: 'human-framework', exportName: 'LinkedLedger' }),
