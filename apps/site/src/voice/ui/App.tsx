@@ -221,7 +221,10 @@ export function App() {
       </button>
       <RecordingPreference />
       {!frame && feedbackOpen && <SendWord actions={actions} onBack={() => setFeedbackOpen(false)} />}
-      <p>This file stays in this tab. Download it before closing.</p>
+      <p>
+        Download your game file before closing this tab. If Recording is on, the game sends a copy of the run
+        to the lab.
+      </p>
       <label>
         Open a game file{' '}
         <input

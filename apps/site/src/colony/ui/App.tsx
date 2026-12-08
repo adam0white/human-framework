@@ -690,7 +690,10 @@ export function App() {
   );
   const fileControls = fileSession ? (
     <section aria-label="Game file">
-      <p>This file stays in this tab. Download it before closing.</p>
+      <p>
+        Download your game file before closing this tab. If Recording is on, the game sends a copy of the run
+        to the lab.
+      </p>
       <label>
         Open a game file{' '}
         <input
@@ -1226,6 +1229,14 @@ export function App() {
                   </button>
                 ))}
               </fieldset>
+              <label className="well-menu-option">
+                <input
+                  type="checkbox"
+                  checked={playback.autoPause}
+                  onChange={(e) => actions.setAutoPause(e.target.checked)}
+                />
+                Slow down for suggestions
+              </label>
               <button
                 type="button"
                 onClick={() => {
@@ -1258,7 +1269,7 @@ export function App() {
                 </button>
               )}
               <a href="/games/">All games</a>
-              <label className="well-record">
+              <label className="well-menu-option">
                 <input
                   type="checkbox"
                   checked={recording}

@@ -127,7 +127,7 @@ function GameCard({ g, ledger }: { g: GameData & (typeof LAB_GAMES)[number]; led
         <p className="soft">No anonymous play events in this window.</p>
       )}
       <p className="soft">
-        {g.runs ? `${plural(g.runs, 'run')} sent to the notebook this week` : 'No runs sent this week'}
+        {g.runs ? `${plural(g.runs, 'run')} recorded this week` : 'No runs recorded this week'}
       </p>
       {owner[0] ? <Quote row={owner[0]} /> : null}
       {quotes.slice(0, 2).map((r) => (
@@ -187,8 +187,8 @@ function Lab() {
               ? 'Reading the notebook…'
               : live === 'offline'
                 ? 'Live numbers are unavailable; showing the triaged feedback only.'
-                : `Last ${data.window.days} days: ${plural(data.totals.sessions, 'anonymous session')}, ${plural(data.totals.runs, 'run')} sent by players who chose to. ${plural(data.totals.feedback, 'piece')} of feedback triaged.`}
-            {data.window.sampled ? ' Some days were sampled.' : ''}
+                : `Last ${data.window.days} days: ${plural(data.totals.sessions, 'anonymous session')}, ${plural(data.totals.runs, 'run')} recorded. ${plural(data.totals.feedback, 'piece')} of feedback triaged.`}
+            {data.window.sampled ? ' Some counts may be incomplete.' : ''}
           </p>
           <nav className="jump" aria-label="On this page">
             <a href="/lab/how-to-playtest/">How to playtest</a>

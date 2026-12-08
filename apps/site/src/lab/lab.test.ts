@@ -10,6 +10,7 @@ import {
   allowedOrigin,
   boundedRunJson,
   cleanText,
+  dayOf,
   errorLabel,
   hourOf,
   LIMITS,
@@ -22,6 +23,7 @@ import {
   type StoredBatch,
 } from './core.ts';
 import { buildCurated } from './ledger.ts';
+import { linkedIndexKey } from './linked.ts';
 
 const batch = (over: Record<string, unknown> = {}) =>
   JSON.stringify({
@@ -364,7 +366,7 @@ function fakeEnv(limited = false) {
         const body = typeof value === 'string' ? enc.encode(value) : new Uint8Array(value as ArrayBuffer);
         const saved = { body, meta: opts?.customMetadata, etag: String(Number(old?.etag ?? 0) + 1) };
         store.set(key, saved);
-        return { key, size: body.byteLength, uploaded: new Date(), etag: saved.etag };
+        return obj(key);
       },
       delete: async (keys: string | string[]) => {
         for (const k of Array.isArray(keys) ? keys : [keys]) store.delete(k);
@@ -722,6 +724,7 @@ describe('lab worker', () => {
 
   it('serves public data.json with aggregates and run counts, never notes', async () => {
     const { env } = fakeEnv();
+    env.LEDGER_FROM = '9999-12-31';
     vi.stubGlobal('fetch', async () =>
       Response.json({ commit: 'abc1234def', framework: '2.8.0', app: '0.1.0', dirty: false }),
     );
@@ -741,11 +744,42 @@ describe('lab worker', () => {
       post('/lab/api/run', gzipSync(JSON.stringify({ v: 1, game: 'pass', note: 'secret words', run: {} }))),
       env,
     );
+    const record = {
+      v: 2,
+      player: '1'.repeat(32),
+      session: '2'.repeat(32),
+      runId: '3'.repeat(32),
+      game: 'pass',
+      kind: 'run',
+      at: Date.now(),
+      build: {},
+      data: {},
+    };
+    // Several replay records from one playthrough still count as one linked run.
+    for (const [i, fields] of [{}, {}, { kind: 'save', runId: '4'.repeat(32) }].entries()) {
+      const sent = await call(
+        post('/lab/api/linked', gzipSync(JSON.stringify({ ...record, ...fields, id: String(i).repeat(32) }))),
+        env,
+      );
+      expect(sent.status).toBe(200);
+    }
+    const day = 86_400_000;
+    await env.LAB.put(
+      linkedIndexKey(dayOf(record.at - day)),
+      JSON.stringify({ v: 2, records: [record, { ...record, game: 'well' }] }),
+    );
+    await env.LAB.put(
+      linkedIndexKey(dayOf(record.at - 7 * day)),
+      JSON.stringify({ v: 2, records: [{ ...record, runId: '5'.repeat(32) }] }),
+    );
     const res = await call(new Request('https://human.adamwhite.work/lab/data.json'), env);
     expect(res.status).toBe(200);
     const text = await res.text();
     expect(text).not.toContain('secret words');
     expect(text).not.toContain('abcdefgh12345678');
+    expect(text).not.toContain(record.player);
+    expect(text).not.toContain(record.session);
+    expect(text).not.toContain(record.runId);
     const data = JSON.parse(text) as {
       games: {
         id: string;
@@ -755,15 +789,50 @@ describe('lab worker', () => {
         telemetry: { sessions: number; quits: [string, number][] } | null;
         live: unknown;
       }[];
+      totals: { runs: number };
+      window: { sampled: boolean };
     };
     expect(data.games.map(({ id, rank, status }) => ({ id, rank, status }))).toEqual(
       GAMES.map(({ id, rank, status }) => ({ id, rank, status })),
     );
     const pass = data.games.find((g) => g.id === 'pass');
-    expect(pass?.runs).toBe(1);
+    expect(pass?.runs).toBe(2);
+    expect(data.games.find((g) => g.id === 'well')?.runs).toBe(1);
+    expect(data.totals.runs).toBe(3);
+    expect(data.window.sampled).toBe(false);
     expect(pass?.telemetry?.sessions).toBe(1);
     expect(pass?.telemetry?.quits).toEqual([['night 1: service', 1]]);
     expect(pass?.live).toMatchObject({ framework: '2.8.0' });
+  });
+
+  it('marks the window sampled when a linked run index is too large to read', async () => {
+    vi.resetModules();
+    const freshWorker = (await import('../../worker/lab.ts')).default;
+    const { env } = fakeEnv();
+    const get = env.LAB.get;
+    const key = linkedIndexKey(dayOf(Date.now()));
+    const read = vi.fn();
+    const cancel = vi.fn();
+    env.LAB.get = async (name) =>
+      name === key
+        ? {
+            key,
+            size: 9 * 1024 * 1024,
+            etag: 'large',
+            uploaded: new Date(),
+            body: new ReadableStream({ cancel }),
+            text: read,
+            json: read,
+          }
+        : get(name);
+    vi.stubGlobal('fetch', async () => Response.json({}));
+    const res = await freshWorker.fetch(new Request('https://human.adamwhite.work/lab/data.json'), env, {
+      waitUntil() {},
+    });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ window: { sampled: true } });
+    expect(read).not.toHaveBeenCalled();
+    expect(cancel).toHaveBeenCalledTimes(1);
   });
 });
 

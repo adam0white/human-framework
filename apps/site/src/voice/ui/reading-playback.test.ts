@@ -300,7 +300,7 @@ it('file-mode Voice App renders its chooser before the premise and all native sa
     await vi.waitFor(() =>
       expect(channel.post.mock.calls.some(([message]) => message.type === 'fileSession')).toBe(true),
     );
-    expect(node.textContent).toContain('This file stays in this tab.');
+    expect(node.textContent).toContain('If Recording is on, the game sends a copy of the run to the lab.');
     expect(node.querySelector('input[type=file]')).not.toBeNull();
     expect(channel.post.mock.calls.some(([message]) => message.type === 'init')).toBe(false);
     expect(reads).not.toHaveBeenCalled();

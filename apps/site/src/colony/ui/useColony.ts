@@ -93,6 +93,15 @@ export interface ColonyActions {
 
 const AUTO_PAUSE_KEY = 'colony.autoPause';
 
+function readAutoPause(): boolean {
+  if (fileSession) return true;
+  try {
+    return localStorage.getItem(AUTO_PAUSE_KEY) !== '0';
+  } catch {
+    return true;
+  }
+}
+
 function writeAutoPause(on: boolean): void {
   if (fileSession) return;
   try {
@@ -117,7 +126,7 @@ export function useColony(seed = DEFAULT_SEED): Colony {
   const worker = useRef<Worker | null>(null);
   const store = useRef<FrameStore>(emptyStore());
   const [frame, setFrame] = useState<Frame | null>(null);
-  const [autoPauseInit] = useState(true);
+  const [autoPauseInit] = useState(readAutoPause);
   const [playback, setPlayback] = useState<PlaybackState>(() => START_PLAYBACK(autoPauseInit));
   const [why, setWhy] = useState<WhyBreakdown | null>(null);
   const [summaries, setSummaries] = useState<Colony['summaries']>({});
