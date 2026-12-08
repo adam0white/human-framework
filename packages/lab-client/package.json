@@ -42,6 +42,6 @@
     "@adam0white/human-framework": "4.17.0"
   },
   "devDependencies": {
-    "fake-indexeddb": "6.2.7"
+    "fake-indexeddb": "6.2.8"
   }
 }
