@@ -233,6 +233,25 @@ describe('lab core', () => {
     expect(allowedOrigin(null)).toBe(false);
   });
 
+  it('allows the games site second host as one exact origin and refuses lookalikes', () => {
+    expect(allowedOrigin('https://pocketpicnic.party')).toBe(true);
+    for (const evil of [
+      'http://pocketpicnic.party',
+      'https://pocketpicnic.party:8443',
+      'https://pocketpicnic.party.evil.com',
+      'https://evil-pocketpicnic.party',
+      'https://evilpocketpicnic.party',
+      'https://www.pocketpicnic.party',
+      'https://pocketpicnic.party.',
+      'https://pocketpicnic.partyy',
+      'https://pocketpicnic-party.com',
+      'https://POCKETPICNIC.PARTY',
+      'https://pocketpicnic.party/',
+      'null',
+    ])
+      expect(allowedOrigin(evil), evil).toBe(false);
+  });
+
   it('validates a run envelope', () => {
     expect(
       parseRun(JSON.stringify({ v: 1, game: 'pass', run: { seed: 1 }, note: ' hi ', who: 'owner' })),
