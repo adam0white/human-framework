@@ -1009,8 +1009,9 @@ async function countLinkedRuns(
       complete = false;
       continue;
     }
-    const { kind, game, player, session, runId } = record;
-    if (kind !== 'run') continue;
+    const { kind, game, player, session, runId, runSource } = record;
+    // Runs labelled as automated (declared or reported by the browser) are tests, not play.
+    if (kind !== 'run' || runSource === 'agent') continue;
     if (
       typeof game !== 'string' ||
       typeof player !== 'string' ||

@@ -766,7 +766,14 @@ describe('lab worker', () => {
     const day = 86_400_000;
     await env.LAB.put(
       linkedIndexKey(dayOf(record.at - day)),
-      JSON.stringify({ v: 2, records: [record, { ...record, game: 'well' }] }),
+      JSON.stringify({
+        v: 2,
+        records: [
+          record,
+          { ...record, game: 'well' },
+          { ...record, game: 'well', runId: '6'.repeat(32), runSource: 'agent' },
+        ],
+      }),
     );
     await env.LAB.put(
       linkedIndexKey(dayOf(record.at - 7 * day)),
