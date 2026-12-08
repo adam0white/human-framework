@@ -254,6 +254,7 @@ test('file worker round-trips and continues a full Well import; cancellation ret
     expect(exported.file).toMatchObject({ runId: expect.any(String), fileImport });
     const runId = (exported.file as { runId?: string }).runId;
     expect(runId).not.toBe(file.runId);
+    send({ type: 'setAutoPause', on: false });
     send({ type: 'telemetry', requestId: 901 });
     await vi.waitFor(() =>
       expect(replies.findLast((reply) => reply.type === 'telemetry')).toMatchObject({
@@ -318,6 +319,9 @@ test('file worker round-trips and continues a full Well import; cancellation ret
     const nextText = JSON.stringify(continued);
     send({ type: 'loadPlaytest', gen: 5, text: nextText });
     await vi.waitFor(() => expect(replies.some((r) => r.type === 'replayed' && r.gen === 5)).toBe(true));
+    expect(replies.findLast((r) => r.type === 'frame' && r.gen === 5)).toMatchObject({
+      playback: { autoPause: false },
+    });
     send({ type: 'exportPlaytest', requestId: 5 });
     await vi.waitFor(() =>
       expect(replies.some((r) => r.type === 'playtest' && r.requestId === 5)).toBe(true),

@@ -1100,7 +1100,7 @@ it('file entry renders the ordinary chooser with no authored worker or native sh
       actions: { ...requireValue(current).actions, loadFile: fileLoads, cancelFileLoad: vi.fn() },
     });
     await act(() => root.render(createElement(FileApp)));
-    expect(node.textContent).toContain('This file stays in this tab.');
+    expect(node.textContent).toContain('If Recording is on, the game sends a copy of the run to the lab.');
     expect(node.querySelector('input[type=file]')).not.toBeNull();
     expect(node.textContent).not.toContain('Lighting the lantern');
     expect(reads).not.toHaveBeenCalled();

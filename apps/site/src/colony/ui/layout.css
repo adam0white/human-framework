@@ -718,7 +718,7 @@ body,
   flex: 1;
   padding: 4px;
 }
-.well-record {
+.well-menu-option {
   display: flex;
   align-items: center;
   gap: 6px;
