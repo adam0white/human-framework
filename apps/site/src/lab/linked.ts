@@ -7,10 +7,13 @@ export const LINKED_LIMITS = {
   inflated: 512 * 1024,
   chunkBytes: 256 * 1024,
   chunks: 128,
+  /** Compressed linked payloads and their day index on the current ledger path. */
   dailyBytes: 256 * 1024 * 1024,
-  /** Receipt days kept by the LinkedLedger Durable Object (worker/ledger.ts): about 1 KB a record measured, so
-   * 100,000 records is about 100 MB, inside dailyBytes. */
+  /** The current ledger queues new records after this many daily reservations. */
   dailyObjects: 100000,
+  /** Hard count ceiling: past it new records are refused, so a flood of tiny records cannot grow the day index
+   * (rewritten whole on every flush) or R2 writes without bound. About 58 MB of index at the minimum record size. */
+  hardDailyObjects: 200000,
   /** Days before ledgerCutover.day: one R2 counter and index object each, rewritten whole per record. */
   legacyDailyObjects: 20000,
   retentionDays: 180,

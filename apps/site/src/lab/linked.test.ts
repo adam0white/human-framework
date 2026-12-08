@@ -112,7 +112,7 @@ function setup(delay = { get: 0, put: 0 }) {
   const wait = (ms: number) => (ms ? new Promise((done) => setTimeout(done, ms)) : Promise.resolve());
   const store = new Map<
     string,
-    { bytes: Uint8Array; etag: string; customMetadata?: Record<string, string> }
+    { bytes: Uint8Array; etag: string; uploaded: Date; customMetadata?: Record<string, string> }
   >();
   let revision = 0;
   const object = (key: string) => {
@@ -122,7 +122,7 @@ function setup(delay = { get: 0, put: 0 }) {
           key,
           size: value.bytes.length,
           etag: value.etag,
-          uploaded: new Date(),
+          uploaded: value.uploaded,
           customMetadata: value.customMetadata,
           text: async () => new TextDecoder().decode(value.bytes),
           json: async <T>() => JSON.parse(new TextDecoder().decode(value.bytes)) as T,
@@ -130,6 +130,7 @@ function setup(delay = { get: 0, put: 0 }) {
       : null;
   };
   const env: Env = {
+    LEDGER_FROM: '2999-01-01',
     LAB: {
       head: async (key) => {
         await wait(delay.get);
@@ -150,6 +151,7 @@ function setup(delay = { get: 0, put: 0 }) {
               ? new TextEncoder().encode(value)
               : new Uint8Array(value as ArrayBuffer),
           etag: String(++revision),
+          uploaded: new Date(Date.now()),
           customMetadata: options?.customMetadata,
         });
         return object(key);
@@ -533,8 +535,11 @@ describe('linked lab records', () => {
     expect(writes).toBe(1);
     await put(directory, JSON.stringify({ v: 2, days: ['2020-01-01', day] }));
     expect((await post(envelope({ id: 'f'.repeat(32) }))).status).toBe(200);
-    expect(writes).toBe(2);
-    expect(JSON.parse(new TextDecoder().decode(required(store.get(directory)).bytes)).days).toEqual([day]);
+    expect(writes).toBe(1);
+    expect(JSON.parse(new TextDecoder().decode(required(store.get(directory)).bytes)).days).toEqual([
+      '2020-01-01',
+      day,
+    ]);
   });
 
   it('enforces receipt-day bytes even for backdated data and retains accepted retries', async () => {
@@ -801,7 +806,10 @@ it('linked retention still runs when an earlier cron step keeps failing', async 
 
 /** LinkedLedger objects over node:sqlite, one per day name, with a recorded alarm instead of a timer. */
 function ledgerNamespace(env: Env) {
-  const objects = new Map<string, { ledger: LinkedLedger; alarm: number | null; reset(): void }>();
+  const objects = new Map<
+    string,
+    { ledger: LinkedLedger; alarm: number | null; reset(): void; restart(): void }
+  >();
   const open = (name: string) => {
     let found = objects.get(name);
     if (!found) {
@@ -810,6 +818,9 @@ function ledgerNamespace(env: Env) {
         alarm: null as number | null,
         reset: () => {
           db = new DatabaseSync(':memory:');
+        },
+        restart: () => {
+          slot.ledger = new LinkedLedger(state, env);
         },
         ledger: undefined as unknown as LinkedLedger,
       };
@@ -848,6 +859,7 @@ describe('linked records kept by the day ledger (Durable Object) from the cutove
   const withLedger = (delay = { get: 0, put: 0 }) => {
     const ctx = setup(delay);
     const ns = ledgerNamespace(ctx.env);
+    delete ctx.env.LEDGER_FROM;
     ctx.env.LEDGER = ns.LEDGER;
     return { ...ctx, ...ns };
   };
@@ -914,19 +926,185 @@ describe('linked records kept by the day ledger (Durable Object) from the cutove
     }
   });
 
-  it('admits up to the daily cap, refuses the next with 429 and still acknowledges a stored record', async () => {
+  it('shares the hard byte limit between normal and overflow records', async () => {
     const restore = cut('2000-01-01');
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const { post, open, store } = withLedger();
+      const normal = envelope();
+      const initial = await post(normal);
+      expect(initial.status).toBe(200);
+      expect(await initial.json()).toEqual({ ok: true, id: normal.id });
+      const day = dayOf(Date.now());
+      const slot = open(day);
+      slot.ledger['setMeta']('count', LINKED_LIMITS.dailyObjects);
+      const overflow = envelope({ id: 'e'.repeat(32) });
+      const queued = await post(overflow);
+      expect(queued.status).toBe(200);
+      expect(await queued.json()).toEqual({ ok: true, id: overflow.id, queued: true });
+      const payloads = () => [...store].filter(([key]) => key.startsWith('linked/'));
+      expect(payloads()).toHaveLength(2);
+      const used = payloads().reduce((bytes, [, value]) => bytes + value.bytes.length, 0);
+      const reserved = slot.ledger['num']('bytes');
+      expect(reserved).toBeGreaterThan(used);
+      slot.ledger['setMeta']('bytes', LINKED_LIMITS.dailyBytes);
+      const full = await post(envelope({ id: 'f'.repeat(32) }));
+      expect(full.status).toBe(429);
+      expect(await full.json()).toMatchObject({ code: 'daily_capacity' });
+      expect(payloads()).toHaveLength(2);
+      expect((await post(normal)).status).toBe(200);
+      expect((await post(overflow)).status).toBe(200);
+      await slot.ledger.alarm();
+      const index = `private/linked-index/${day}.json`;
+      expect(read(store, index).records).toHaveLength(2);
+      expect(used + required(store.get(index)).bytes.length).toBeLessThanOrEqual(reserved);
+    } finally {
+      error.mockRestore();
+      restore();
+    }
+  });
+
+  it('never acknowledges a record whose R2 write fails, also on the queued path', async () => {
+    const restore = cut('2000-01-01');
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const { env, post } = withLedger();
+      env.EVENTS_ALL.limit = async () => ({ success: false });
+      const put = env.LAB.put;
+      env.LAB.put = async (key, value, options) => {
+        if (key.startsWith('linked/')) throw new Error('r2 unavailable');
+        return put(key, value, options);
+      };
+      expect((await post(envelope())).status).toBe(500);
+      env.LAB.put = async (key, value, options) =>
+        key.startsWith('linked/') ? null : put(key, value, options);
+      expect((await post(envelope({ id: 'e'.repeat(32) }))).status).toBe(409);
+    } finally {
+      error.mockRestore();
+      restore();
+    }
+  });
+
+  it('refuses at the byte ceiling even when the global limit would queue', async () => {
+    const restore = cut('2000-01-01');
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const { env, post, open, store } = withLedger();
+      env.EVENTS_ALL.limit = async () => ({ success: false });
+      open(dayOf(Date.now())).ledger['setMeta']('bytes', LINKED_LIMITS.dailyBytes);
+      const full = await post(envelope());
+      expect(full.status).toBe(429);
+      expect(await full.json()).toMatchObject({ code: 'daily_capacity' });
+      expect([...store.keys()].filter((key) => key.startsWith('linked/'))).toHaveLength(0);
+    } finally {
+      error.mockRestore();
+      restore();
+    }
+  });
+
+  it('refuses new records past the hard daily count and still acknowledges a stored one', async () => {
+    const restore = cut('2000-01-01');
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
       const { post, open } = withLedger();
       expect((await post(envelope())).status).toBe(200);
-      const day = dayOf(Date.now());
-      open(day).ledger['setMeta']('count', LINKED_LIMITS.dailyObjects);
+      open(dayOf(Date.now())).ledger['setMeta']('count', LINKED_LIMITS.hardDailyObjects);
       const full = await post(envelope({ id: 'e'.repeat(32) }));
       expect(full.status).toBe(429);
       expect(await full.json()).toMatchObject({ code: 'daily_capacity' });
       expect((await post(envelope())).status).toBe(200);
-      expect(LINKED_LIMITS.dailyObjects).toBeGreaterThanOrEqual(100000);
     } finally {
+      error.mockRestore();
+      restore();
+    }
+  });
+
+  it('drains global overflow in order and deduplicates across UTC dates after restart', async () => {
+    const restore = cut('2000-01-01');
+    const start = Date.parse('2026-12-05T23:59:50Z');
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(start);
+    try {
+      const { env, post, open, store } = withLedger();
+      env.EVENTS_ALL.limit = async () => ({ success: false });
+      const records = ['f', 'a', 'b'].map((id) => envelope({ id: id.repeat(32) }));
+      for (const record of records) {
+        const reply = await post(record);
+        expect(reply.status).toBe(200);
+        expect(await reply.json()).toEqual({ ok: true, id: record.id, queued: true });
+      }
+      const day = dayOf(start);
+      const indexKey = `private/linked-index/${day}.json`;
+      const slot = open(day);
+      expect(store.has(indexKey)).toBe(false);
+      expect(slot.alarm).not.toBeNull();
+      const first = required(records[0]);
+      const firstKey = `linked/${first.player}/${first.id}.json.gz`;
+      const initialEtag = required(store.get(firstKey)).etag;
+      slot.restart();
+
+      clock.mockReturnValue(start + 20_000);
+      const retry = await post({ ...first, at: Date.now() });
+      expect(retry.status).toBe(200);
+      expect((await post({ ...first, data: { state: 2 } })).status).toBe(409);
+      expect(required(store.get(firstKey)).etag).toBe(initialEtag);
+      // Complete the first lookup last to distinguish drain order from R2 completion order.
+      const head = required(env.LAB.head);
+      env.LAB.head = async (key) => {
+        if (key === firstKey) await new Promise((done) => setTimeout(done, 5));
+        return head(key);
+      };
+      await slot.ledger.alarm();
+      await slot.ledger.alarm();
+      expect(store.has(`private/linked-index/${dayOf(Date.now())}.json`)).toBe(false);
+      expect([...store.keys()].filter((key) => key.startsWith('linked/'))).toHaveLength(3);
+      const stored = read(store, indexKey).records;
+      expect(stored.map((entry: { id: string }) => entry.id)).toEqual(records.map((record) => record.id));
+      expect(stored[0].at).toBe(start);
+    } finally {
+      clock.mockRestore();
+      restore();
+    }
+  });
+
+  it('still refuses a hot address before attempting global overflow or writing to R2', async () => {
+    const { env, post, store, objects } = withLedger();
+    env.EVENTS_LIMIT.limit = async () => ({ success: false });
+    const globalLimit = vi.spyOn(env.EVENTS_ALL, 'limit');
+    const response = await post(envelope());
+    expect(response.status).toBe(429);
+    expect(await response.text()).toBe('');
+    expect(globalLimit).not.toHaveBeenCalled();
+    expect(store.size).toBe(0);
+    expect(objects.size).toBe(0);
+  });
+
+  it('acknowledges a stored record when synchronous indexing fails and recovers it by alarm', async () => {
+    const restore = cut('2000-01-01');
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const { env, post, open, store, LEDGER } = withLedger();
+      env.LEDGER = {
+        ...LEDGER,
+        get(id) {
+          const stub = LEDGER.get(id);
+          return {
+            async fetch(input, options) {
+              const call = JSON.parse(String(options?.body)) as { op: string };
+              if (call.op === 'index') throw new Error('test interrupted synchronous indexing');
+              return stub.fetch(input, options);
+            },
+          };
+        },
+      };
+      const record = envelope();
+      const accepted = await post(record);
+      expect(accepted.status).toBe(200);
+      expect(await accepted.json()).toEqual({ ok: true, id: record.id, queued: true });
+      const day = dayOf(Date.now());
+      await open(day).ledger.alarm();
+      expect(read(store, `private/linked-index/${day}.json`).records).toMatchObject([{ id: record.id }]);
+    } finally {
+      error.mockRestore();
       restore();
     }
   });
@@ -946,6 +1124,62 @@ describe('linked records kept by the day ledger (Durable Object) from the cutove
       expect(busy.headers.get('Retry-After')).toBe('1');
     } finally {
       error.mockRestore();
+      restore();
+    }
+  });
+
+  it('alerts once per daily threshold and once for an hour-old queue, even across restarts', async () => {
+    const restore = cut('2000-01-01');
+    const start = Date.parse('2026-12-05T01:00:00Z');
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(start);
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const { env, post, open } = withLedger();
+      env.EVENTS_ALL.limit = async () => ({ success: false });
+      const day = dayOf(start);
+      const slot = open(day);
+      const message = 'Lab linked capacity';
+      const alerts = () => error.mock.calls.filter(([first]) => first === message);
+      let next = 0;
+      const enqueue = async () => {
+        const id = (++next).toString(16).padStart(32, '0');
+        expect(await (await post(envelope({ id }))).json()).toEqual({ ok: true, id, queued: true });
+      };
+      for (const threshold of [50, 80]) {
+        const count = (LINKED_LIMITS.dailyObjects * threshold) / 100;
+        const bytes = Math.ceil((LINKED_LIMITS.dailyBytes * threshold) / 100);
+        slot.ledger['setMeta']('count', count - 2);
+        slot.ledger['setMeta']('bytes', bytes - 1_000);
+        await enqueue();
+        expect(alerts().filter((call) => call[2] === threshold)).toHaveLength(0);
+        slot.ledger['setMeta']('bytes', bytes - 1);
+        await enqueue();
+        slot.restart();
+        await enqueue();
+        const crossed = alerts().filter((call) => call[2] === threshold);
+        expect(crossed).toHaveLength(2);
+        expect(crossed).toEqual(
+          expect.arrayContaining([
+            [message, 1, threshold, count, LINKED_LIMITS.dailyObjects],
+            [message, 2, threshold, expect.any(Number), LINKED_LIMITS.dailyBytes],
+          ]),
+        );
+      }
+
+      clock.mockReturnValue(start + 3_599_000);
+      await slot.ledger.alarm();
+      expect(alerts()).toHaveLength(4);
+      await enqueue();
+      clock.mockReturnValue(Date.now() + 3_601_000);
+      await slot.ledger.alarm();
+      slot.restart();
+      await enqueue();
+      clock.mockReturnValue(Date.now() + 3_601_000);
+      await slot.ledger.alarm();
+      expect(alerts().filter((call) => call[1] === 3)).toEqual([[message, 3, 3600, 3601, 3600]]);
+    } finally {
+      error.mockRestore();
+      clock.mockRestore();
       restore();
     }
   });
@@ -1044,8 +1278,10 @@ describe('linked records kept by the day ledger (Durable Object) from the cutove
       const slot = open(day);
       await slot.ledger.alarm();
       env.LEDGER = undefined;
+      env.LEDGER_FROM = '2999-01-01';
       expect((await post(envelope({ id: b }))).status).toBe(200);
       env.LEDGER = LEDGER;
+      delete env.LEDGER_FROM;
       expect((await post(envelope({ id: c }))).status).toBe(200);
       await slot.ledger.alarm();
       const ids = () =>
