@@ -962,7 +962,7 @@ async function liveRelease(env: Env, href: string): Promise<Live> {
     const res = href.startsWith('http')
       ? await fetch(
           new URL(
-            new URL(href).hostname === 'play.adamwhite.work'
+            ['play.adamwhite.work', 'pocketpicnic.party'].includes(new URL(href).hostname)
               ? `/${new URL(href).pathname.split('/').filter(Boolean)[0]}/release.json`
               : '/release.json',
             href,

@@ -166,6 +166,10 @@ export function viewportClass(width: number): Viewport {
   return width < 600 ? 'phone' : width < 1024 ? 'tablet' : 'desktop';
 }
 
+/** The games site's hosts, where each game lives under /<slug>/ and its release.json beside it (exact names). */
+export function isSiteHost(hostname: string | undefined): boolean {
+  return hostname === 'play.adamwhite.work' || hostname === 'pocketpicnic.party';
+}
 export function isLocalhost(hostname: string): boolean {
   return /^(localhost|127\.0\.0\.1|\[::1\])$/.test(hostname) || hostname.endsWith('.localhost');
 }
@@ -603,7 +607,7 @@ export function createLab(options: LabOptions): Lab {
   };
   if (!buildKnown && typeof fetch === 'function') {
     fetch(
-      globalThis.location?.hostname === 'play.adamwhite.work'
+      isSiteHost(globalThis.location?.hostname)
         ? `/${globalThis.location.pathname.split('/').filter(Boolean)[0]}/release.json?lab-client=0.4.8`
         : '/release.json?lab-client=0.4.8',
       { cache: 'no-store', credentials: 'omit' },

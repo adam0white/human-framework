@@ -2,6 +2,8 @@
 import { IDENTITY_ORIGIN, writeLocal } from './identity.ts';
 import { randomId } from './linked.ts';
 
+/** The games site's second host, exact origin; it serves the same pages as play.adamwhite.work. */
+export const SECOND_HOST_ORIGIN = 'https://pocketpicnic.party';
 export const PERSONA_LIMITS = {
   transferBytes: 256 * 1024,
   revisions: 120,
@@ -29,7 +31,10 @@ export const PERSONA_ORIGINS = new Set(
     'child',
     'days',
     'lefthand',
-  ].map((host) => `https://${host}.adamwhite.work`),
+  ]
+    .map((host) => `https://${host}.adamwhite.work`)
+    // The games site's second host (exact origin), served alongside play.adamwhite.work.
+    .concat(SECOND_HOST_ORIGIN),
 );
 export type PersonaEnvelope = {
   format: 'hf-persona/1';
