@@ -7,9 +7,10 @@ import {
   writeLocal,
 } from '../../../../packages/lab-client/src/identity.ts';
 import { claimLocalNotice } from '../../../../packages/lab-client/src/notice.ts';
+import { identityParentAllowed } from './identity-origin.ts';
 
 const parents = new Map<Window, string>();
-const allowed = (origin: string) => /^https:\/\/([a-z0-9-]+\.)*adamwhite\.work$/.test(origin);
+const allowed = identityParentAllowed;
 const REVISION_KEY = 'hf-lab-preference-revision';
 function broadcast(requestId?: string) {
   const off = readLocal(OFF_KEY) === '1';

@@ -94,7 +94,7 @@ export function identityBridge(change: (player: string | null, off: boolean) => 
     typeof window === 'undefined' ||
     typeof document === 'undefined' ||
     location.origin === IDENTITY_ORIGIN ||
-    !location.hostname.endsWith('.adamwhite.work')
+    !(location.hostname.endsWith('.adamwhite.work') || location.origin === 'https://pocketpicnic.party')
   ) {
     finish();
     return result;
