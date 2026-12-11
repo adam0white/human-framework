@@ -62,6 +62,10 @@ export const LAB_PROTOTYPES: readonly string[] = [
   'pair',
   // Intern to CEO (`experiments/intern/`): an idle game that ends; prestige by training who replaces you.
   'intern',
+  // Trial pages for the Intern to CEO rework (2026-12-11): three directions the owner picks from by playing.
+  'intern-lamp',
+  'intern-water',
+  'intern-shadow',
 ];
 /** Every game id the lab accepts records for. */
 export const LAB_GAME_IDS: ReadonlySet<string> = new Set([...LAB_GAMES.map((g) => g.id), ...LAB_PROTOTYPES]);
