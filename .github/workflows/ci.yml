@@ -8,16 +8,12 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
-  # Nightly, for the whole-proof job below.
-  schedule:
-    - cron: "31 8 * * *"
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  # The event is part of the group so a merge to main does not cancel the nightly run.
   group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
@@ -46,8 +42,8 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run build
-      # The deploy bundle: the lab Worker plus the built site as its assets, as `npm run deploy` builds it.
-      - name: Deploy bundle (Worker and site assets)
+      # The deploy bundle: the home page Worker and its static assets, as `npm run deploy` builds it.
+      - name: Deploy bundle (home page Worker and assets)
         run: pnpm exec vite build
       - name: API reference freshness
         run: node scripts/api-doc.ts --check
@@ -87,34 +83,6 @@ jobs:
           echo "$(nproc) CPUs, Node $(node --version)"
           node -e "console.log('Vitest workers: 2; Node available parallelism:', require('node:os').availableParallelism())"
       - run: npx vitest run --maxWorkers=2 --shard=${{ matrix.shard }}/6
-
-  # The complete Voice capture and cold replay: about 20 minutes, where every other test together takes under 6.
-  # It ran in every pull request and held each one for 16 to 21 minutes. It now runs nightly and by hand, and is
-  # not part of the required `ci` check.
-  whole-proof:
-    name: whole Voice file proof (nightly)
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    timeout-minutes: 35
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          version: 12.16.1
-          run_install: false
-          cache: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .node-version
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - name: Build workspace portable dependency
-        run: npm run build -w packages/human
-      - run: npx vitest run --maxWorkers=2 apps/site/src/voice/sim/hf4-game.test.ts
-        env:
-          HF_WHOLE_PROOF: "1"
 
   ci:
     name: ci

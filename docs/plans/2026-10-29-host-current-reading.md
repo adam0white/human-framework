@@ -41,7 +41,7 @@ Task1: one supported current reading and its evidence
 - Reject person perspectives at $.select before projection, including self, mixed queries and empty people. Preview keeps its separate selector type unchanged.
 - Reuse archiveSnapshot and clone/freeze. Do not call exportRun for current-only reads. No manually maintained field projection. Resolve effective parameters once from existing public journal opening.
 - Schema-data header requires synchronization by hand with run-schema.ts; build generates the source/schema identity. API reference comes from built declarations. No guessed engine stamp.
-- Brain consult: /Users/abdul/code/brain/promoted/index.md is absent (checked locally); no prior findings claimed. Memory supplies no current implementation evidence.
+- Brain consult: ~/code/brain/promoted/index.md is absent (checked locally); no prior findings claimed. Memory supplies no current implementation evidence.
 - Source writer does Task1 only. Root owns Task2 independent reviews, CI/main/release/adoption/cleanup. No review workers or requests here. Leave clean managed tree for root acceptance as the specific handoff requires.
 
 ## Evidence ledger

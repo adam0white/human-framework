@@ -468,7 +468,7 @@ Limits: the review reads commitments only, not methods or promptings; it models 
 
 ### Game requests: going along, fullness, a voice's word (2.8.0)
 
-From the games' requests ([triage](game-requests-2026-10-18.md)). Each piece is opt-in or new API, so a host that uses none of it continues exactly (full-state digests match npm 2.3.0 with only the engine stamp normalized).
+From the games' requests ([triage](https://github.com/adam0white/games/tree/main/lab/docs/game-requests-2026-10-18.md)). Each piece is opt-in or new API, so a host that uses none of it continues exactly (full-state digests match npm 2.3.0 with only the engine stamp normalized).
 
 - **Going along.** `Affordance.alongside: PersonId[]` names people going this way (unlike `with`, who take part). For each known, living tie in it, `consider()` adds `together:<id>` = 0.12 × closeness. `decide(p, offers, { reconsider: true })` drops the running activity's inertia bonus for that one decision, for a host-forced review after something changed (a tug, a call); promise inertia stays. In the [control](https://github.com/adam0white/human-framework/blob/v3.2.0/packages/human/examples/game-requests-control.ts) a person resting beside a close partner goes on with them in 12 of 12 seeds only with both; either alone leaves 0 of 12.
 - **Fullness.** `enableFullness(p)` or `enable: { fullness: true }`: an offer advertising food, water or relief to a need already past its comfort level gets `full:<need>` = −0.03 × gain × over² (negative alliesthesia). Idle choice then falls through to waiting or sitting: 120 sips in eight full hours fall to 2. HF's `relief` is pain relief. This 2.8.0 slice had no bladder model; HF 2.21.0 later added opt-in `enableBladder`, with `voidsBladder` offers and completion-only `voidedBladder` effects.
@@ -477,7 +477,7 @@ From the games' requests ([triage](game-requests-2026-10-18.md)). Each piece is 
 
 ### Game requests: several commitments, cued responses, a resolve's name (2.9.0)
 
-From the polish requests filed against 2.8.0 ([triage](game-requests-2026-10-18.md#outcome-hf-290-2026-10-19)). Scope: four small generic changes and three doc notes; no new faculty. Each is opt-in or additive except the first, which changes only outcomes that name two or more commitments. It does not cover: a per-response half-life (no source gives phrases different decay), a separate `reviewLabel` (labels are documented as noun phrases instead), negative goal terms (goals stay attractors by design), or revising a response in review (roadmap §3b).
+From the polish requests filed against 2.8.0 ([triage](https://github.com/adam0white/games/tree/main/lab/docs/game-requests-2026-10-18.md#outcome-hf-290-2026-10-19)). Scope: four small generic changes and three doc notes; no new faculty. Each is opt-in or additive except the first, which changes only outcomes that name two or more commitments. It does not cover: a per-response half-life (no source gives phrases different decay), a separate `reviewLabel` (labels are documented as noun phrases instead), negative goal terms (goals stay attractors by design), or revising a response in review (roadmap §3b).
 
 - **Several named commitments.** When `Outcome.fulfills` (default: the activity's `Affordance.fulfills`) lists two or more ids, every listed commitment that is pending and in window is kept, and no other. With one listed (or none of several eligible), one completion keeps the earliest-ending match, explicit or by action, as before, so a single listed commitment can still lose to an earlier implicit match. In the [control](https://github.com/adam0white/human-framework/blob/v3.2.0/packages/human/examples/game-requests-29-control.ts) one dinner keeps a word to a friend and the daily call.
 - **Cued responses.** `PromptingResponse.cue`: an action, an offer tag, or the opposing norm or goal. At a prompt the person uses the most practised response whose cue matches, else the most practised uncued one; a cued response never serves another prompt (the literal "global best" fallback would let a phrase learned at the alarm turn the person from gossip, the case the request reports). Without cues this is the 2.4.0 rule exactly. Each response used at a decision point gains practice once.
@@ -485,7 +485,7 @@ From the polish requests filed against 2.8.0 ([triage](game-requests-2026-10-18.
 - **A resolve's name.** `Term.ref` carries the resolve key on `review:resolve` when exactly one resolve weighed in; `source` stays `review:resolve` so exact matches keep working. Review users' traces gain the field; their decisions are unchanged.
 - **Doc notes.** Commitment labels should be noun phrases for `reviewLine`; a recurring commitment lapses on a day the host does not live; goal terms are never negative.
 
-The playtester (`packages/playtester`, private) is not HF: it is a tool in which an HF person plays a game through a small adapter. See its module doc and the 2.8.0 entry in [CHANGELOG.md](../CHANGELOG.md).
+The playtester (`packages/playtester`, private) is not HF: it is a tool in which an HF person plays a game through a small adapter. It moved with the game lab to [adam0white/games](https://github.com/adam0white/games/tree/main/lab/packages/playtester) on 2026-12-15; see the 2.8.0 entry in [CHANGELOG.md](../CHANGELOG.md).
 
 ## Word and witness (2.10.0)
 

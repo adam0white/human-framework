@@ -6,6 +6,6 @@ import { defineConfig } from 'vitest/config';
 // engine, not the test harness.
 export default defineConfig({
   test: {
-    projects: ['packages/*/vitest.bench.config.ts', 'apps/*/vitest.bench.config.ts'],
+    projects: ['packages/*/vitest.bench.config.ts'],
   },
 });

@@ -1,1 +1,0 @@
-globalThis.IslandReplay.mount(document);

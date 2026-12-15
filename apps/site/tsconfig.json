@@ -12,16 +12,10 @@
       "@adam0white/human-framework": ["./node_modules/@adam0white/human-framework/dist/index.d.ts"]
     }
   },
-  "include": ["src", "test", "worker", "vite.config.ts", "hf-resolution.ts"],
+  "include": ["src", "vite.config.ts", "hf-resolution.ts"],
   "references": [
     {
       "path": "../../packages/human"
-    },
-    {
-      "path": "../../packages/lab-client"
-    },
-    {
-      "path": "../../packages/lab-kit"
     }
   ]
 }

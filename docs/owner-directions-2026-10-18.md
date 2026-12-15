@@ -50,13 +50,13 @@ How this is read:
 
 "more games and more grandiose ideas, including starting to think about how we'll publish these more broadly, and ... how we may start earning some money from these without pushing too much."
 
-How this is read: a plan, not a launch. Agents create no accounts and publish nowhere new without the owner; earning stays gentle (no ads during play, no dark patterns, nothing gambling-like) and faith stays gentle. The plan is [docs/lab/publishing-and-earning-2026-10-20.md](lab/publishing-and-earning-2026-10-20.md).
+How this is read: a plan, not a launch. Agents create no accounts and publish nowhere new without the owner; earning stays gentle (no ads during play, no dark patterns, nothing gambling-like) and faith stays gentle. The plan is [docs/lab/publishing-and-earning-2026-10-20.md](https://github.com/adam0white/games/tree/main/lab/docs/lab/publishing-and-earning-2026-10-20.md).
 
 ## 2026-10-20, later (Adam, verbatim)
 
 "I like that we're settling a great deal of reusable things across games to evolve the game lab as a whole and keep quality improving. Starting with HF, of course, but also the lab approach itself, the auto play testers which is a great way to auto polish games, and Opus taste, a consistent design language."
 
-How this is read: quality work should land once and reach every game. Four shared layers carry it: HF itself; the lab approach (ledger, lessons, routing); the auto playtesters, which every game's polish round uses; and one design language for clarity and look, kept by Opus review. The clarity checklist is [docs/lab/design-language.md](lab/design-language.md); the visual language stays in [docs/design-language.md](design-language.md).
+How this is read: quality work should land once and reach every game. Four shared layers carry it: HF itself; the lab approach (ledger, lessons, routing); the auto playtesters, which every game's polish round uses; and one design language for clarity and look, kept by Opus review. The clarity checklist is [docs/lab/design-language.md](https://github.com/adam0white/games/tree/main/lab/docs/lab/design-language.md); the visual language stays in [docs/design-language.md](design-language.md).
 
 The same day the owner reported, about The Valley (paraphrased by the coordinator, not verbatim): no idea what to do, what is clickable, which text matters, why actions are limited or what comes next; dates and key terms must stay English, while Turkish flavour is fine. The opt-in run upload was also refused as too complex or too large after a little play. The owner's verbatim words are ledger rows F-201..F-203.
 
@@ -66,10 +66,10 @@ The same day the owner reported, about The Valley (paraphrased by the coordinato
 
 How this is read:
 
-- Testers are evidence, not the target. Taste governs: the [Taste section](lab/design-language.md#taste) of the clarity checklist. Keep edges, natural difficulty and slight controversy. "Can't stop even though it's hard" outranks smoothness.
+- Testers are evidence, not the target. Taste governs: the [Taste section](https://github.com/adam0white/games/tree/main/lab/docs/lab/design-language.md#taste) of the clarity checklist. Keep edges, natural difficulty and slight controversy. "Can't stop even though it's hard" outranks smoothness.
 - "Those reports were probably mine": the two newest notebook runs (Stairwell `r-4btpch9kdq`, Hearsay `r-qax48tk58y`) are owner runs, as the ledger already records (F-311..F-318). Earlier runs with no note or a stub note may be his too; they stay unattributed (not confirmed).
-- One ranked list of games on human.adamwhite.work, at /games/: [ranking](lab/ranking-2026-10-20.md). The bottom of the ranking is frozen: still playable and listed as a frozen experiment, with no further work. The owner can unfreeze any of them.
-- Cross-game feedback and the next steps in UI and gameplay: [strengths and next games](lab/strengths-and-next-games-2026-10-20.md).
+- One ranked list of games on human.adamwhite.work, at /games/: [ranking](https://github.com/adam0white/games/tree/main/lab/docs/lab/ranking-2026-10-20.md). The bottom of the ranking is frozen: still playable and listed as a frozen experiment, with no further work. The owner can unfreeze any of them.
+- Cross-game feedback and the next steps in UI and gameplay: [strengths and next games](https://github.com/adam0white/games/tree/main/lab/docs/lab/strengths-and-next-games-2026-10-20.md).
 
 ## 2026-10-20, HF roadmap (Adam, verbatim)
 
@@ -81,7 +81,7 @@ How this is read: HF gets its own forward plan so that game work does not crowd 
 
 "Check this out: https://thenextweb.com/news/mit-claude-agents-virtual-island-play. Also check cloudflare blog post about Clairic. Programming is already going through a seismic shift and now we have more systems and types of models to think about. I think we can consider experimenting with more tools and approaches and demonstrations for our lab. ... latest AI driven development practices to keep up with the pace. I've heard some people are forgoing testing or CI entirely or partially to speed up iteration. I don't want to become a slow enterprise, but always an R&D lab with cool futuristic ideas."
 
-The elision ("...") is the coordinator's, as received. How this is read: a scan and a set of proposals, not a launch. Agents create no accounts and publish nowhere new. Changes to the testing rule in AGENTS.md are a proposal for the owner. The scan, experiments and practice recommendation are [docs/lab/frontier-2026-10-20.md](lab/frontier-2026-10-20.md).
+The elision ("...") is the coordinator's, as received. How this is read: a scan and a set of proposals, not a launch. Agents create no accounts and publish nowhere new. Changes to the testing rule in AGENTS.md are a proposal for the owner. The scan, experiments and practice recommendation are [docs/lab/frontier-2026-10-20.md](https://github.com/adam0white/games/tree/main/lab/docs/lab/frontier-2026-10-20.md).
 
 ## 2026-10-20, HF next increment approved (Adam, verbatim)
 
@@ -99,7 +99,7 @@ How this is read: the recommended increment in [hf-roadmap-2026-10-20.md](hf-roa
 
 "And other small LLMs hosted on Workers AI"
 
-How this is read: a further $5 of Workers AI spend for this round of lab experiments, on top of the $5 approved on 2026-10-18, with a hard cap per experiment and spend recorded in each write-up. The Clairic ledger triage widens into a bake-off: Clairic, Clef (Cloudflare's option-picking decision model) and a few small Workers AI LLMs, scored against the same hand labels. Small Workers AI models are a candidate LLM arm for the island pilot. Write-ups: [docs/lab/experiments/](lab/experiments/).
+How this is read: a further $5 of Workers AI spend for this round of lab experiments, on top of the $5 approved on 2026-10-18, with a hard cap per experiment and spend recorded in each write-up. The Clairic ledger triage widens into a bake-off: Clairic, Clef (Cloudflare's option-picking decision model) and a few small Workers AI LLMs, scored against the same hand labels. Small Workers AI models are a candidate LLM arm for the island pilot. Write-ups: [docs/lab/experiments/](https://github.com/adam0white/games/tree/main/lab/docs/lab/experiments).
 
 A further addition the same evening (Adam, verbatim): "Maintenance should include bringing deps to the latest, including compat_date. I'm open to seeing if we can migrate from wrangler to the new CF cli, too, abandoning wrangler json."
 
@@ -111,7 +111,7 @@ After reading the testing/CI recommendation (keep CI; lanes by touched paths, st
 
 > Cool progress and good recommendations, keep going.
 
-Adopted as the lane model and the one-worktree-per-agent rule in AGENTS.md (Engineering rules) and [docs/lab/velocity-sweep-2026-10-20.md](lab/velocity-sweep-2026-10-20.md); measured for a week, to 2026-10-27.
+Adopted as the lane model and the one-worktree-per-agent rule in AGENTS.md (Engineering rules) and [docs/lab/velocity-sweep-2026-10-20.md](https://github.com/adam0white/games/tree/main/lab/docs/lab/velocity-sweep-2026-10-20.md); measured for a week, to 2026-10-27.
 
 ## 2026-10-20, decisions approved (Adam, verbatim)
 
@@ -135,7 +135,7 @@ How this is read: automatic pacing is a general wish where it helps the flow. Mo
 
 > Let's change our approach to telemetry. I think we can benefit greatly from however much we can collect. Default to on, connect every piece together, including logs from a player and their saves and runs and linking all together for complete signals. The saves screen can be about sending feedback since we'll have their runs automatically.
 
-How this is read: replace the default-off full-run path with default-on private linked collection of play events, game logs, saves and replay exports. Join records by random player, session and run ids. Keep an off control, respect DNT/GPC unless explicitly overridden per game, and show a first-visit notice. Feedback remains an explicit send. This increment supplies collection and inbox plumbing; game-specific save-screen redesign follows in each game's own work. The shared identity page links approved game origins when browser storage permits it; fallback ids remain origin-scoped. Retain private linked records and runs for 180 days. Player character analysis remains a separate opt-in, as approved on 2026-10-21. See [privacy](lab/privacy.md) and [linked telemetry](lab/linked-telemetry-2026-10-22.md).
+How this is read: replace the default-off full-run path with default-on private linked collection of play events, game logs, saves and replay exports. Join records by random player, session and run ids. Keep an off control, respect DNT/GPC unless explicitly overridden per game, and show a first-visit notice. Feedback remains an explicit send. This increment supplies collection and inbox plumbing; game-specific save-screen redesign follows in each game's own work. The shared identity page links approved game origins when browser storage permits it; fallback ids remain origin-scoped. Retain private linked records and runs for 180 days. Player character analysis remains a separate opt-in, as approved on 2026-10-21. See [privacy](https://github.com/adam0white/games/tree/main/lab/docs/lab/privacy.md) and [linked telemetry](https://github.com/adam0white/games/tree/main/lab/docs/lab/linked-telemetry-2026-10-22.md).
 
 ## 2026-10-23, One cast approved (Adam, verbatim)
 
@@ -143,7 +143,7 @@ How this is read: replace the default-off full-run path with default-on private 
 
 > This might even simplify our simulations for players who play more than 1 game. We'll have less personas in total.
 
-How this is read: implement [the approved universe plan](lab/hf-universe-plan-2026-10-23.md) as a first wave of modern connections: Pass Zeynep to Good Hands, Murmur Dilan to Hearsay, Stairwell Derya to a nurse contact, and Voice Selin to a Good Hands enquiry. Prefer one canonical recurring person across games where era, age, place and role reconcile. Record each canonical fact and its source in [the cast registry](lab/cast-registry.md). If live facts conflict, use a new content/rules edition with exact legacy continuation or retain distinct identities with the reason recorded. Each player has one branch per person.
+How this is read: implement [the approved universe plan](https://github.com/adam0white/games/tree/main/lab/docs/lab/hf-universe-plan-2026-10-23.md) as a first wave of modern connections: Pass Zeynep to Good Hands, Murmur Dilan to Hearsay, Stairwell Derya to a nurse contact, and Voice Selin to a Good Hands enquiry. Prefer one canonical recurring person across games where era, age, place and role reconcile. Record each canonical fact and its source in [the cast registry](https://github.com/adam0white/games/tree/main/lab/docs/lab/cast-registry.md). If live facts conflict, use a new content/rules edition with exact legacy continuation or retain distinct identities with the reason recorded. Each player has one branch per person.
 
 After persona continuity is enabled, games checkpoint the approved projection on visibility hidden, pagehide and chapter boundaries. Another admitting game takes that pinned revision when opening a fresh run. Existing loaded runs never change underneath the player. Parent checks occur in one IndexedDB transaction, with explicit forks on conflict and no timestamp merging. Fresh play remains available. Historical recording-linkage consent applies only when the recording identity changes. Keep the shelf local to this browser on human.adamwhite.work through the existing bridge frame. Cross-device sync and all new server infrastructure require a separate owner decision. Small Works, Neighbours and Rope remain frozen. Faith stays a quiet background. The completion criteria are in AGENTS.md. Owner play and acceptance review: 2026-11-03.
 
@@ -165,7 +165,7 @@ Build substantial biographies and an exhaustive old-character mapping. Panelists
 
 Source: owner message to the bug-hunt coordinator, 2026-10-23.
 
-Use linked telemetry, the 2026-10-23 playtest round and a fresh live smoke at 360×690 and 1280×800. Keep one public bug list in [bugs-2026-10-23.md](lab/bugs-2026-10-23.md). Fix confirmed bugs without redesign or softened difficulty. Old saves need not load. Use at most two game workers, each in its own worktree, and wait for any existing writer in that repo. Each fix gets focused proof where possible, one independent Codex review, signed commits, lane checks, rebased push, exact green CI, deployment and live verification. Add a short How to playtest page linked from the lab. Consolidate ledger routes and deploy the HF site with a matching clean release manifest. Owner acceptance of the games remains separate.
+Use linked telemetry, the 2026-10-23 playtest round and a fresh live smoke at 360×690 and 1280×800. Keep one public bug list in [bugs-2026-10-23.md](https://github.com/adam0white/games/tree/main/lab/docs/lab/bugs-2026-10-23.md). Fix confirmed bugs without redesign or softened difficulty. Old saves need not load. Use at most two game workers, each in its own worktree, and wait for any existing writer in that repo. Each fix gets focused proof where possible, one independent Codex review, signed commits, lane checks, rebased push, exact green CI, deployment and live verification. Add a short How to playtest page linked from the lab. Consolidate ledger routes and deploy the HF site with a matching clean release manifest. Owner acceptance of the games remains separate.
 
 ## 2026-10-23 frictionless recording and feedback (Adam, verbatim)
 
@@ -476,7 +476,7 @@ The owner approved `adam0white/games`, `play.adamwhite.work`, and redirects from
 
 > "Once migration is done, we should do a deep cleaning, then make sure the repos and work process and goals and my deferred ideas are all ready for moving out of this machine. We should be ready to even delete both repos locally altogether without losing progress."
 
-The owner defined done: the local HF, Games and scratch directories can be deleted without losing progress. Prove recovery with a fresh temporary clone of each GitHub repository, a frozen install and green `check`. Record anything that still needs the Mac and how cloud operation replaces it. Migration is the prerequisite. Preserve owner directions, goals, done criteria, Deferred lists, proposals, coordination rulings and work process in HF documentation. Keep private data out of public files and list private custody needs for the coordinator. Use one normally gated PR per repository. Move eligible scratch to dated Trash only after both PRs merge; keep active director dependencies, briefs and the retry launcher until released. See the [exit runbook](lab/machine-exit-2026-11-12.md).
+The owner defined done: the local HF, Games and scratch directories can be deleted without losing progress. Prove recovery with a fresh temporary clone of each GitHub repository, a frozen install and green `check`. Record anything that still needs the Mac and how cloud operation replaces it. Migration is the prerequisite. Preserve owner directions, goals, done criteria, Deferred lists, proposals, coordination rulings and work process in HF documentation. Keep private data out of public files and list private custody needs for the coordinator. Use one normally gated PR per repository. Move eligible scratch to dated Trash only after both PRs merge; keep active director dependencies, briefs and the retry launcher until released. See the [exit runbook](https://github.com/adam0white/games/tree/main/lab/docs/lab/machine-exit-2026-11-12.md).
 
 ## 2026-11-13 — Level up the games (Adam, verbatim)
 

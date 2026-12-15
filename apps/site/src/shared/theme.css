@@ -1,7 +1,9 @@
 /*
   Human Framework design system: one small set of tokens shared by the landing page and the games.
-  Palette from docs/games/colony.md §5 (mudbrick, palm, well-blue, parchment, ink, night indigo, storm
-  slate) plus the four verdict colours. Type: Fraunces (display), Instrument Sans (text), JetBrains Mono.
+  Palette from section 5 of the Colony design doc (mudbrick, palm, well-blue, parchment, ink, night indigo, storm
+  slate) plus the four verdict colours; the doc moved to
+  https://github.com/adam0white/games/tree/main/lab/docs/games/colony.md. Type: Fraunces (display), Instrument
+  Sans (text), JetBrains Mono.
 */
 :root {
   --mudbrick: #c9975b;

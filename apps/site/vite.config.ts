@@ -18,7 +18,7 @@ export default defineConfig({
     alias: [
       { find: /^@adam0white\/human-framework$/, replacement: framework.entry },
       { find: /^@adam0white\/human-framework\/package\.json$/, replacement: framework.manifest },
-      // Lab packages resolve from the app's immutable release tarball dependencies.
+      // The lab client and kit resolve from the app's immutable release tarball dependencies.
     ],
   },
   build: {
@@ -27,15 +27,6 @@ export default defineConfig({
     rollupOptions: {
       input: {
         main: resolve(root, 'index.html'),
-        colony: resolve(root, 'colony/index.html'),
-        voice: resolve(root, 'voice/index.html'),
-        watch: resolve(root, 'watch/index.html'),
-        games: resolve(root, 'games/index.html'),
-        lab: resolve(root, 'lab/index.html'),
-        labHowToPlaytest: resolve(root, 'lab/how-to-playtest/index.html'),
-        labPrivacy: resolve(root, 'lab/privacy/index.html'),
-        labIdentity: resolve(root, 'lab/identity/index.html'),
-        labPeople: resolve(root, 'lab/people/index.html'),
       },
     },
   },

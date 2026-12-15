@@ -14,7 +14,7 @@ The [CHANGELOG](https://github.com/adam0white/human-framework/blob/main/CHANGELO
 
 ## Try the games
 
-The HF games are listed at [human.adamwhite.work/games/](https://human.adamwhite.work/games/). Each one names the HF version it runs on.
+The HF games are listed on [pocketpicnic.party](https://pocketpicnic.party/?who=story) and on the home page, [human.adamwhite.work](https://human.adamwhite.work/), which names the HF version each one runs on.
 
 ## The run API
 

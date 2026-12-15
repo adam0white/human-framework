@@ -4,7 +4,7 @@ Verdict: **fix first**. Three P2 findings and one P3 finding. No P0 or P1 found.
 
 Reviewed candidate `45b557b52e9eb7ef4fc3b6788240a67e7efe5dfd` against `5837185`, plus `8da7aff` and `54408c7`. Read AGENTS.md, the 2.14.1 changelog, and the worker report. The worker report's clean-review conclusion is not supported by the probes below.
 
-Read-only review. No repository edits, installs, commits or pushes. The pre-existing published 2.14.0 install was used. All new probes and logs are in `/Users/abdul/code/.lab-scratch/hf-2141/review/`. Git status remained clean. Source paths and line numbers below refer to the reviewed candidate.
+Read-only review. No repository edits, installs, commits or pushes. The pre-existing published 2.14.0 install was used. All new probes and logs are in `~/code/.lab-scratch/hf-2141/review/`. Git status remained clean. Source paths and line numbers below refer to the reviewed candidate.
 
 ## P2 — An old high still earns `onFinished.advanced` credit
 
@@ -15,7 +15,7 @@ The condition `g.progress >= g.project.peak` accepts equality. After perception 
 **Reproduction run:**
 
 ```sh
-PATH=/opt/homebrew/bin:$PATH node /Users/abdul/code/.lab-scratch/hf-2141/review/net-probe.ts
+PATH=/opt/homebrew/bin:$PATH node ~/code/.lab-scratch/hf-2141/review/net-probe.ts
 ```
 
 A behaviour-2 perceived project starts at 0.3, falls to 0.2, and returns to 0.3. The probe perceives the resulting reading before reporting the contribution:
@@ -55,7 +55,7 @@ Maximum-duration release replaces the single `rested` entry. If another goal rel
 **Reproduction run using public APIs:**
 
 ```sh
-PATH=/opt/homebrew/bin:$PATH node /Users/abdul/code/.lab-scratch/hf-2141/review/rest-public.ts
+PATH=/opt/homebrew/bin:$PATH node ~/code/.lab-scratch/hf-2141/review/rest-public.ts
 ```
 
 Two active goals each have a matching action with `advancedBy: 0.01`. Persistence uses supported settings `maxMinutes: 2, restMinutes: 20`. Two completed actions serve A, then two serve B:
@@ -79,7 +79,7 @@ The event-credit path refreshes `lastAdvancedAt` even when floating-point additi
 **Reproduction run:**
 
 ```sh
-PATH=/opt/homebrew/bin:$PATH node /Users/abdul/code/.lab-scratch/hf-2141/review/decay-probe.ts
+PATH=/opt/homebrew/bin:$PATH node ~/code/.lab-scratch/hf-2141/review/decay-probe.ts
 ```
 
 A host goal has progress 0.5 and positive `advancedBy` amount `1e-20`. After 60 stalled minutes:
@@ -137,7 +137,7 @@ Ran the current control scenarios against both published 2.14.0 and candidate so
 Focused command executed, with scratch config and cache:
 
 ```sh
-PATH=/opt/homebrew/bin:$PATH npx vitest run --config /Users/abdul/code/.lab-scratch/hf-2141/review/focused.config.mts --configLoader runner packages/human/test/projects.test.ts packages/human/test/persistence.test.ts packages/human/test/legacy-projects-loop.test.ts packages/human/test/libm.test.ts packages/human/test/migrate.test.ts packages/human/test/examples.test.ts
+PATH=/opt/homebrew/bin:$PATH npx vitest run --config ~/code/.lab-scratch/hf-2141/review/focused.config.mts --configLoader runner packages/human/test/projects.test.ts packages/human/test/persistence.test.ts packages/human/test/legacy-projects-loop.test.ts packages/human/test/libm.test.ts packages/human/test/migrate.test.ts packages/human/test/examples.test.ts
 ```
 
 **6 files, 55 tests passed.** No full suite run. The preinstalled runner reported Vitest 5.0.3; no dependencies were changed.

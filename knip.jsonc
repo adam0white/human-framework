@@ -3,70 +3,44 @@
   "ignoreExportsUsedInFile": true,
   // Archived v0 is provenance, not a maintained workspace (AGENTS.md).
   "ignore": ["archive/**"],
-  "ignoreDependencies": ["playwright"], // Loaded from PLAYWRIGHT_MODULE or the installed package by browser CLIs.
+  // playwright: loaded from PLAYWRIGHT_MODULE or the installed package by browser CLIs.
+  // wrangler: run by `npm run deploy -- --wrangler` (scripts/deploy.ts), the rollback upload path.
+  "ignoreDependencies": ["playwright", "wrangler"],
   // hyperfine is an optional Homebrew benchmark tool, also installed explicitly in bench.yml.
   "ignoreBinaries": ["hyperfine"],
+  // These framework modules export helpers that only the game lab imported, by relative path, until the lab moved to
+  // adam0white/games on 2026-12-15. Removing or publishing them is a framework change for its own review; until
+  // then their unused exports are not a cleanup error.
+  "ignoreIssues": {
+    "packages/human/src/agenda/fitr.ts": ["exports"],
+    "packages/human/src/agenda/prayer.ts": ["exports"],
+    "packages/human/src/conscience/catalog.ts": ["exports"],
+    "packages/human/src/core/math.ts": ["exports"],
+    "packages/human/src/run-schema-data.ts": ["exports"],
+    "packages/human/src/run-schema.ts": ["types"],
+    "packages/human/src/social/impressions.ts": ["exports"],
+    "packages/human/src/social/social.ts": ["exports"]
+  },
   "workspaces": {
     ".": {
       "entry": [
-        "scripts/{api-doc,bench-run,continue-old-engine,deploy,install-wai-daily,lab-inbox,lab-ledger,lab-phone,lab-plain-english,lab-play,lab-wai-budget,lab-wai-play,lane,lockfile-sync,pack-smoke,release,site-smoke,suite-lock}.ts",
+        "scripts/{api-doc,bench-g7,bench-journal,bench-run,continue-old-engine,deploy,lane,lockfile-sync,pack-smoke,release,site-smoke,suite-lock}.ts",
         "scripts/**/*.test.ts",
         // Read by `vite build` and `cf deploy` at the root (scripts/deploy.ts), not imported by source.
-        "cloudflare.config.ts",
-        "docs/lab/experiments/clairic-triage-2026-10-20/{bakeoff,score}.ts",
-        "docs/lab/experiments/free-text-2026-10-23/{benchmark,score}.ts",
-        "docs/lab/experiments/clef-inbox-2026-10-20/run.ts",
-        // Frozen executable first-probe harness, retained for reproducibility.
-        "docs/lab/experiments/fork-lockstep-2026-10-25/probe.ts",
-        "docs/lab/experiments/standalone-starter-closure-2026-10-25.ts",
-        "docs/lab/experiments/**/*.test.mjs",
-        "docs/lab/experiments/speech-acts-you-can-play-2026-10-25/{probe,contingent-probe}.mjs",
-        "docs/lab/experiments/traditions-that-travel-2026-10-25/balanced-probe.mjs"
+        "cloudflare.config.ts"
       ],
-      "project": ["scripts/**/*.ts", "docs/lab/experiments/**/*.{ts,mjs}", "*.ts"]
+      "project": ["scripts/**/*.ts", "*.ts"]
     },
     "apps/site": {
-      "entry": [
-        "**/index.html",
-        "src/**/*.test.ts",
-        "src/{colony,voice,watch}/worker.ts",
-        "worker/lab.ts",
-        "scripts/{colony-view,hf-colony-session,hf-voice-session,hf-watch-session,play-colony,play-voice,play-watch,watch-night-control,watch-winter-control}.ts",
-        "src/colony/ui/phone-readability.browser.mjs",
-        "public/lab/island/{boot,viewer}.js"
-      ],
-      "project": [
-        "src/**/*.{ts,tsx,mjs}",
-        "worker/**/*.ts",
-        "scripts/**/*.ts",
-        "test/**/*.ts",
-        "public/lab/island/*.js",
-        "*.ts"
-      ]
+      // The release stamp reads the site's pinned framework version (hf-resolution.ts, scripts/deploy.ts).
+      "ignoreDependencies": ["@adam0white/human-framework"],
+      "entry": ["**/index.html", "src/**/*.test.ts"],
+      "project": ["src/**/*.{ts,tsx}", "*.ts"]
     },
     "packages/human": {
       // This is a published library. Root exports are supported even without in-repo consumers.
       "entry": ["src/index.ts", "examples/**/*.ts", "test/**/*.test.ts", "vitest.source.ts"],
       "project": ["src/**/*.ts", "test/**/*.ts", "examples/**/*.ts", "*.ts"]
-    },
-    "packages/lab-client": {
-      "entry": ["src/index.ts", "test/**/*.test.ts"],
-      "project": ["src/**/*.ts", "test/**/*.ts", "*.ts"]
-    },
-    "packages/lab-kit": {
-      // Optional peer is loaded dynamically only when telemetry is enabled.
-      "ignoreDependencies": ["@adam0white/lab-client"],
-      "entry": ["src/index.ts", "test/**/*.test.ts", "bin/stamp-release"],
-      "project": ["src/**/*.ts", "test/**/*.ts", "*.ts"]
-    },
-    "packages/playtester": {
-      "entry": [
-        "src/index.ts",
-        "examples/{cohort,neighbours-session,smallworks-session}.ts",
-        "adapters/*.ts",
-        "test/**/*.test.ts"
-      ],
-      "project": ["src/**/*.ts", "test/**/*.ts", "examples/**/*.ts", "adapters/**/*.ts", "*.ts"]
     }
   }
 }

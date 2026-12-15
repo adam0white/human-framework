@@ -1,14 +1,15 @@
 /**
- * The one list of Human Framework games. The homepage, /games/ and lab dashboard read it.
+ * The list of Human Framework games on the home page of human.adamwhite.work. The games themselves and the game
+ * lab live in https://github.com/adam0white/games.
  * Keep entries in rank order. Fields:
  *   id        short key; also picks a sketch in shared/sketches.tsx (an open notebook if none)
  *   rank      owner’s order, starting at 1
  *   status    active or frozen; frozen experiments stay playable
  *   name      title as shown
- *   href      a path on this site ('/watch/') or a full URL; full URLs are marked as another site
+ *   href      the game's page as a full https URL; every game is marked as another site
  *   line      one-line pitch
  *   faculties HF faculties it shows, named as in FACULTIES below
- *   listed    false takes an archived game off the public lists; the lab keeps its id, rank and records
+ *   listed    false takes an archived game off the public list; its id and rank stay
  */
 export type Game = {
   id: string;
@@ -18,7 +19,7 @@ export type Game = {
   href: string;
   line: string;
   faculties: string[];
-  /** false: archived. Off the homepage and /games/; its lab records and id stay. */
+  /** false: archived. Off the home page; its id and rank stay. */
   listed?: false;
   /** A note shown on the public game list. Lab-only status stays in labNote. */
   publicNote?: string;
@@ -50,7 +51,7 @@ export const GAMES: Game[] = [
     rank: 1,
     status: 'active',
     name: 'The Two Voices',
-    href: 'https://play.adamwhite.work/murmur/',
+    href: 'https://pocketpicnic.party/murmur/',
     line: 'You spend a week as one of two voices in Dilan’s head. Each evening, she reflects on her choices.',
     faculties: ['Inner life', 'Will', 'Forecast'],
   },
@@ -59,7 +60,7 @@ export const GAMES: Game[] = [
     rank: 2,
     status: 'active',
     name: 'The Stairwell',
-    href: 'https://play.adamwhite.work/stairwell/',
+    href: 'https://pocketpicnic.party/stairwell/',
     line: 'You are the building’s caretaker in a seven-flat Istanbul building. Deliver bread, empty bins and decide what to share about the residents.',
     faculties: ['Memory and belief', 'Relationships', 'Conscience'],
   },
@@ -68,7 +69,7 @@ export const GAMES: Game[] = [
     rank: 3,
     status: 'active',
     name: 'The Pass',
-    href: 'https://play.adamwhite.work/pass/',
+    href: 'https://pocketpicnic.party/pass/',
     line: 'Run a small kitchen for four weeks. The people working with you can disagree with your instructions.',
     faculties: ['Will', 'Memory and belief', 'Relationships'],
   },
@@ -77,7 +78,7 @@ export const GAMES: Game[] = [
     rank: 4,
     status: 'active',
     name: 'The Glance',
-    href: 'https://play.adamwhite.work/glance/',
+    href: 'https://pocketpicnic.party/glance/',
     line: 'You run the night desk at a dam during a stormy week. Your tired keepers read the gauges.',
     faculties: ['Body', 'Forecast', 'Relationships'],
   },
@@ -86,7 +87,7 @@ export const GAMES: Game[] = [
     rank: 5,
     status: 'active',
     name: 'The Night Watch',
-    href: '/watch/',
+    href: 'https://pocketpicnic.party/watch/',
     line: 'Guide the watch in a walled village through many winters. The people grow older and raise new generations.',
     faculties: ['A whole life', 'Relationships', 'Memory and belief'],
   },
@@ -96,7 +97,7 @@ export const GAMES: Game[] = [
     rank: 6,
     status: 'active',
     name: 'Hearsay',
-    href: 'https://play.adamwhite.work/hearsay/',
+    href: 'https://pocketpicnic.party/hearsay/',
     line: 'You run a tea garden by a fountain for two weeks. The news you share can change as people repeat it.',
     faculties: ['Memory and belief', 'Relationships', 'Conscience'],
     labNote:
@@ -108,7 +109,7 @@ export const GAMES: Game[] = [
     rank: 7,
     status: 'active',
     name: 'Good Hands',
-    href: 'https://play.adamwhite.work/goodhands/',
+    href: 'https://pocketpicnic.party/goodhands/',
     line: 'You run a small placement agency in Izmir during November. Applicants may leave important things out in their interviews.',
     faculties: ['Memory and belief', 'Relationships', 'Habits and character'],
     labNote:
@@ -120,7 +121,7 @@ export const GAMES: Game[] = [
     rank: 8,
     status: 'active',
     name: 'The Valley',
-    href: 'https://play.adamwhite.work/valley/',
+    href: 'https://pocketpicnic.party/valley/',
     publicNote: 'A complete opening episode, from 07:00 to 13:00.',
     line: 'You hold an absent landlord’s seal. Hear household requests and decide how to answer.',
     faculties: ['Will', 'Memory and belief', 'Relationships'],
@@ -132,7 +133,7 @@ export const GAMES: Game[] = [
     rank: 9,
     status: 'active',
     name: 'The Day You Say Nothing',
-    href: '/voice/',
+    href: 'https://human.adamwhite.work/voice/',
     line: 'You are a voice in Halil’s head during his first Ramadan, the fasting month, as a widower. He hears your advice and decides what to do.',
     faculties: ['Habits and character', 'Inner life', 'Relationships'],
   },
@@ -141,7 +142,7 @@ export const GAMES: Game[] = [
     rank: 10,
     status: 'active',
     name: 'Twice at the Well',
-    href: '/colony/',
+    href: 'https://human.adamwhite.work/colony/',
     line: 'You guide two versions of the same village for two days. One follows your orders. The other has people who decide for themselves.',
     faculties: ['Will', 'Needs and feelings', 'Conscience'],
   },
@@ -150,7 +151,7 @@ export const GAMES: Game[] = [
     rank: 11,
     status: 'active',
     name: 'The Warren',
-    href: 'https://play.adamwhite.work/warren/',
+    href: 'https://pocketpicnic.party/warren/',
     line: 'A village builds a refuge in soft stone. You mark where to dig and ring the bell. The villagers decide when to work.',
     faculties: ['Will', 'Habits and character', 'Body'],
   },
@@ -160,7 +161,7 @@ export const GAMES: Game[] = [
     rank: 12,
     status: 'active',
     name: 'Small Works',
-    href: 'https://play.adamwhite.work/smallworks/',
+    href: 'https://pocketpicnic.party/smallworks/',
     line: 'You run a repair workshop. Your neighbours can watch, learn and choose whether to help.',
     faculties: ['Habits and character', 'Memory and belief', 'Will'],
     labNote:
@@ -172,7 +173,7 @@ export const GAMES: Game[] = [
     rank: 13,
     status: 'active',
     name: 'Neighbours',
-    href: 'https://play.adamwhite.work/neighbours/',
+    href: 'https://pocketpicnic.party/neighbours/',
     line: 'Help six residents of a riverside town reopen their flooded community hall.',
     faculties: ['Relationships', 'Memory and belief', 'Needs and feelings'],
     labNote:
@@ -183,7 +184,7 @@ export const GAMES: Game[] = [
     rank: 14,
     status: 'active',
     name: 'The Rope',
-    href: 'https://play.adamwhite.work/rope/',
+    href: 'https://pocketpicnic.party/rope/',
     line: 'Lead five people up a mountain and back. Every one of them can say no.',
     faculties: ['Body', 'Forecast', 'Will'],
   },
@@ -195,7 +196,7 @@ export const GAMES: Game[] = [
     rank: 15,
     status: 'active',
     name: 'Commonstead',
-    href: 'https://play.adamwhite.work/commonstead/',
+    href: 'https://pocketpicnic.party/commonstead/',
     line: 'Eight people prepare a shared workshop before a storm. You help them arrange meals, guest cabins and supplies.',
     faculties: ['Body', 'Will', 'Memory and belief'],
   },
@@ -205,7 +206,7 @@ export const GAMES: Game[] = [
     rank: 16,
     status: 'active',
     name: 'Smoke on the Stairs',
-    href: 'https://play.adamwhite.work/smoke/',
+    href: 'https://pocketpicnic.party/smoke/',
     line: 'Lead four neighbours down a smoke-filled stairwell. They can refuse you, find a route, or help each other.',
     faculties: ['Will', 'Relationships', 'Body'],
     labNote: 'Archived 2026-11-23: an outside tester answered "Drop"; its code is kept for reuse.',
@@ -216,7 +217,7 @@ export const GAMES: Game[] = [
     rank: 17,
     status: 'active',
     name: 'His Word',
-    href: 'https://play.adamwhite.work/word/',
+    href: 'https://pocketpicnic.party/word/',
     line: 'A tailor left conflicting promises. Ask what each person needs, then agree on work, storage and rent before time runs out.',
     faculties: ['Memory and belief', 'Relationships'],
   },
@@ -226,7 +227,7 @@ export const GAMES: Game[] = [
     rank: 18,
     status: 'active',
     name: 'What the Child Saw',
-    href: 'https://play.adamwhite.work/child/',
+    href: 'https://pocketpicnic.party/child/',
     line: 'Guide Elif through five childhood episodes, with narrated years between them. Show her work, then let her decide what to do alone.',
     faculties: ['A whole life', 'Memory and belief', 'Will'],
     labNote:
@@ -238,7 +239,7 @@ export const GAMES: Game[] = [
     rank: 19,
     status: 'active',
     name: 'Three Days',
-    href: 'https://play.adamwhite.work/days/',
+    href: 'https://pocketpicnic.party/days/',
     line: 'A daughter has three days of leave, an uncertain account and a promised visit. Choose what to check, what to share and when to ask for help.',
     faculties: ['Relationships', 'Body', 'Memory and belief'],
     labNote: 'Archived 2026-11-23: choice text is hard to read over the picture; no owner verdict.',
@@ -249,7 +250,7 @@ export const GAMES: Game[] = [
     rank: 20,
     status: 'active',
     name: 'The Left Hand',
-    href: 'https://play.adamwhite.work/lefthand/',
+    href: 'https://pocketpicnic.party/lefthand/',
     line: 'Carry help through a snowy village over three nights. Reach a family before dawn and decide what to say when a neighbour sees you.',
     faculties: ['Memory and belief', 'Relationships', 'Will'],
   },
