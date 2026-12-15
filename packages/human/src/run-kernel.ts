@@ -7,6 +7,7 @@ import type { ExpandedRunArchive } from './run-archive.ts';
 
 import { cloneData } from './core/clone.ts';
 import { EngineLimitError } from './core/limit.ts';
+import type { ListPacker } from './run-copy-pack.ts';
 import type { DerivedParameters } from './run-parameters.ts';
 import type * as T from './run-schema.ts';
 import { initialRunState } from './run-state.ts';
@@ -34,6 +35,8 @@ export type RunRecord = {
   effectIds: Set<T.Id>;
   evidenceIds: Set<string>;
   activityOffers: Map<T.Id, number>; // current activities only; derived from original start requests
+  /** What `exportRunCopy` has packed so far. Derived from the history and journals; absent until a run is copied. */
+  packers?: Map<string, ListPacker>;
 };
 // Only cold construction/restore/preview copies existing journals. Hot transactions
 // append validated deltas to these arrays after all fallible work has succeeded.
@@ -123,15 +126,20 @@ export function makeKernel(
 export function readKernel(run: T.Run): RunRecord {
   return Kernel.read(run);
 }
-/** Cold private reconstruction, after complete recovery admission. The sole
- * assertion removes readonly qualifiers from a detached, fully checked JSON DTO;
- * it supplies no missing field, migration, repair or counter reset.
- */
-export function restoreKernel(
-  archive: T.DeepReadonly<ExpandedRunArchive>,
-  parameters: T.DeepReadonly<DerivedParameters>,
-): T.Run {
-  const current = cloneData(archive.current) as T.RunState;
+/** Everything private to one run that cannot be derived. The caller gives up these values. */
+export type KernelParts = {
+  spec: T.DeepReadonly<T.RunSpec>;
+  parameters: T.DeepReadonly<DerivedParameters>;
+  initialPeople: readonly T.DeepReadonly<T.PersonAuthoring>[];
+  /** With its complete journals: the deduplication indexes are derived from them. */
+  current: T.RunState;
+  started: boolean;
+  history: readonly T.DeepReadonly<T.AcceptedTransaction>[];
+  activityOffers: readonly (readonly [T.Id, number])[];
+};
+/** One live run from detached parts. It supplies no missing field, migration, repair or counter reset. */
+export function reviveKernel(parts: KernelParts): T.Run {
+  const { current } = parts;
   const journal = bindJournal(current);
   const allocations = new Map<T.PersonId, T.Reference[]>();
   for (const allocation of current.receipts.allocated) {
@@ -145,18 +153,18 @@ export function restoreKernel(
     refs.push(allocation.reference);
   }
   let history: HistoryNode | null = null;
-  for (const transaction of archive.history)
+  for (const transaction of parts.history)
     history = Object.freeze({
       previous: history,
-      transaction: freezeData(cloneData(transaction)),
+      transaction: freezeData(transaction),
       length: transaction.ordinal,
     });
   return Kernel.create({
-    spec: freezeData(cloneData(archive.initial.spec)),
-    parameters,
-    initialPeople: freezeData(cloneData(archive.initial.people)),
+    spec: freezeData(parts.spec),
+    parameters: parts.parameters,
+    initialPeople: freezeData(parts.initialPeople),
     current,
-    started: archive.history.length > 0,
+    started: parts.started,
     history,
     inputIds: new Set(current.receipts.inputs.map((input) => input.id)),
     journal,
@@ -165,7 +173,25 @@ export function restoreKernel(
     evidenceIds: new Set(
       current.receipts.evidence.map((receipt) => JSON.stringify([receipt.person, receipt.id])),
     ),
-    activityOffers: activityOfferIndex(current),
+    activityOffers: new Map(parts.activityOffers),
+  });
+}
+/** Cold private reconstruction, after complete recovery admission. The sole
+ * assertion removes readonly qualifiers from a detached, fully checked JSON DTO.
+ */
+export function restoreKernel(
+  archive: T.DeepReadonly<ExpandedRunArchive>,
+  parameters: T.DeepReadonly<DerivedParameters>,
+): T.Run {
+  const current = cloneData(archive.current) as T.RunState;
+  return reviveKernel({
+    spec: cloneData(archive.initial.spec),
+    parameters,
+    initialPeople: cloneData(archive.initial.people),
+    current,
+    started: archive.history.length > 0,
+    history: cloneData(archive.history),
+    activityOffers: [...activityOfferIndex(current)],
   });
 }
 export function forkKernel(run: T.Run): T.Run {

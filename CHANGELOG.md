@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — Human Framework after 4.17.0
+
+- Add `exportRunCopy` and `restoreRunCopy`: a host keeps its own copy of a live run and goes on from it without replaying the history. The copy carries the complete journals and the open activities' offer revisions, with a version, the exact engine identity and a checksum. A restored run continued byte-identically for four days in the fixture. The copy is trusted, not verified; `restoreRun` is unchanged and remains the way in for files.
+
 ## Unreleased — Lab client after 0.5.19
 
 - Feedback dialog: when the preview promised only the note (the run could not be exported or did not fit), Submit passes `noteOnly` and `sendFeedback` no longer samples a fresh run snapshot.
