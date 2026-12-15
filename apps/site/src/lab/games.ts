@@ -54,6 +54,8 @@ export const LAB_PROTOTYPES: readonly string[] = [
   'flame-b',
   // Sky Kitchen (`experiments/kitchen/`): catch falling ingredients, cook, serve at the register.
   'kitchen',
+  // Hillfall (`experiments/hillfall/`): a quick 3D ant war, the big-leap proof build of 2026-12-15.
+  'hillfall',
   // Two Advisors (`experiments/advisors/`): a faith-inspired season of delayed consequences.
   'advisors',
   // Body Defence (`experiments/defence/`): immune cells against microbes, tower defence in tissue.
