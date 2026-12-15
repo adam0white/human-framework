@@ -138,6 +138,21 @@ export function canonicalJson(value: unknown): string {
   return output.join('');
 }
 
+/** Keys a JavaScript object lists first, in numeric order, whatever order it was built in. */
+const INDEX_KEY = /^(?:0|[1-9][0-9]*)$/;
+function listsIndexKeys(value: unknown): boolean {
+  if (value === null || typeof value !== 'object') return false;
+  if (Array.isArray(value)) return value.some(listsIndexKeys);
+  for (const key of Object.keys(value))
+    if (INDEX_KEY.test(key) || listsIndexKeys((value as Record<string, unknown>)[key])) return true;
+  return false;
+}
+/** Canonical JSON of an unchanged value that `JSON.parse(canonicalJson(x))` made. Its keys are already in
+ * canonical order, and its content already passed, so the native writer gives the same text. */
+export function canonicalParsed(value: unknown): string {
+  return listsIndexKeys(value) ? canonicalJson(value) : JSON.stringify(value);
+}
+
 // FIPS 180-4 SHA-256 constants; integer bit operations have the same meaning in
 // browser and Node. The digest is consistency evidence, never authentication.
 const K = new Int32Array([
@@ -230,4 +245,10 @@ export function utf8(text: string): Uint8Array {
 export function hashCanonical(domain: string, ...parts: readonly unknown[]): string {
   if (!domain) throw new TypeError('empty hash domain');
   return sha256(utf8(canonicalJson([domain, ...parts])));
+}
+
+/** `hashCanonical(domain, value)` for a value whose canonical text is already at hand. */
+export function hashCanonicalText(domain: string, text: string): string {
+  if (!domain) throw new TypeError('empty hash domain');
+  return sha256(utf8(`[${JSON.stringify(domain)},${text}]`));
 }
