@@ -4,7 +4,7 @@
 import { cloneData } from './core/clone.ts';
 import { installPortable, preparePortable } from './portable-admission.ts';
 import { checkPersonAuthoring, checkRunSpec, PORTABLE_ADMISSION_REJECTED } from './run-admission.ts';
-import { archiveHashes, archiveSnapshot, expandedArchive } from './run-archive.ts';
+import { archiveHashes, archiveSnapshot, CUT_HISTORY, expandedArchive, isCutHistory } from './run-archive.ts';
 import { hashCanonical } from './run-canonical.ts';
 import { Frame } from './run-dispatch.ts';
 import { RUN_ENGINE } from './run-engine.ts';
@@ -183,10 +183,14 @@ export function readRunHistory(
 ): T.DeepReadonly<readonly T.AcceptedTransaction[]> {
   const admitted = validateData('RunArchive', archive);
   if (!admitted.ok) throw new TypeError(admitted.error.message);
-  return freezeData(expandedArchive(admitted.value).history);
+  const { history } = expandedArchive(admitted.value);
+  if (isCutHistory(history)) throw new TypeError(CUT_HISTORY);
+  return freezeData(history);
 }
 
-/** Complete native archive for downloads and playtest replay exports. */
+/** Complete native archive for downloads and playtest replay exports. From a run whose past was cut, its
+ * initial and current parts are the same, but it holds only the newest transaction: `restoreRun` and
+ * `replay` refuse it. Ask `hasFullHistory` first when the archive must be complete. */
 export function exportRun(run: T.Run): T.DeepReadonly<T.RunArchive> {
   const record = readKernel(run);
   const body = {

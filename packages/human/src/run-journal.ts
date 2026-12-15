@@ -5,6 +5,7 @@
  * storage adapter, trusted-state shortcut or history omission is provided here.
  */
 import { cloneData } from './core/clone.ts';
+import { CUT_HISTORY } from './run-archive.ts';
 import { canonicalJson, hashCanonical } from './run-canonical.ts';
 import { RUN_ENGINE } from './run-engine.ts';
 import { packHistory, unpackHistory } from './run-history.ts';
@@ -77,6 +78,7 @@ export function exportJournal(
   cursor?: T.RunJournalCursor,
 ): T.Result<T.DeepReadonly<T.RunJournalExport>> {
   const record = readKernel(run);
+  if (record.arrivals) return reject('$.run', CUT_HISTORY);
   let opening: T.DeepReadonly<T.RunJournalOpening> | undefined;
   let prior: T.DeepReadonly<T.RunJournalHead>;
   let position: HistoryNode | null = null;

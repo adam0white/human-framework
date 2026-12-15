@@ -12,12 +12,13 @@ import { projectPortablePerson } from './portable-person.ts';
 import { practiceAt } from './promptings/promptings.ts';
 import { exportRun } from './run.ts';
 import { PORTABLE_ADMISSION_REJECTED } from './run-admission.ts';
-import { archiveSnapshot } from './run-archive.ts';
+import { archiveSnapshot, CUT_HISTORY } from './run-archive.ts';
 import { RUN_ENGINE } from './run-engine.ts';
 import { conditionImpression } from './run-imagination.ts';
 import { freezeData, readKernel } from './run-kernel.ts';
 import { OWNERS } from './run-owners.ts';
 import { bodyPerception } from './run-person.ts';
+import { arrivalOf } from './run-recent.ts';
 import type * as T from './run-schema.ts';
 import { validateData } from './run-validation.ts';
 import { projectEvents } from './run-view.ts';
@@ -52,12 +53,20 @@ export function inspectCurrentRun(
     return fail('$.perspective.observer', 'unknown observer', 'unknown-id');
   if (q.diagnostic && q.perspective.kind !== 'host')
     return fail('$.diagnostic', 'full hash requires privileged host perspective');
+  if (q.diagnostic && record.arrivals) return fail('$.diagnostic', CUT_HISTORY);
   if (q.perspective.kind === 'host' && q.select.some((s) => s === 'chapter'))
     return fail('$.select', PORTABLE_ADMISSION_REJECTED, 'invalid-admission');
   let start = 0;
   if (q.afterEvent !== undefined) {
     const index = state.events.findIndex((e) => e.id === q.afterEvent);
-    if (index < 0) return fail('$.afterEvent', 'unknown event cursor', 'unknown-id');
+    if (index < 0)
+      return fail(
+        '$.afterEvent',
+        record.arrivals
+          ? 'unknown event cursor, or one from the part of the past that was cut'
+          : 'unknown event cursor',
+        'unknown-id',
+      );
     const cursor = state.events[index];
     if (!cursor) return fail('$.afterEvent', 'unknown event cursor', 'unknown-id');
     const requestId = cursor.data.kind === 'claim-told' ? cursor.data.deliveryRequestId : undefined;
@@ -78,7 +87,8 @@ export function inspectCurrentRun(
     )
       return fail('$.afterEvent', 'unknown event cursor', 'unknown-id');
     start = index + 1;
-  }
+  } else if (record.arrivals && q.select.includes('events'))
+    return fail('$.afterEvent', 'the past of this run was cut: select events after a retained cursor');
   const events = q.select.includes('events')
     ? projectEvents(
         state.events.slice(start),
@@ -247,21 +257,8 @@ export function inspectCurrentRun(
                 '$.portable',
                 'Portable projection requires one person and explicit cast identity/revision',
               );
-            let initial = record.initialPeople.find((p) => p.id === id);
-            // Arrived actors retain their admission in accepted transactions,
-            // never in the authored opening. Walk immutable nodes only for this
-            // cold portable projection; ordinary reads do not scan history.
-            for (let node = record.history; initial === undefined && node; node = node.previous) {
-              const arrival = node.transaction.inputs.find(
-                (input) =>
-                  input.kind === 'person.arrived' &&
-                  input.payload.authored.id === id &&
-                  state.receipts.dispositions.some(
-                    (receipt) => receipt.inputId === input.id && receipt.kind === 'consumed',
-                  ),
-              );
-              if (arrival?.kind === 'person.arrived') initial = arrival.payload.authored;
-            }
+            // Arrived people retain their admission in accepted inputs, never in the authored opening.
+            const initial = record.initialPeople.find((p) => p.id === id) ?? arrivalOf(record, id);
             if (initial?.identity.castId !== undefined && initial.identity.castId !== q.portable.castId)
               return fail('$.portable.castId', 'Cast identity differs from the admitted person');
             try {

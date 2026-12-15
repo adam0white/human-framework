@@ -3,6 +3,7 @@
 ## Unreleased — Human Framework after 4.17.0
 
 - Add `exportRunCopy` and `restoreRunCopy`: a host keeps its own copy of a live run and goes on from it without replaying the history. The copy carries the complete journals and the open activities' offer revisions, with a version, the exact engine identity and a checksum. A restored run continued byte-identically for four days in the fixture. The copy is trusted, not verified; `restoreRun` is unchanged and remains the way in for files.
+- Add `exportRunCopy(run, { recent: true })`, `trimRun(run)` and `hasFullHistory(run)`: a run can drop its past and go on exactly as before, so a copy and the run's memory no longer grow with the time lived. A cut run kept every field of its state equal to the whole run's for three days in the fixture, with an injury, an open promise, a pending request, a queued arrival and a cut each day. Replay, restore from the archive, the autosave journal, the full hash and events before the cut are refused on such a run.
 
 ## Unreleased — Lab client after 0.5.19
 
