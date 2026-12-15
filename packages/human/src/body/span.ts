@@ -147,6 +147,37 @@ export function monotoneCell(c: ScalarCell): boolean {
   return points.filter((x) => x >= 0 && x <= 1).every((x) => at(x) >= -1e-15);
 }
 export type Derivative = (at: number, y: readonly number[]) => number[];
+/**
+ * The most error (scaled, as the tolerance is) that a cell at the 1 ms floor may keep. No integer-ms cell steps around a
+ * kink of the forcing inside one millisecond, so refusing that cell refuses every later time. The bound is what one
+ * span's fine cells may gather together anyway: 8192 evaluations are some 1170 cells of 1e-12. A kink of a rate stays
+ * under it up to a slope of about 160 per minute per minute. A steeper one, or a real jump of the rate, is refused.
+ */
+export const FLOOR_CELL_ERROR = 1e-9;
+/**
+ * The error of a floor cell that ends at `values`, against 64 trapezoid steps within the same millisecond. The embedded
+ * estimate compares two smooth fits and can be hundreds of times too small at a kink.
+ */
+function floorError(
+  at: number,
+  y: readonly number[],
+  f: Derivative,
+  values: readonly number[],
+  scales: readonly number[],
+): number {
+  const h = 1 / 60000 / FLOOR_STEPS;
+  let fine = [...y];
+  for (let j = 0; j < FLOOR_STEPS; j++) {
+    const a = f(at + j / FLOOR_STEPS, fine),
+      b = f(
+        at + (j + 1) / FLOOR_STEPS,
+        fine.map((v, i) => v + h * required(a[i])),
+      );
+    fine = fine.map((v, i) => v + (h / 2) * (required(a[i]) + required(b[i])));
+  }
+  return Math.max(...fine.map((v, i) => Math.abs(v - required(values[i])) / (scales[i] ?? 1)));
+}
+const FLOOR_STEPS = 64;
 export function integrateCell(
   at: number,
   y: readonly number[],
@@ -161,7 +192,8 @@ export function integrateCell(
   if (!Number.isSafeInteger(at)) throw new RangeError('safe numerical anchor required');
   if (!Number.isSafeInteger(at + w)) w = Number.MAX_SAFE_INTEGER - at;
   if (w < 1) throw new RangeError('no supported future numerical interval');
-  let calls = 0;
+  let calls = 0,
+    floor = false;
   while (true) {
     const h = w / 60000;
     const k: number[][] = [];
@@ -183,7 +215,18 @@ export function integrateCell(
       err = Math.max(err, Math.abs(h * sum) / (scales[i] ?? 1));
     }
     if (!Number.isFinite(err)) throw new RangeError('nonfinite numerical derivative');
-    if (err <= tolerance) {
+    if (w === 1 && err > tolerance && err <= FLOOR_CELL_ERROR) {
+      const ends = y.map((v, i) => {
+        let sum = v;
+        for (let l = 0; l < 4; l++)
+          for (let j = 0; j < P.length; j++) sum += h * (P[j]?.[l] ?? 0) * (k[j]?.[i] ?? 0);
+        return sum;
+      });
+      err = Math.max(err, floorError(at, y, f, ends, scales));
+      calls += 2 * FLOOR_STEPS;
+      floor = err <= FLOOR_CELL_ERROR;
+    }
+    if (err <= tolerance || floor) {
       const cells: ScalarCell[] = [];
       for (let i = 0; i < y.length; i++) {
         const coefficients: [number, number, number, number, number] = [required(y[i]), 0, 0, 0, 0];
