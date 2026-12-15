@@ -409,26 +409,33 @@ export function projectNeedTrajectory(context: NeedKernelContext): import('../ru
   // Pure in the inputs below; frozen trajectory pieces (memo products) enter by identity.
   // body.id names only the condition, so the readout segments themselves are keyed.
   const d = context.effective.builtins;
-  return needPaths.get(
-    JSON.stringify([
-      context.person,
-      keyOf(context.character),
-      keyOf(context.environment),
-      context.body.id,
-      numericalTolerance(context.fidelity),
-      context.body.readout.map((r) => [r.field, r.path.segments.map((s) => keyOf(s))]),
-      context.continuation,
-      context.activity,
-      context.forcingPerMinute.command,
-      context.asleep,
-      keyOf(d.NEEDS_DEFAULTS),
-      keyOf(d.ENVIRONMENT_DEFAULTS),
-    ]),
-    () => buildNeedTrajectory(context),
-  );
+  const premises = JSON.stringify([
+    context.person,
+    keyOf(context.character),
+    keyOf(context.environment),
+    context.body.id,
+    numericalTolerance(context.fidelity),
+    context.continuation,
+    context.activity,
+    context.forcingPerMinute.command,
+    context.asleep,
+    keyOf(d.NEEDS_DEFAULTS),
+    keyOf(d.ENVIRONMENT_DEFAULTS),
+  ]);
+  const readout = context.body.readout.map((r) => [r.field, r.path.segments.map((s) => keyOf(s))]);
+  return needPaths.get(`${premises}${JSON.stringify(readout)}`, () => buildNeedTrajectory(context, premises));
 }
+type NeedSegments = import('../run-schema.ts').ScalarTrajectory['segments'];
 const needPaths = new Memo<import('../run-schema.ts').NeedTrajectory>(256);
-function buildNeedTrajectory(context: NeedKernelContext): import('../run-schema.ts').NeedTrajectory {
+/** SCOPE: the fit of one interval between body breakpoints. It reads the premises and the body segments that touch
+ * the interval, ends included: a sample at a shared end reads the earlier segment. A later probe whose body path
+ * starts or stops elsewhere keeps the fits of the intervals both have. */
+const needFits = new Memo<{ segments: NeedSegments; evaluations: number }>(1024);
+const needIds = new Memo<{ id: import('../run-schema.ts').Hash }>(256);
+function buildNeedTrajectory(
+  context: NeedKernelContext,
+  premises: string,
+): import('../run-schema.ts').NeedTrajectory {
   // Body descriptors retain full canonical cells even when materialized inside one.
   // Fit those cells, never a caller-clipped subinterval under the same identity.
   const from = Math.max(
@@ -439,7 +446,7 @@ function buildNeedTrajectory(context: NeedKernelContext): import('../run-schema.
     to = Math.min(...context.body.readout.map((r) => Math.max(...r.path.segments.map((s) => s.to))));
   if (!Number.isFinite(from) || !Number.isFinite(to) || to < from)
     throw new RangeError('Need trajectory lacks canonical body coverage');
-  const segments: import('../run-schema.ts').ScalarTrajectory['segments'][number][] = [];
+  const segments: NeedSegments[number][] = [];
   let evaluations = 0;
   const sample = (at: number) => {
     if (++evaluations > 8192) throw new EngineLimitError('Need trajectory work limit exceeded');
@@ -492,22 +499,43 @@ function buildNeedTrajectory(context: NeedKernelContext): import('../run-schema.
     for (let i = 1; i < boundaries.length; i++) {
       const a = boundaries[i - 1],
         b = boundaries[i];
-      if (a !== undefined && b !== undefined) fit(a, b);
+      if (a === undefined || b === undefined) continue;
+      const read = context.body.readout.map((r) => [
+        r.field,
+        r.path.segments.filter((s) => s.from <= b && s.to >= a).map((s) => keyOf(s)),
+      ]);
+      let fitted = false;
+      const known = needFits.get(`${premises}${a},${b}${JSON.stringify(read)}`, () => {
+        fitted = true;
+        const first = segments.length,
+          before = evaluations;
+        fit(a, b);
+        return { segments: segments.slice(first), evaluations: evaluations - before };
+      });
+      if (fitted) continue;
+      // The limits count a reused fit too; past one, fitting again refuses where it always did.
+      if (evaluations + known.evaluations > 8192 || segments.length + known.segments.length > 1024) fit(a, b);
+      else {
+        evaluations += known.evaluations;
+        segments.push(...known.segments);
+      }
     }
   }
   return {
-    id: hashCanonical(
-      'need-path',
-      context.person,
-      context.continuation,
-      context.character.id,
-      context.environment.id,
-      context.body.id,
-      context.activity,
-      context.forcingPerMinute.command,
-      context.asleep,
-      context.effective.builtins.NEEDS_DEFAULTS,
-    ),
+    id: needIds.get(`${premises}${JSON.stringify([context.character.id, context.environment.id])}`, () => ({
+      id: hashCanonical(
+        'need-path',
+        context.person,
+        context.continuation,
+        context.character.id,
+        context.environment.id,
+        context.body.id,
+        context.activity,
+        context.forcingPerMinute.command,
+        context.asleep,
+        context.effective.builtins.NEEDS_DEFAULTS,
+      ),
+    })).id,
     from,
     to,
     satisfaction: { from, to, segments },
