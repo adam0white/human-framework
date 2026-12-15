@@ -11,6 +11,14 @@ export default defineConfig({
     compatibilityDate: '2026-11-05',
     workersDev: false,
     previewUrls: false,
+    // Logs, traces and Issues on for every Worker, this one included (owner, 2026-11-24 and 2026-12-15).
+    observability: {
+      enabled: true,
+      redactQueryString: true,
+      logs: { enabled: true, invocationLogs: true, headSamplingRate: 1 },
+      traces: { enabled: true, headSamplingRate: 1 },
+      issues: { enabled: true },
+    },
     // Static assets come from apps/site/dist through Vite's publicDir (vite.config.ts).
     assets: { notFoundHandling: '404-page' },
     domains: ['human.adamwhite.work'],

@@ -64,7 +64,7 @@ Done means (coordinator proposals, owner may change):
 
 ## Worker observability (owner direction, 2026-11-24)
 
-Every Worker in this project that runs code has Workers Observability logs, traces and Cloudflare Issues on; the rule, the config block and the issue routine are in the games repository: [workers/OBSERVABILITY.md](https://github.com/adam0white/games/blob/main/workers/OBSERVABILITY.md). This repository's Worker (`hf-home`) serves static files only and runs no code, so it carries no observability block. The lab Worker, which logs requests, and its privacy page moved to adam0white/games on 2026-12-15. If this repository ever gets a Worker that runs code, it starts from the games template with the block on. Turning logs, traces or Issues off is an owner decision.
+Every Worker in this project has Workers Observability logs, traces and Cloudflare Issues on; the rule, the config block and the issue routine are in the games repository: [workers/OBSERVABILITY.md](https://github.com/adam0white/games/blob/main/workers/OBSERVABILITY.md). This repository's Worker (`hf-home`) carries the block too (owner, 2026-12-15). It serves static files and runs no code, and Cloudflare serves static files without invoking a Worker, so expect no request logs from it until it has code. The lab Worker, which logs requests, and its privacy page moved to adam0white/games on 2026-12-15. Turning logs, traces or Issues off is an owner decision.
 
 ## Delivery
 
