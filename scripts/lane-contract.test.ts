@@ -1,40 +1,9 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { dirname, relative, resolve } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
 import { changedPaths, classify, laneCommands } from './lane.ts';
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 afterEach(() => vi.clearAllMocks());
-
-it('gates every current Worker source dependency, including transitive imports', () => {
-  const root = resolve(import.meta.dirname, '..');
-  const worker = resolve(root, 'apps/site/worker');
-  const queue = readdirSync(worker, { recursive: true })
-    .filter((file) => /\.[cm]?[jt]sx?$/.test(String(file)))
-    .map((file) => resolve(worker, String(file)));
-  const seen = new Set<string>();
-  while (queue.length) {
-    const file = queue.pop();
-    if (!file || seen.has(file)) continue;
-    seen.add(file);
-    const path = relative(root, file);
-    if (path.startsWith('apps/site/src/')) expect(classify([path]).lane).toBe('gated');
-    if (!/\.[cm]?[jt]sx?$/.test(file)) continue;
-    // Current Worker modules use relative static imports. Follow dynamic literals too.
-    for (const match of readFileSync(file, 'utf8').matchAll(
-      /(?:from\s*|import\s*(?:\(\s*)?)["']([^"']+)["']/g,
-    )) {
-      const specifier = match[1];
-      if (!specifier?.startsWith('.')) continue;
-      const target = resolve(dirname(file), specifier);
-      expect(existsSync(target), `unresolved Worker dependency: ${target}`).toBe(true);
-      queue.push(target);
-    }
-  }
-  expect(seen.has(resolve(root, 'apps/site/src/lab/core.ts'))).toBe(true);
-  expect(seen.has(resolve(root, 'apps/site/src/lab/games.ts'))).toBe(true);
-});
 
 it('includes committed, staged and unstaged old/new rename paths, deletions and untracked files', () => {
   vi.mocked(execFileSync)
@@ -60,20 +29,6 @@ it('includes committed, staged and unstaged old/new rename paths, deletions and 
   expect(classify(['packages/human/old.ts', 'docs/new.md']).lane).toBe('gated');
   expect(classify(['docs/old.md', 'packages/human/new.ts']).lane).toBe('gated');
 });
-
-it.each(['docs/lab/feedback-ledger.md', 'docs/lab/lessons.md', 'docs/lab/testing-asks.md'])(
-  'runs the runtime-read contract for %s',
-  (path) => {
-    expect(laneCommands([path], classify([path]).lane)).toContainEqual([
-      'npm',
-      'exec',
-      '--',
-      'vitest',
-      'run',
-      'apps/site/src/lab/lab.test.ts',
-    ]);
-  },
-);
 
 it('builds before the delivery smoke check', () => {
   const commands = laneCommands(['apps/site/index.html'], 'delivery');

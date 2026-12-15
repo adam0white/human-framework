@@ -2,124 +2,124 @@
   "murmur": {
     "framework": "4.17.0",
     "commit": "fbdc1eb38699b839fd66341573193679804366c2",
-    "release": "https://play.adamwhite.work/murmur/release.json",
+    "release": "https://pocketpicnic.party/murmur/release.json",
     "checked": "2026-11-12"
   },
   "stairwell": {
     "framework": "4.17.0",
     "commit": "fbdc1eb38699b839fd66341573193679804366c2",
-    "release": "https://play.adamwhite.work/stairwell/release.json",
+    "release": "https://pocketpicnic.party/stairwell/release.json",
     "checked": "2026-11-12"
   },
   "pass": {
     "framework": "4.17.0",
     "commit": "fbdc1eb38699b839fd66341573193679804366c2",
-    "release": "https://play.adamwhite.work/pass/release.json",
+    "release": "https://pocketpicnic.party/pass/release.json",
     "checked": "2026-11-12"
   },
   "glance": {
     "framework": "4.17.0",
     "commit": "fbdc1eb38699b839fd66341573193679804366c2",
-    "release": "https://play.adamwhite.work/glance/release.json",
+    "release": "https://pocketpicnic.party/glance/release.json",
     "checked": "2026-11-12"
   },
   "watch": {
     "framework": "4.17.0",
     "commit": "590ad42f9b55655ba4f1c989d65c487782f2e30b",
-    "release": "https://human.adamwhite.work/release.json",
+    "release": "https://pocketpicnic.party/watch/release.json",
     "checked": "2026-11-05",
     "status": "Central source checkpoint; the linked live record identifies the deployed commit."
   },
   "hearsay": {
     "framework": "4.17.0",
     "commit": "fbdc1eb38699b839fd66341573193679804366c2",
-    "release": "https://play.adamwhite.work/hearsay/release.json",
+    "release": "https://pocketpicnic.party/hearsay/release.json",
     "checked": "2026-11-12"
   },
   "goodhands": {
     "framework": "4.17.0",
     "commit": "fbdc1eb38699b839fd66341573193679804366c2",
-    "release": "https://play.adamwhite.work/goodhands/release.json",
+    "release": "https://pocketpicnic.party/goodhands/release.json",
     "checked": "2026-11-12"
   },
   "valley": {
     "framework": "4.17.0",
     "commit": "fbdc1eb38699b839fd66341573193679804366c2",
-    "release": "https://play.adamwhite.work/valley/release.json",
+    "release": "https://pocketpicnic.party/valley/release.json",
     "checked": "2026-11-12"
   },
   "voice": {
     "framework": "4.17.0",
     "commit": "590ad42f9b55655ba4f1c989d65c487782f2e30b",
-    "release": "https://human.adamwhite.work/release.json",
+    "release": "https://human.adamwhite.work/lab/release.json",
     "checked": "2026-11-05",
     "status": "Central source checkpoint; the linked live record identifies the deployed commit."
   },
   "well": {
     "framework": "4.17.0",
     "commit": "590ad42f9b55655ba4f1c989d65c487782f2e30b",
-    "release": "https://human.adamwhite.work/release.json",
+    "release": "https://human.adamwhite.work/lab/release.json",
     "checked": "2026-11-05",
     "status": "Central source checkpoint; the linked live record identifies the deployed commit."
   },
   "warren": {
     "framework": "4.17.0",
     "commit": "fbdc1eb38699b839fd66341573193679804366c2",
-    "release": "https://play.adamwhite.work/warren/release.json",
+    "release": "https://pocketpicnic.party/warren/release.json",
     "checked": "2026-11-12"
   },
   "repair": {
     "framework": "4.17.0",
     "commit": "fbdc1eb38699b839fd66341573193679804366c2",
-    "release": "https://play.adamwhite.work/smallworks/release.json",
+    "release": "https://pocketpicnic.party/smallworks/release.json",
     "checked": "2026-11-12"
   },
   "neighbours": {
     "framework": "4.17.0",
     "commit": "fbdc1eb38699b839fd66341573193679804366c2",
-    "release": "https://play.adamwhite.work/neighbours/release.json",
+    "release": "https://pocketpicnic.party/neighbours/release.json",
     "checked": "2026-11-12"
   },
   "rope": {
     "framework": "4.17.0",
     "commit": "fbdc1eb38699b839fd66341573193679804366c2",
-    "release": "https://play.adamwhite.work/rope/release.json",
+    "release": "https://pocketpicnic.party/rope/release.json",
     "checked": "2026-11-12"
   },
   "commonstead": {
     "framework": "4.17.0",
     "commit": "fbdc1eb38699b839fd66341573193679804366c2",
-    "release": "https://play.adamwhite.work/commonstead/release.json",
+    "release": "https://pocketpicnic.party/commonstead/release.json",
     "checked": "2026-11-12"
   },
   "smoke": {
     "framework": "4.17.0",
     "commit": "fbdc1eb38699b839fd66341573193679804366c2",
-    "release": "https://play.adamwhite.work/smoke/release.json",
+    "release": "https://pocketpicnic.party/smoke/release.json",
     "checked": "2026-11-12"
   },
   "word": {
     "framework": "4.17.0",
     "commit": "fbdc1eb38699b839fd66341573193679804366c2",
-    "release": "https://play.adamwhite.work/word/release.json",
+    "release": "https://pocketpicnic.party/word/release.json",
     "checked": "2026-11-12"
   },
   "child": {
     "framework": "4.17.0",
     "commit": "fbdc1eb38699b839fd66341573193679804366c2",
-    "release": "https://play.adamwhite.work/child/release.json",
+    "release": "https://pocketpicnic.party/child/release.json",
     "checked": "2026-11-12"
   },
   "days": {
     "framework": "4.17.0",
     "commit": "fbdc1eb38699b839fd66341573193679804366c2",
-    "release": "https://play.adamwhite.work/days/release.json",
+    "release": "https://pocketpicnic.party/days/release.json",
     "checked": "2026-11-12"
   },
   "lefthand": {
     "framework": "4.17.0",
     "commit": "fbdc1eb38699b839fd66341573193679804366c2",
-    "release": "https://play.adamwhite.work/lefthand/release.json",
+    "release": "https://pocketpicnic.party/lefthand/release.json",
     "checked": "2026-11-12"
   },
   "island": {

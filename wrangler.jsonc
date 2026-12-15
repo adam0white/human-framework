@@ -1,48 +1,12 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "human-framework",
+  // The framework's home page: static files only (see cloudflare.config.ts). The game lab's Worker is deployed
+  // from adam0white/games (folder lab/) and answers its paths on this address by route.
+  "name": "hf-home",
   "account_id": "a20259cba74e506296745f9c67c1f3bc",
   "compatibility_date": "2026-11-05",
   "workers_dev": false,
-  // Owner-authorized default-off free-text prototype; lifetime $1 reservation in R2.
-  "ai": { "binding": "AI" },
   "preview_urls": false,
   "routes": [{ "pattern": "human.adamwhite.work", "custom_domain": true }],
-  // The lab Worker (owner, 2026-10-19: server infrastructure for lab telemetry only). It runs only for the
-  // paths in run_worker_first; everything else is static assets. Privacy: apps/site/lab/privacy/index.html.
-  "main": "./apps/site/worker/lab.ts",
-  "assets": {
-    "directory": "./apps/site/dist",
-    "binding": "ASSETS",
-    "not_found_handling": "none",
-    "run_worker_first": ["/lab/api/*", "/lab/data.json"]
-  },
-  // Private bucket: event batches, daily aggregates, opt-in runs and the private run index. No public access.
-  "r2_buckets": [{ "binding": "LAB", "bucket_name": "hf-lab" }],
-  // One SQLite Durable Object per UTC receipt day for linked records (apps/site/worker/ledger.ts): admission budget,
-  // overflow tickets, the day index it writes to R2 and the day's event-batch counter. It holds the same keys and index
-  // entries as the R2 index and deletes them, and itself, at 180 days. Added 2026-12-01 for launch traffic.
-  "durable_objects": { "bindings": [{ "name": "LEDGER", "class_name": "LinkedLedger" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["LinkedLedger"] }],
-  // Per client address, in memory at the edge only (never stored). Period must be 10 or 60 seconds.
-  "ratelimits": [
-    { "name": "EVENTS_LIMIT", "namespace_id": "4101", "simple": { "limit": 30, "period": 60 } },
-    { "name": "RUNS_LIMIT", "namespace_id": "4102", "simple": { "limit": 3, "period": 60 } },
-    // Shared keys mitigate ingress per location. A conditional R2 counter reserves daily run capacity.
-    { "name": "EVENTS_ALL", "namespace_id": "4103", "simple": { "limit": 600, "period": 60 } },
-    { "name": "RUNS_ALL", "namespace_id": "4104", "simple": { "limit": 12, "period": 60 } }
-  ],
-  // Every ten minutes: advance bounded aggregation/deletion and one private run-index page.
-  "triggers": { "crons": ["*/10 * * * *"] },
-  // Logs, traces and Issues on (owner decision, 2026-11-24; AGENTS.md "Worker observability"). Request logs hold
-  // the client address and headers for seven days; the privacy page says so. The code logs no ids or payloads.
-  "upload_source_maps": true,
-  "observability": {
-    "enabled": true,
-    "redact_query_string": true,
-    "logs": { "enabled": true, "invocation_logs": true, "head_sampling_rate": 1 },
-    // Every request traced while traffic is low (owner, 2026-11-29); lower it when traffic grows.
-    "traces": { "enabled": true, "head_sampling_rate": 1 },
-    "issues": { "enabled": true }
-  }
+  "assets": { "directory": "./apps/site/dist", "not_found_handling": "404-page" }
 }

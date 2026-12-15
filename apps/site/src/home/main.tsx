@@ -9,7 +9,10 @@ declare const __HF_LIBRARY_VERSION__: string;
 declare const __HF_PACKAGE_VERSION__: string;
 
 const ACTIVE_GAMES = PUBLIC_GAMES.filter((g) => g.status === 'active');
-const TOP_GAME = ACTIVE_GAMES[0] ?? { name: 'Twice at the Well', href: '/colony/' };
+const TOP_GAME = ACTIVE_GAMES[0] ?? {
+  name: 'Twice at the Well',
+  href: 'https://human.adamwhite.work/colony/',
+};
 
 const REPO = 'https://github.com/adam0white/human-framework';
 // The shape of packages/human/examples/minimal.ts, the complete host that the package tests run.
@@ -58,7 +61,7 @@ function Home() {
             <a className="cta" href={TOP_GAME.href}>
               Play {TOP_GAME.name}
             </a>
-            <a href="/games/">All games</a>
+            <a href="https://pocketpicnic.party/?who=story">All games</a>
           </p>
         </section>
 
@@ -66,7 +69,7 @@ function Home() {
           <h2 id="play-title">See it in play</h2>
           <GameList games={ACTIVE_GAMES.slice(0, 3)} />
           <p className="note">
-            <a className="ranking-link" href="/games/">
+            <a className="ranking-link" href="https://pocketpicnic.party/?who=story">
               All games, ranked
             </a>
           </p>

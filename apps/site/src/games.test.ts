@@ -2,7 +2,6 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { GAMES, PUBLIC_GAMES } from './games.ts';
-import { LAB_GAMES } from './lab/games.ts';
 import { GameList } from './shared/GameList.tsx';
 
 describe('ranked games', () => {
@@ -36,15 +35,7 @@ describe('ranked games', () => {
       'lefthand',
     ]);
     expect(GAMES.filter((g) => g.status === 'frozen').map((g) => g.id)).toEqual([]);
-    expect(LAB_GAMES).toEqual(
-      GAMES.map(({ id, name, href, rank, status }) => ({
-        id,
-        name,
-        href,
-        rank,
-        status,
-      })),
-    );
+    for (const g of GAMES) expect(g.href).toMatch(/^https:\/\/[a-z.]+\/[a-z]+\/$/);
   });
 
   it('keeps archived games off the public list and numbers the rest without gaps', () => {
@@ -72,8 +63,8 @@ describe('ranked games', () => {
       'child',
       'days',
     ])
-      expect(html).not.toContain(`play.adamwhite.work/${id}/`);
-    expect(html).toContain('play.adamwhite.work/murmur/');
+      expect(html).not.toContain(`pocketpicnic.party/${id}/`);
+    expect(html).toContain('pocketpicnic.party/murmur/');
   });
 
   it('renders semantic ranks and playable links without development labels', () => {

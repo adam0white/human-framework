@@ -11,14 +11,16 @@ by one person; expect an acknowledgement within a week. There is no bug bounty.
 
 ## Scope
 
-- The site at https://human.adamwhite.work (the games and the home page, built from `apps/site`), including its
-  response headers (`apps/site/public/_headers`).
+- The home page at https://human.adamwhite.work (built from `apps/site`), including its response headers
+  (`apps/site/public/_headers`). The games and the game lab, including the lab pages and the lab API on
+  human.adamwhite.work, are built from [adam0white/games](https://github.com/adam0white/games); report problems
+  with them there.
 - The `@adam0white/human-framework` package (`packages/human`) as released on the
   [GitHub releases page](https://github.com/adam0white/human-framework/releases).
 - This repository's GitHub Actions workflows.
 
 Out of scope: the archived v0 codebase under `archive/` (not built or deployed), Cloudflare's own
-infrastructure, and findings that need a compromised browser or device. Saves and playtest exports are the
+infrastructure, and findings that need a compromised browser or device. Game saves are the
 player's own data, held in their browser; a crafted save that only affects the player who loads it is a bug,
 not a vulnerability, unless it runs code or reaches other origins.
 

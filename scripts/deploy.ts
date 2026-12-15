@@ -7,10 +7,11 @@
  * installed with pnpm install --frozen-lockfile; always remove it afterwards. Local checkout edits are excluded.
  * --dry-run uses the same guards, install, build and cleanup; --trust-ci is a legacy alias.
  * Stamp release.json with that SHA and verify the live manifest after a real upload.
- * Upload path (owner, 2026-11-13): Vite bundles the lab Worker and copies the stamped site into
- * .cloudflare/output, then `cf deploy --prebuilt` uploads exactly that. After a cf upload the live response must
- * also carry the `_headers` policy. --wrangler is the one-command rollback: it uploads with `wrangler deploy`
- * from wrangler.jsonc, which stays until cf has run clean (HANDOFF.md).
+ * Upload path (owner, 2026-11-13): Vite bundles the `hf-home` Worker (the home page of human.adamwhite.work,
+ * static assets only) and copies the stamped site into .cloudflare/output, then `cf deploy --prebuilt` uploads
+ * exactly that. After a cf upload the live response must also carry the `_headers` policy. --wrangler is the
+ * one-command rollback: it uploads with `wrangler deploy` from wrangler.jsonc, which stays until cf has run clean
+ * (HANDOFF.md).
  */
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';

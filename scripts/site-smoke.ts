@@ -1,34 +1,22 @@
-/** Static built-page smoke: each site entry must contain bundled JS and resolve its local assets. */
+/** Static built-page smoke: the home page must contain bundled JS and resolve its local assets. */
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const pages = [
-  'index.html',
-  'games/index.html',
-  'colony/index.html',
-  'voice/index.html',
-  'watch/index.html',
-  'lab/index.html',
-  'lab/privacy/index.html',
-  'lab/how-to-playtest/index.html',
-  'lab/identity/index.html',
-  'lab/people/index.html',
-];
-// Deliberately static HTML with CSS; every other entry loads application JS.
-const staticPages = new Set(['lab/privacy/index.html', 'lab/how-to-playtest/index.html']);
+// The site is the home page of human.adamwhite.work. The game lab's pages are deployed from adam0white/games.
+const pages = ['index.html'];
 
 export function smokeSite(dist: string): void {
   const root = resolve(dist);
   for (const page of pages) {
     const html = readFileSync(resolve(root, page), 'utf8');
-    if (!staticPages.has(page) && !/<script\b[^>]*\bsrc=["'][^"']+\.js["']/i.test(html))
+    if (!/<script\b[^>]*\bsrc=["'][^"']+\.js["']/i.test(html))
       throw new Error(`${page}: missing bundled script`);
     for (const match of html.matchAll(/<(script|link)\b[^>]*\b(?:src|href)=["']([^"']+)["']/gi)) {
-      // Alternate data, canonical links and API routes need no static file in dist.
+      // Alternate data and canonical links need no static file in dist.
       if (
         match[1]?.toLowerCase() === 'link' &&
-        !/\brel=["'](?:stylesheet|modulepreload|preload|icon|apple-touch-icon)["']/i.test(match[0])
+        !/\brel=["'](?:stylesheet|modulepreload|preload|icon|apple-touch-icon|manifest)["']/i.test(match[0])
       )
         continue;
       const url = match[2];
@@ -39,7 +27,7 @@ export function smokeSite(dist: string): void {
         throw new Error(`${page}: missing or escaping asset ${url}`);
     }
   }
-  console.log(`Built-page asset smoke passed: ${pages.length} pages`);
+  console.log(`Built-page asset smoke passed: ${pages.length} page${pages.length === 1 ? '' : 's'}`);
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url))

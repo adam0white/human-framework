@@ -8,18 +8,11 @@ import { fileURLToPath } from 'node:url';
 
 export type Lane = 'prose' | 'fast' | 'delivery' | 'gated';
 const priority: Record<Lane, number> = { prose: 0, fast: 1, delivery: 2, gated: 3 };
-const curatedDocs = new Set([
-  'docs/lab/feedback-ledger.md',
-  'docs/lab/lessons.md',
-  'docs/lab/testing-asks.md',
-]);
 
 function fileLane(path: string): Lane {
   if (
-    // Worker source dependencies: lab modules, free-text/core.ts, and src/games.ts.
-    // The import audit in lane-contract.test.ts guards additions outside this directory.
-    /^(packages\/(human|lab-client|lab-kit)\/|apps\/site\/(worker|src\/lab)\/|\.github\/)/.test(path) ||
-    /^(apps\/site\/src\/free-text\/core\.ts|package-lock\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.nvmrc|scripts\/(deploy|release|suite-lock|lane|lockfile-sync)\.ts|wrangler\.jsonc|cloudflare\.config\.ts|vite\.config\.ts|apps\/site\/(public\/_headers|src\/games\.ts)|biome\.json)$/.test(
+    /^(packages\/human\/|\.github\/)/.test(path) ||
+    /^(package-lock\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.nvmrc|scripts\/(deploy|release|suite-lock|lane|lockfile-sync)\.ts|wrangler\.jsonc|cloudflare\.config\.ts|vite\.config\.ts|apps\/site\/public\/_headers|biome\.json)$/.test(
       path,
     ) ||
     /(?:^|\/)(package\.json|tsconfig[^/]*\.json|vitest[^/]*\.config\.ts|AGENTS\.md|CLAUDE\.md)$/.test(path) ||
@@ -34,12 +27,7 @@ function fileLane(path: string): Lane {
     /(?:^|\/)(sw\.ts|service-worker[^/]*)$/.test(path)
   )
     return 'delivery';
-  if (
-    /^(apps\/site\/src\/|packages\/playtester\/)/.test(path) ||
-    /^scripts\/[^/]+\.ts$/.test(path) ||
-    curatedDocs.has(path)
-  )
-    return 'fast';
+  if (/^apps\/site\/src\//.test(path) || /^scripts\/[^/]+\.ts$/.test(path)) return 'fast';
   if (/^(docs\/|research\/|archive\/)/.test(path) || path === 'LICENSE' || /\.md$/.test(path)) return 'prose';
   return 'gated';
 }
@@ -78,9 +66,6 @@ export function laneCommands(changed: readonly string[], lane: Lane): string[][]
     if (sources.length)
       commands.push(['npm', 'exec', '--', 'vitest', 'related', '--run', '--passWithNoTests', ...sources]);
   }
-  // Markdown is read at runtime, outside Vitest's import graph.
-  if (lane !== 'gated' && changed.some((path) => curatedDocs.has(path)))
-    commands.push(['npm', 'exec', '--', 'vitest', 'run', 'apps/site/src/lab/lab.test.ts']);
   if (lane === 'delivery') commands.push(['npm', 'run', 'build'], ['node', 'scripts/site-smoke.ts']);
   if (
     changed.some((path) =>

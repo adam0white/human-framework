@@ -65,7 +65,9 @@ The source audit found direct post-step Person reads in
 `apps/site/src/watch/sim/moments.ts` (`checkMoments`: body/downed and helpers), and
 World offer construction. These paths assume current people. Watch's existing
 `stepCommunity` call has no `catchUp` option. Host adoption requires a separate
-read audit and barriers; this prototype changes no site or game source.
+read audit and barriers; this prototype changes no site or game source. The Watch
+source moved with the game lab to adam0white/games on 2026-12-15; these paths are
+now under `lab/` there.
 
 ## Bounded current measurement
 

@@ -4,7 +4,7 @@ Raw final message of one of three blind consultants for [the HF roadmap](../hf-r
 
 ## (1) What a framework with this ambition should become
 
-HF should become a reusable system for characters whose decisions create playable consequences: people who misunderstand, persist, refuse, negotiate, learn, and change. Its central abstraction should connect bodily condition, perceived circumstances, commitments, intentions, attempts, and consequences without collapsing them into one score. Studios should author situations and action possibilities, then inspect why a particular person responded as they did. One person remains the semantic unit; optional population tooling coordinates many people. The adoption advantage should be reliable contracts, excellent authoring tools, and portable evidence of failures. These are proposals from the packet’s ambition, not an assessment of implementation. The [source method](/Users/abdul/code/.lab-scratch/hf-blind/research/source-method.md) supplies the right discipline: distinguish evidence, interpretation, explanatory models, and engineering choices.
+HF should become a reusable system for characters whose decisions create playable consequences: people who misunderstand, persist, refuse, negotiate, learn, and change. Its central abstraction should connect bodily condition, perceived circumstances, commitments, intentions, attempts, and consequences without collapsing them into one score. Studios should author situations and action possibilities, then inspect why a particular person responded as they did. One person remains the semantic unit; optional population tooling coordinates many people. The adoption advantage should be reliable contracts, excellent authoring tools, and portable evidence of failures. These are proposals from the packet’s ambition, not an assessment of implementation. The [source method](~/code/.lab-scratch/hf-blind/research/source-method.md) supplies the right discipline: distinguish evidence, interpretation, explanatory models, and engineering choices.
 
 **Vision: Give game makers people whose choices remain understandable, consequential, and reproducible across games and populations.**
 
@@ -50,7 +50,7 @@ The proofs below establish software behavior and usefulness, not human validity.
 
 7. **Relationships and commitments with explicit lifecycles.**  
    **What:** Represent requests, acceptance, release, fulfillment, abandonment, and renegotiation. Separate material outcomes from personal interpretations and recipient responses. Never force compliance through the bookkeeping system.  
-   **Why / games:** This creates continuing social consequences for colony sims and household dramas. The [cooperation boundary](/Users/abdul/code/.lab-scratch/hf-blind/research/cooperation-boundary.md) provides a strong foundation.  
+   **Why / games:** This creates continuing social consequences for colony sims and household dramas. The [cooperation boundary](~/code/.lab-scratch/hf-blind/research/cooperation-boundary.md) provides a strong foundation.  
    **Unit:** A failed attempt cannot fulfill a commitment; duplicate receipts cannot fulfill it twice.  
    **Headless control:** Compare reusable commitments against direct host rules during a shared-resource shortage. Measure continuity, authoring cost, and explanation quality—not maximum production alone.
 
@@ -64,7 +64,7 @@ The proofs below establish software behavior and usefulness, not human validity.
    **What:** Separate bodily condition, perceived condition, current performance, learned competence, habits, and slow commitments. Use task-specific learning and explicit transfer links. Keep active obligations outside disposable memory summaries.  
    **Why / games:** Apprenticeship, recovery, aging, and generational games need histories that affect later choices.  
    **Unit:** Temporary fatigue cannot erase learned competence; unconfigured transfer remains absent.  
-   **Headless control:** Compare practice, rest, instruction, and frozen-learning conditions with matched exposure and retests. Measure useful performance separately from accumulated practice, following the cautions in [empirical models](/Users/abdul/code/.lab-scratch/hf-blind/research/empirical-models.md).
+   **Headless control:** Compare practice, rest, instruction, and frozen-learning conditions with matched exposure and retests. Measure useful performance separately from accumulated practice, following the cautions in [empirical models](~/code/.lab-scratch/hf-blind/research/empirical-models.md).
 
 10. **A studio SDK with conformance and evidence tools.**  
     **What:** Small adapters, versioned schemas, batch runners, compatibility checks, minimal examples, and provenance-bearing content packs. Every capability declares scope, unsupported cases, and a simpler baseline.  
@@ -88,7 +88,7 @@ The proofs below establish software behavior and usefulness, not human validity.
 
 - **A universal human optimizer.** One utility score or grand equation will erase distinctions authors need. Let competing policies earn their place through discriminating tests.
 
-- **Spiritual measurements or hidden verdicts.** Never quantify ruh or compute divine acceptance. Qalb, nafs, fitra, and ʿaql remain read-only lenses plus provenance-bearing held readings per person, never scalars. Follow the [reconciliation boundaries](/Users/abdul/code/.lab-scratch/hf-blind/research/reconciliation.md).
+- **Spiritual measurements or hidden verdicts.** Never quantify ruh or compute divine acceptance. Qalb, nafs, fitra, and ʿaql remain read-only lenses plus provenance-bearing held readings per person, never scalars. Follow the [reconciliation boundaries](~/code/.lab-scratch/hf-blind/research/reconciliation.md).
 
 - **Invented rulings and faith optimization.** Source norms from `research/`; otherwise mark **source needed**. Preserve interpretive differences and review status. Religious practices remain quiet parts of life, never the central mechanic or a productivity strategy.
 
