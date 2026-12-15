@@ -1286,6 +1286,7 @@ const advance: T.BodyOwner['advance'] = (state, ctx) => {
       else if (
         opened &&
         opened.at === c.clock.conditionAnchorMs &&
+        at === opened.at &&
         opened.anchor === anchorText &&
         c.errors.length === 0 &&
         opened.from.errors.length === 0 &&
