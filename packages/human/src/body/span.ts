@@ -604,10 +604,10 @@ export function rebaseHazard(
 export function ageYearsAt(birthAt: number, at: number): number {
   if (!Number.isSafeInteger(birthAt) || !Number.isSafeInteger(at))
     throw new RangeError('safe authored age clocks required');
-  const delta = BigInt(at) - BigInt(birthAt);
-  if (delta > BigInt(Number.MAX_SAFE_INTEGER) || delta < -BigInt(Number.MAX_SAFE_INTEGER))
-    throw new RangeError('unsupported age duration');
-  return Number(delta) / YEAR;
+  // The difference of two safe integers is exact, or it rounds to a value outside the safe range.
+  const delta = at - birthAt;
+  if (!Number.isSafeInteger(delta)) throw new RangeError('unsupported age duration');
+  return delta / YEAR;
 }
 export function addTime(at: number, durationMs: number): number {
   const end = BigInt(at) + BigInt(durationMs);

@@ -12,7 +12,13 @@ import {
   probePhysiology,
   probeRetained,
 } from './run-advance.ts';
-import { canonicalJson, compareCodePoints, hashCanonical } from './run-canonical.ts';
+import {
+  canonicalJson,
+  canonicalParsed,
+  compareCodePoints,
+  hashCanonical,
+  hashCanonicalText,
+} from './run-canonical.ts';
 import { Frame } from './run-dispatch.ts';
 import { validateActor } from './run-integrity.ts';
 import { commitTransaction, freezeData, RunLimitError, readKernel, stageTransaction } from './run-kernel.ts';
@@ -63,13 +69,17 @@ export function step(run: T.Run, input: T.DeepReadonly<T.StepBatch>): T.Result<T
   const fidelity = initial.pending.length ? initial.cursor.fidelity : (batch.fidelity ?? { mode: 'fine' });
   stage.current.cursor = { ...initial.cursor, fidelity };
   try {
+    const texts = new Map<T.Id, string>();
     for (const entry of batch.inputs) {
       const ordinal = stage.current.counters.nextInput++;
       if (!Number.isSafeInteger(stage.current.counters.nextInput))
         throw new RunLimitError('Input counter exhausted');
-      stage.receipts.inputs.push({ id: entry.id, ordinal, hash: hashCanonical('hf-run4/input', entry) });
+      // One text serves the receipt and the detached queue copy.
+      const text = canonicalParsed(entry);
+      texts.set(entry.id, text);
+      stage.receipts.inputs.push({ id: entry.id, ordinal, hash: hashCanonicalText('hf-run4/input', text) });
     }
-    stage.current.queue = [...stage.current.queue, ...queuedInputs(record.spec.id, batch.inputs)].sort(
+    stage.current.queue = [...stage.current.queue, ...queuedInputs(record.spec.id, batch.inputs, texts)].sort(
       compareScheduled,
     );
     // Reuse only the absence of a reached hazard under identical physical inputs.
@@ -267,8 +277,7 @@ export function step(run: T.Run, input: T.DeepReadonly<T.StepBatch>): T.Result<T
           causes,
           OWNERS,
         );
-      let physical = physics(to),
-        mental = retained(to);
+      let physical = physics(to);
       const currentHazard = physical.boundaries.find(
         (boundary) => boundary.kind === 'hazard' && boundary.at === stage.current.at,
       );
@@ -280,7 +289,11 @@ export function step(run: T.Run, input: T.DeepReadonly<T.StepBatch>): T.Result<T
         );
         continue;
       }
-      const reached = Math.min(to, physical.through, mental.through);
+      // The retained owners' boundaries do not depend on how far a probe asks, so ask no further than
+      // physiology reaches. When they reach as far, this is already the proposal to commit.
+      const asked = Math.min(to, physical.through);
+      let mental = retained(asked);
+      const reached = Math.min(asked, mental.through);
       // Keep the crossing from the original proposal: restaging to the crossing
       // can fit the final readout cell differently at its endpoint.
       const bodyReviews = physical.boundaries.filter(
@@ -289,7 +302,7 @@ export function step(run: T.Run, input: T.DeepReadonly<T.StepBatch>): T.Result<T
       if (reached !== to) {
         to = reached;
         physical = physics(to);
-        mental = retained(to);
+        if (reached !== asked) mental = retained(to);
       }
       const boundary = physical.boundaries.find(
         (boundary) => boundary.at === stage.current.at && boundary.kind === 'hazard',

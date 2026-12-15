@@ -58,6 +58,7 @@ export function nextDailyAt(after: T.Time, anchor: T.Time): T.Result<T.Time> {
 export function queuedInputs(
   runId: T.Id,
   inputs: readonly T.DeepReadonly<T.Input>[],
+  texts: ReadonlyMap<T.Id, string>,
 ): readonly T.ScheduledEvent[] {
   return [...inputs].sort(compareInputs).map((input) => ({
     id: hashCanonical('hf-run4/queued-input', runId, input.id),
@@ -66,7 +67,7 @@ export function queuedInputs(
     causalId: input.id,
     localOrdinal: 0,
     // Only newly admitted input bytes are detached; prior queue/history is shared.
-    data: { kind: 'input', input: JSON.parse(canonicalJson(input)) as T.Input },
+    data: { kind: 'input', input: JSON.parse(texts.get(input.id) ?? canonicalJson(input)) as T.Input },
   }));
 }
 export function calendarSchedule(spec: T.DeepReadonly<T.RunSpec>): readonly T.ScheduledEvent[] {

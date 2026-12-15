@@ -105,6 +105,27 @@ describe('HF4 concurrent needs', () => {
     for (const at of [1, 1001, 15000, 1000000]) materializeNeeds(c, at);
     expect(materializeNeeds(c, 3600000).autonomy).toBeCloseTo(expected, 12);
   });
+  test('a fit kept for an interval equals a fresh one, whatever body cells come before or after', () => {
+    const hour = 3600000;
+    const cell = (from: number, value: number) =>
+      Object.freeze({ kind: 'constant' as const, from, to: from + hour, value });
+    const path = (...segments: ReturnType<typeof cell>[]): BodyTrajectory => {
+      const from = segments[0]?.from ?? 0,
+        to = segments.at(-1)?.to ?? 0;
+      const scalar = { from, to, segments };
+      return { ...body(scalar), readout: body().readout.map((r) => ({ ...r, path: scalar })) };
+    };
+    // One context, since its character and environment are named by identity too.
+    const premises = context();
+    const [a, b, c] = [cell(0, 0.2), cell(hour, 0.4), cell(2 * hour, 0.6)];
+    // The last differs from the first only before the interval it shares, and is read at the shared end.
+    for (const cells of [path(a, b), path(b, c), path(a, b, c), path(cell(0, 0.9), b)]) {
+      const at = { ...premises, body: cells };
+      // A new context has a new environment, which is named by identity, so nothing kept can answer for it.
+      const fresh = projectNeedTrajectory({ ...context(), body: cells });
+      expect(projectNeedTrajectory(at)).toEqual(fresh);
+    }
+  });
   test('satisfaction follows received perceived body paths and psychological state', () => {
     const c = context();
     const well = needSatisfactionAt(c, 0);

@@ -125,6 +125,33 @@ const numericId = (id: string, prefix: string): number | null => {
   const n = Number(id.slice(1));
   return Number.isSafeInteger(n) ? n : null;
 };
+/** Every identity ever allocated stays below its counter. */
+function rewoundCounter(
+  allocations: readonly Reference[],
+  prefix: 'e' | 'g',
+  counter: number,
+): ValidationIssue[] {
+  const issues: ValidationIssue[] = [];
+  const kind = prefix === 'e' ? 'episode' : 'gist';
+  for (const ref of allocations)
+    if (ref.kind === kind) {
+      const ordinal = numericId(ref.id, prefix);
+      if (ordinal === null || ordinal >= counter)
+        issues.push({
+          path: prefix === 'e' ? 'episodes' : 'gists',
+          code: 'invalid-schema',
+          message: 'Counter rewinds an allocated identity',
+        });
+    }
+  return issues;
+}
+const rewoundCounters = (
+  state: DeepReadonly<MemoryOwnedState>,
+  allocations: readonly Reference[],
+): ValidationIssue[] => [
+  ...rewoundCounter(allocations, 'e', state.nextEpisode),
+  ...rewoundCounter(allocations, 'g', state.nextGist),
+];
 const loss = (e: DeepReadonly<Episode>) =>
   e.action === 'death' || e.tags.some((t) => CUE_RECALL_DEFAULTS.lossTags.includes(t));
 const sameStory = (a: DeepReadonly<Episode>, b: DeepReadonly<Episode>) =>
@@ -137,10 +164,46 @@ const output = <S>(state: S, at: number): OwnerOutput<S> => ({
   advancedThrough: at,
 });
 
+/** SCOPE: states this module built itself from a state that passed the full check, changed only by the elapsed
+ * decay of salience (or checked again after a fold), and then froze through and through. Nobody can change them, so
+ * their content is not walked again. Admission, import, restored copies and replayed archives arrive as other
+ * objects, so they never match and are always checked in full. This is a cache, not state. */
+const settledStates = new WeakMap<object, DeepReadonly<MemoryOwnedState>>();
+function isSettled(state: DeepReadonly<MemoryOwnedState>): boolean {
+  const known = state && typeof state === 'object' ? settledStates.get(state.episodes) : undefined;
+  return (
+    known !== undefined &&
+    known.gists === state.gists &&
+    known.expectations === state.expectations &&
+    known.nextEpisode === state.nextEpisode &&
+    known.nextGist === state.nextGist &&
+    Reflect.ownKeys(state).length === 5
+  );
+}
+function settle(state: MemoryOwnedState): MemoryOwnedState {
+  for (const list of [state.episodes, state.gists]) {
+    for (const e of list) {
+      Object.freeze(e.tags);
+      Object.freeze(e);
+    }
+    Object.freeze(list);
+  }
+  if (!Object.isFrozen(state.expectations)) {
+    for (const x of state.expectations) {
+      Object.freeze(x.needs);
+      Object.freeze(x);
+    }
+    Object.freeze(state.expectations);
+  }
+  settledStates.set(state.episodes, Object.freeze({ ...state }));
+  return state;
+}
+
 export function validateMemory(
   state: DeepReadonly<MemoryOwnedState>,
   allocations: readonly Reference[],
 ): ValidationIssue[] {
+  if (isSettled(state)) return rewoundCounters(state, allocations);
   const issues: ValidationIssue[] = validateNarrativeJson(state, 'memory');
   issues.push(
     ...validateNarrativeFields(
@@ -223,12 +286,7 @@ export function validateMemory(
       if (e.recalledAt !== undefined && !Number.isSafeInteger(e.recalledAt))
         bad(`${path}.${e.id}.recalledAt`, 'Invalid recall clock');
     }
-    const kind = prefix === 'e' ? 'episode' : 'gist';
-    for (const ref of allocations)
-      if (ref.kind === kind) {
-        const ordinal = numericId(ref.id, prefix);
-        if (ordinal === null || ordinal >= counter) bad(path, 'Counter rewinds an allocated identity');
-      }
+    issues.push(...rewoundCounter(allocations, prefix, counter));
   }
   for (const g of state.gists)
     if (
@@ -283,10 +341,19 @@ export function validateMemory(
 // Elapsed decay/folding changes only episode/gist records and their containers.
 // Tags are replaced when folded; expectations are read-only until a real receipt.
 function elapsedMemory(state: DeepReadonly<MemoryOwnedState>): MemoryOwnedState {
+  // A settled state's tags are frozen, so its records can share them.
+  if (isSettled(state))
+    return {
+      ...copyContinuation<MemoryOwnedState>(state),
+      episodes: state.episodes.map((episode) => ({ ...episode })) as Episode[],
+      gists: state.gists.map((gist) => ({ ...gist })) as Gist[],
+    };
   return {
     ...copyContinuation<MemoryOwnedState>(state),
     episodes: state.episodes.map((episode) => ({ ...episode, tags: [...episode.tags] })),
     gists: state.gists.map((gist) => ({ ...gist, tags: [...gist.tags] })),
+    // Copied here because the result is frozen, and these records still belong to the source.
+    expectations: cloneData(state.expectations) as MemoryOwnedState['expectations'],
   };
 }
 function checkMemory(state: DeepReadonly<MemoryOwnedState>, allocations: readonly Reference[]): void {
@@ -488,7 +555,11 @@ export const memoryOwner: MemoryOwner = {
     const firstFold = out.episodes.reduce<number>((next, e) => Math.min(next, e.at + horizon + 1), Infinity);
     const through = Math.min(context.to, Math.max(context.from, firstFold));
     // base.state passed above with the allocations, a stricter check than this one without them.
-    const settled = folded ? checked(out) : copyContinuation<MemoryOwnedState>(base.state);
+    const settled = folded
+      ? settle(checked(out))
+      : isSettled(base.state)
+        ? (base.state as MemoryOwnedState)
+        : settle(cloneData(base.state) as MemoryOwnedState);
     decay((through - anchor.at) / 60000);
     // Fold on the first integer millisecond beyond the horizon, not an arbitrary caller endpoint.
     const due = out.episodes.filter((e) => through - e.at > horizon);
@@ -498,13 +569,11 @@ export const memoryOwner: MemoryOwner = {
       const at = e.at + horizon + 1;
       return n === null ? at : Math.min(n, at);
     }, null);
-    return {
-      ...output(out, through),
-      nextBoundary: next,
-      continuation: due.length
-        ? { anchor: { at: through, conditionId: `memory-fold:${through}` }, state: checked(out) }
-        : { anchor, state: settled },
-    };
+    const continuation = due.length
+      ? { anchor: { at: through, conditionId: `memory-fold:${through}` }, state: settle(checked(out)) }
+      : { anchor, state: settled };
+    // `out` is the checked state after decay alone, or it passed the check above after its folds.
+    return { ...output(settle(out), through), nextBoundary: next, continuation };
   },
   receiveMaternalBirth(state, input, context) {
     if (input.mother !== context.person || input.at !== context.at)

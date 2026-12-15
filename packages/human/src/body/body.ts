@@ -379,6 +379,39 @@ const cellPaths = new Memo<{
   fields: readonly (readonly T.ScalarTrajectory['segments'][number][] | null)[];
   readout: readonly (readonly T.ScalarTrajectory['segments'][number][])[];
 }>(256);
+type CellPaths = ReturnType<(typeof cellPaths)['get']>;
+/** What the integration of one canonical cell set leaves in the continuation. */
+type CellStep = {
+  anchor: T.BodyVector;
+  start: number;
+  end: number;
+  nextTrialWidthMinutes: number;
+  errors: T.BodyContinuation['errors'];
+  cells: T.BodyContinuation['cells'];
+  hazardCell: T.ScalarCell | null;
+  calls: number;
+};
+/** The inputs of a step that its predecessor's identity does not carry; `premises` prints the rest. */
+type CellSource = Pick<CellStep, 'anchor' | 'end' | 'nextTrialWidthMinutes' | 'errors'> & {
+  premises: string;
+  integral: number;
+};
+/** SCOPE: a probe integrates every cell up to its requested end, but only the span actually reached is kept, so the
+ * next probe of an undisturbed body needs the same later cells again. Each cell set follows from the one before it
+ * and never from the caller's endpoint. These tables remember, by the identity of a cell set, the one that follows
+ * and the paths read from it. Every other input is compared before reuse; anything else is integrated afresh.
+ * Cell records are replaced, never changed in place (see copyContinuation). This is a cache, not state. */
+const followingCells = new WeakMap<object, { from: CellSource; step: CellStep }>();
+const firstCells = new WeakMap<object, { anchor: string; at: number; from: CellSource; step: CellStep }>();
+const pathsOfCells = new WeakMap<
+  object,
+  { premises: string; anchor: object; end: number; paths: CellPaths }
+>();
+const sameSource = (a: CellSource, b: CellSource): boolean =>
+  a.premises === b.premises &&
+  a.end === b.end &&
+  a.nextTrialWidthMinutes === b.nextTrialWidthMinutes &&
+  a.integral === b.integral;
 /**
  * Components whose bound clamp the right-hand side decides at the cell anchor. Satiety
  * and hydration fall at a state-independent rate; health moves at a rate that does not
@@ -1204,6 +1237,25 @@ const advance: T.BodyOwner['advance'] = (state, ctx) => {
         ctx,
       ),
     };
+  // Integrated fields are read from the cells and the anchor; a physical event, which changes others, ends the loop.
+  let premises: string | undefined;
+  const premisesOf = (keys: readonly T.BodyFieldKey[]): string => {
+    premises ??= JSON.stringify([
+      materialize(
+        b,
+        keys,
+        keys.map(() => 0),
+      ),
+      conditionId,
+      c.clock.conditionAnchorMs,
+      ctx.environment,
+      ctx.life.birthAt,
+      ctx.perception,
+      ctx.pregnancy ?? null,
+      keyOf(ctx.effective.builtins),
+    ]);
+    return premises;
+  };
   while (at < ctx.to) {
     const flat = flatten(c.anchor);
     let cells = c.cells.map((x) => x.cell);
@@ -1211,72 +1263,135 @@ const advance: T.BodyOwner['advance'] = (state, ctx) => {
     let start = cells[0]?.originMs ?? at;
     let hazardCell = d.hazard.activeIntegralCell;
     if (!cells.length || at >= end) {
-      const baseAt = cells.length ? end : c.clock.conditionAnchorMs;
-      const values = cells.length ? cells.map((x) => evaluateCell(x, end)) : flat.values;
-      const base = exactState(materialize(b, flat.keys, values), c.anchor, start, baseAt, ctx);
-      c = { ...c, anchor: bodyVector(base) };
-      const f = flatten(c.anchor);
-      const initial = d.hazard.acceptedIntegral;
-      let trialWidth = numericalWidth(
-        Math.min(
-          Math.max(1, c.nextTrialWidthMinutes * 60000),
-          dailyPolicy(ctx.fidelity) ? DAY : initialWidth(1440),
-        ),
-        ctx.fidelity,
-        !cells.length,
-      );
-      let isolation = 0;
-      while (
-        possibleDoze(base, baseAt, baseAt + trialWidth, ctx) &&
-        [0, 0.2, 0.3, 0.5, 0.8, 8 / 9, 1].every(
-          (q) =>
-            lambda(
-              exactState(copy<T.BodyState>(base), c.anchor, baseAt, baseAt + q * trialWidth, ctx),
-              baseAt + q * trialWidth,
-            ) === 0,
-        )
-      ) {
-        if (trialWidth <= 1 || ++isolation > 32)
-          throw new EngineLimitError('limit-exceeded: unresolved positive doze eligibility');
-        trialWidth = Math.max(1, Math.floor(trialWidth / 2));
-      }
-      const result = integrateCell(
-        baseAt,
-        [...f.values, initial],
-        trialWidth,
-        rhs(base, f.keys, ctx, baseAt),
-        numericalTolerance(ctx.fidelity),
-        f.values
-          .map((_, i) =>
-            f.keys[i]?.component === 'sleep-debt-hours'
-              ? ctx.effective.builtins.BODY_DEFAULTS.maxSleepDebt
-              : 1,
-          )
-          .concat(1),
-        [f.values.length],
-        branchGate(f.keys, base, ctx.effective.builtins.BODY_DEFAULTS.minIllnessTrend),
-      );
-      calls += result.calls;
-      if (calls > 8192 || ++segments > 1024)
-        throw new EngineLimitError('limit-exceeded: body span; use shorter span');
-      cells = result.cells.slice(0, -1);
-      hazardCell = result.cells.at(-1) ?? null;
-      start = baseAt;
-      end = result.to;
-      c = {
-        ...c,
-        acceptedThroughMs: end,
-        nextTrialWidthMinutes: result.nextWidth / 60000,
-        errors: f.keys.map((field) => ({
-          field,
-          absoluteNormalizedErrorEstimate:
-            (c.errors.find(
-              (x) => x.field.component === field.component && x.field.recordId === field.recordId,
-            )?.absoluteNormalizedErrorEstimate ?? 0) + result.error,
-        })),
-        cells: f.keys.map((field, i) => ({ field, cell: required(cells[i]) })),
+      const source: CellSource = {
+        premises: premisesOf(flat.keys),
+        anchor: c.anchor,
+        end,
+        nextTrialWidthMinutes: c.nextTrialWidthMinutes,
+        errors: c.errors,
+        integral: d.hazard.acceptedIntegral,
       };
-      d = { ...d, hazard: { ...d.hazard, activeIntegralCell: hazardCell, acceptedThroughMs: end } };
+      const opening = cells.length === 0;
+      const followed = opening ? undefined : followingCells.get(c.cells);
+      const opened = opening ? firstCells.get(state) : undefined;
+      const anchorText = opening ? JSON.stringify(c.anchor) : '';
+      let known: CellStep | undefined;
+      if (
+        followed &&
+        followed.from.anchor === c.anchor &&
+        followed.from.errors === c.errors &&
+        sameSource(followed.from, source)
+      )
+        known = followed.step;
+      else if (
+        opened &&
+        opened.at === c.clock.conditionAnchorMs &&
+        at === opened.at &&
+        opened.anchor === anchorText &&
+        c.errors.length === 0 &&
+        opened.from.errors.length === 0 &&
+        sameSource(opened.from, source)
+      )
+        known = opened.step;
+      const priorCells = c.cells;
+      if (known) {
+        calls += known.calls;
+        if (calls > 8192 || ++segments > 1024)
+          throw new EngineLimitError('limit-exceeded: body span; use shorter span');
+        cells = known.cells.map((x) => x.cell) as T.ScalarCell[];
+        hazardCell = known.hazardCell;
+        start = known.start;
+        end = known.end;
+        c = {
+          ...c,
+          anchor: known.anchor,
+          acceptedThroughMs: end,
+          nextTrialWidthMinutes: known.nextTrialWidthMinutes,
+          errors: known.errors,
+          cells: known.cells,
+        };
+        d = { ...d, hazard: { ...d.hazard, activeIntegralCell: hazardCell, acceptedThroughMs: end } };
+      } else {
+        const baseAt = cells.length ? end : c.clock.conditionAnchorMs;
+        const values = cells.length ? cells.map((x) => evaluateCell(x, end)) : flat.values;
+        const base = exactState(materialize(b, flat.keys, values), c.anchor, start, baseAt, ctx);
+        c = { ...c, anchor: bodyVector(base) };
+        const f = flatten(c.anchor);
+        const initial = d.hazard.acceptedIntegral;
+        let trialWidth = numericalWidth(
+          Math.min(
+            Math.max(1, c.nextTrialWidthMinutes * 60000),
+            dailyPolicy(ctx.fidelity) ? DAY : initialWidth(1440),
+          ),
+          ctx.fidelity,
+          !cells.length,
+        );
+        let isolation = 0;
+        while (
+          possibleDoze(base, baseAt, baseAt + trialWidth, ctx) &&
+          [0, 0.2, 0.3, 0.5, 0.8, 8 / 9, 1].every(
+            (q) =>
+              lambda(
+                exactState(copy<T.BodyState>(base), c.anchor, baseAt, baseAt + q * trialWidth, ctx),
+                baseAt + q * trialWidth,
+              ) === 0,
+          )
+        ) {
+          if (trialWidth <= 1 || ++isolation > 32)
+            throw new EngineLimitError('limit-exceeded: unresolved positive doze eligibility');
+          trialWidth = Math.max(1, Math.floor(trialWidth / 2));
+        }
+        const result = integrateCell(
+          baseAt,
+          [...f.values, initial],
+          trialWidth,
+          rhs(base, f.keys, ctx, baseAt),
+          numericalTolerance(ctx.fidelity),
+          f.values
+            .map((_, i) =>
+              f.keys[i]?.component === 'sleep-debt-hours'
+                ? ctx.effective.builtins.BODY_DEFAULTS.maxSleepDebt
+                : 1,
+            )
+            .concat(1),
+          [f.values.length],
+          branchGate(f.keys, base, ctx.effective.builtins.BODY_DEFAULTS.minIllnessTrend),
+        );
+        calls += result.calls;
+        if (calls > 8192 || ++segments > 1024)
+          throw new EngineLimitError('limit-exceeded: body span; use shorter span');
+        cells = result.cells.slice(0, -1);
+        hazardCell = result.cells.at(-1) ?? null;
+        start = baseAt;
+        end = result.to;
+        c = {
+          ...c,
+          acceptedThroughMs: end,
+          nextTrialWidthMinutes: result.nextWidth / 60000,
+          errors: f.keys.map((field) => ({
+            field,
+            absoluteNormalizedErrorEstimate:
+              (c.errors.find(
+                (x) => x.field.component === field.component && x.field.recordId === field.recordId,
+              )?.absoluteNormalizedErrorEstimate ?? 0) + result.error,
+          })),
+          cells: f.keys.map((field, i) => ({ field, cell: required(cells[i]) })),
+        };
+        d = { ...d, hazard: { ...d.hazard, activeIntegralCell: hazardCell, acceptedThroughMs: end } };
+        const step: CellStep = {
+          anchor: c.anchor,
+          start,
+          end,
+          nextTrialWidthMinutes: c.nextTrialWidthMinutes,
+          errors: c.errors,
+          cells: c.cells,
+          hazardCell,
+          calls: result.calls,
+        };
+        if (opening)
+          firstCells.set(state, { anchor: anchorText, at: c.clock.conditionAnchorMs, from: source, step });
+        else followingCells.set(priorCells, { from: source, step });
+      }
     }
     const keys = c.cells.map((x) => x.field);
     const bodyAt = (t: number) =>
@@ -1326,61 +1441,69 @@ const advance: T.BodyOwner['advance'] = (state, ctx) => {
     // Cells cover the full canonical numerical dependency, not just the caller target.
     // The sampled paths are a pure function of the cell and the body's non-integrated
     // fields, so every probe of this cell reuses them (see core/memo.ts).
-    const derived = cellPaths.get(
-      JSON.stringify([
-        materialize(
-          b,
-          keys,
-          keys.map(() => 0),
-        ),
-        c.cells,
-        c.anchor,
-        start,
-        end,
-        ctx.environment,
-        ctx.life.birthAt,
-        ctx.perception,
-        ctx.pregnancy ?? null,
-        keyOf(ctx.effective.builtins),
-        ctx.effectiveParametersHash,
-      ]),
-      () => {
-        const reads = new Map<number, T.BodyReadout>();
-        const read = (t: number) => {
-          const hit = reads.get(t);
-          if (hit) return hit;
-          const r = readBody(viewAt(t), t, ctx.effective.builtins.BODY_DEFAULTS, ctx.perception);
-          reads.set(t, r);
-          return r;
-        };
-        return {
-          fields: keys.map((field, i) =>
-            analyticComponents.has(field.component)
-              ? numericalPath(
-                  start,
-                  end,
-                  (t) => required(flatten(bodyVector(viewAt(t))).values[i]),
-                  ctx.fidelity,
-                )
-              : null,
+    const readPaths = () =>
+      cellPaths.get(
+        JSON.stringify([
+          materialize(
+            b,
+            keys,
+            keys.map(() => 0),
           ),
-          readout: readoutNames.map((name) =>
-            numericalPath(
-              start,
-              end,
-              (t) => {
-                if (name === 'moving' || name === 'manipulation' || name === 'sight')
-                  return readCapacities(viewAt(t))[name];
-                if (name.startsWith('perceived-'))
-                  return read(t).perceived[name.slice(10) as keyof T.BodyReadout['perceived']];
-                return read(t)[name as Exclude<keyof T.BodyReadout, 'perceived'>];
-              },
-              ctx.fidelity,
+          c.cells,
+          c.anchor,
+          start,
+          end,
+          ctx.environment,
+          ctx.life.birthAt,
+          ctx.perception,
+          ctx.pregnancy ?? null,
+          keyOf(ctx.effective.builtins),
+          ctx.effectiveParametersHash,
+        ]),
+        () => {
+          const reads = new Map<number, T.BodyReadout>();
+          const read = (t: number) => {
+            const hit = reads.get(t);
+            if (hit) return hit;
+            const r = readBody(viewAt(t), t, ctx.effective.builtins.BODY_DEFAULTS, ctx.perception);
+            reads.set(t, r);
+            return r;
+          };
+          return {
+            fields: keys.map((field, i) =>
+              analyticComponents.has(field.component)
+                ? numericalPath(
+                    start,
+                    end,
+                    (t) => required(flatten(bodyVector(viewAt(t))).values[i]),
+                    ctx.fidelity,
+                  )
+                : null,
             ),
-          ),
-        };
-      },
-    );
+            readout: readoutNames.map((name) =>
+              numericalPath(
+                start,
+                end,
+                (t) => {
+                  if (name === 'moving' || name === 'manipulation' || name === 'sight')
+                    return readCapacities(viewAt(t))[name];
+                  if (name.startsWith('perceived-'))
+                    return read(t).perceived[name.slice(10) as keyof T.BodyReadout['perceived']];
+                  return read(t)[name as Exclude<keyof T.BodyReadout, 'perceived'>];
+                },
+                ctx.fidelity,
+              ),
+            ),
+          };
+        },
+      );
+    const seen = pathsOfCells.get(c.cells);
+    const derived =
+      seen && seen.anchor === c.anchor && seen.end === end && seen.premises === premisesOf(keys)
+        ? seen.paths
+        : readPaths();
+    if (derived !== seen?.paths)
+      pathsOfCells.set(c.cells, { premises: premisesOf(keys), anchor: c.anchor, end, paths: derived });
     for (let i = 0; i < keys.length; i++) {
       const field = required(keys[i]);
       const id = JSON.stringify(field);
@@ -1940,12 +2063,23 @@ function forecast(
             t,
             context,
           );
+        // As in `advance`, views that are only read share one body for each sample time: the boundary search and the
+        // four readings sample the same cells, mostly at the same times. The budget still counts every reading.
+        const views = new Map<number, { body: T.BodyState; read?: T.BodyReadout }>();
+        const viewAt = (t: number) => {
+          let view = views.get(t);
+          if (!view) {
+            view = { body: bodyAt(t) };
+            views.set(t, view);
+          }
+          return view;
+        };
         const physicalAt = firstPhysicalBoundary(
           start,
           stop,
           r.cells.slice(0, -1),
           flat.keys,
-          bodyAt,
+          (t) => viewAt(t).body,
           context,
         );
         const physical = physicalAt !== null;
@@ -1956,9 +2090,9 @@ function forecast(
             stop,
             (t) => {
               budget?.debit('reads');
-              return readBody(bodyAt(t), t, ctx.effective.builtins.BODY_DEFAULTS, ctx.perception).perceived[
-                key
-              ];
+              const view = viewAt(t);
+              view.read ??= readBody(view.body, t, ctx.effective.builtins.BODY_DEFAULTS, ctx.perception);
+              return view.read.perceived[key];
             },
             0,
             undefined,
