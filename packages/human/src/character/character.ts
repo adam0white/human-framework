@@ -276,7 +276,7 @@ export function readCharacterTrajectory(
   if (!reading) {
     const state = matureCharacter(path.continuation.state, path.bornAt, at, path.parameters, true);
     reading = Object.freeze({ traits: Object.freeze(state.traits), values: Object.freeze(state.values) });
-    if (times.size >= 4096) times.clear();
+    if (times.size >= 512) times.clear();
     times.set(at, reading);
   }
   return reading;
