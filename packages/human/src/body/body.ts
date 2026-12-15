@@ -2062,12 +2062,23 @@ function forecast(
             t,
             context,
           );
+        // As in `advance`, views that are only read share one body for each sample time: the boundary search and the
+        // four readings sample the same cells, mostly at the same times. The budget still counts every reading.
+        const views = new Map<number, { body: T.BodyState; read?: T.BodyReadout }>();
+        const viewAt = (t: number) => {
+          let view = views.get(t);
+          if (!view) {
+            view = { body: bodyAt(t) };
+            views.set(t, view);
+          }
+          return view;
+        };
         const physicalAt = firstPhysicalBoundary(
           start,
           stop,
           r.cells.slice(0, -1),
           flat.keys,
-          bodyAt,
+          (t) => viewAt(t).body,
           context,
         );
         const physical = physicalAt !== null;
@@ -2078,9 +2089,9 @@ function forecast(
             stop,
             (t) => {
               budget?.debit('reads');
-              return readBody(bodyAt(t), t, ctx.effective.builtins.BODY_DEFAULTS, ctx.perception).perceived[
-                key
-              ];
+              const view = viewAt(t);
+              view.read ??= readBody(view.body, t, ctx.effective.builtins.BODY_DEFAULTS, ctx.perception);
+              return view.read.perceived[key];
             },
             0,
             undefined,
