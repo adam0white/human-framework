@@ -26,6 +26,8 @@ test('the public run contract has nine operations and archive identity matches t
       'restoreRunJournal',
       'exportRunCopy',
       'restoreRunCopy',
+      'trimRun',
+      'hasFullHistory',
       'RUN_WIRE_VERSION',
       'projectChapterClock',
       'projectPortablePerson',

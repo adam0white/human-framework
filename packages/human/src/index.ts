@@ -26,7 +26,7 @@ export {
   step,
 } from './run.ts';
 export type { RunCopy } from './run-copy.ts';
-export { exportRunCopy, restoreRunCopy } from './run-copy.ts';
+export { exportRunCopy, hasFullHistory, restoreRunCopy, trimRun } from './run-copy.ts';
 export type {
   AcceptedTransaction,
   ActionRequest,

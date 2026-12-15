@@ -1,27 +1,31 @@
 /** SCOPE: a host's own copy of one live run, to go on from without living the past again.
  * The copy holds the whole private record: state, complete journals, accepted history and the
  * offer revision each open activity began under. The archive cannot serve: it trims journals.
+ * A recent copy holds the same state with only the newest history and journals (`run-recent.ts`).
  *
  * Trusted, not verified. Restoring checks the exact engine, the copy version and a checksum, so a
  * stale or damaged copy is refused. It does not execute history, so a forged copy with a matching
  * checksum is accepted. Use it only for a copy this host wrote and kept; `restoreRun` remains the
  * way in for files, and a host can still verify with `replay` of its archive afterwards.
- * No migration, repair, partial copy, storage adapter or access to actor state.
+ * No migration, repair, storage adapter or access to actor state.
  */
 import { canonicalJson, hashCanonical } from './run-canonical.ts';
 import { ListPacker, type PackedList, unpackList } from './run-copy-pack.ts';
 import { RUN_ENGINE } from './run-engine.ts';
-import { historyEntries, type KernelParts, readKernel, reviveKernel } from './run-kernel.ts';
+import { historyEntries, type KernelParts, readKernel, reviveKernel, trimKernel } from './run-kernel.ts';
 import { buildParameters } from './run-parameters.ts';
+import { type Arrival, recentParts } from './run-recent.ts';
 import type * as T from './run-schema.ts';
 
 const FORMAT = 'hf-run-copy';
-const VERSION = 1;
+/** Another version for a run without its past: an engine that cannot hold one must refuse it. */
+const WHOLE = 1;
+const RECENT = 2;
 
 /** Plain JSON. `body` is opaque text; keep it unread and unchanged. */
 export type RunCopy = {
   format: typeof FORMAT;
-  version: typeof VERSION;
+  version: typeof WHOLE | typeof RECENT;
   engine: { package: string; build: string; schema: string };
   /** Checksum of `body` and the fields above. Consistency evidence, not authentication. */
   digest: string;
@@ -34,6 +38,8 @@ type Body = Pick<KernelParts, 'spec' | 'initialPeople' | 'started' | 'activityOf
   current: Omit<T.RunState, 'events' | 'receipts'> & { events: null; receipts: null };
   /** What grows with the time lived: `history`, `events` and one list for each receipt journal. */
   grown: Readonly<Record<string, PackedList>>;
+  /** Recent copies only: who was admitted during the run. */
+  arrivals?: readonly Arrival[];
 };
 const digestOf = (copy: Omit<RunCopy, 'digest'>): string =>
   hashCanonical('hf-run4/copy', copy.format, copy.version, copy.engine, copy.body);
@@ -48,18 +54,22 @@ function refuse(
 const isObject = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
 
-/** Copies a live run whole. The run is only read. */
-export function exportRunCopy(run: T.Run): RunCopy {
+/** Copies a live run whole, or with `recent` only what it needs to go on. The run is only read. */
+export function exportRunCopy(run: T.Run, options: { readonly recent?: boolean } = {}): RunCopy {
   const record = readKernel(run);
-  const { events, receipts } = record.current;
-  const lists: Lists = { history: historyEntries(run), events, ...receipts };
-  record.packers ??= new Map();
+  const recent = options.recent ? recentParts(record) : null;
+  const { events, receipts } = recent ?? record.current;
+  const arrivals = recent?.arrivals ?? record.arrivals;
+  const lists: Lists = { history: recent?.history ?? historyEntries(run), events, ...receipts };
+  // A packer only appends, so the lists of a recent copy need their own.
+  const packers: Map<string, ListPacker> = (recent ? null : record.packers) ?? new Map();
+  if (!recent) record.packers = packers;
   const grown: Record<string, PackedList> = {};
   for (const [name, list] of Object.entries(lists)) {
-    let packer = record.packers.get(name);
+    let packer = packers.get(name);
     if (!packer) {
       packer = new ListPacker();
-      record.packers.set(name, packer);
+      packers.set(name, packer);
     }
     grown[name] = packer.pack(list);
   }
@@ -70,10 +80,11 @@ export function exportRunCopy(run: T.Run): RunCopy {
     started: record.started,
     activityOffers: [...record.activityOffers],
     grown,
+    ...(arrivals ? { arrivals } : {}),
   };
   const copy = {
     format: FORMAT,
-    version: VERSION,
+    version: arrivals ? RECENT : WHOLE,
     engine: { ...RUN_ENGINE },
     body: JSON.stringify(body),
   } as const;
@@ -91,7 +102,7 @@ export function restoreRunCopy(input: unknown): T.Result<T.Run> {
   )
     return refuse('$', 'not a run copy');
   const copy = input as unknown as RunCopy;
-  if (copy.version !== VERSION)
+  if (copy.version !== WHOLE && copy.version !== RECENT)
     return refuse('$.version', 'run copy of another version', 'unsupported-archive');
   try {
     if (canonicalJson(copy.engine) !== canonicalJson(RUN_ENGINE))
@@ -103,6 +114,8 @@ export function restoreRunCopy(input: unknown): T.Result<T.Run> {
     if (digestOf(copy) !== copy.digest)
       return refuse('$.digest', 'run copy checksum mismatch', 'hash-mismatch');
     const body = JSON.parse(copy.body) as Body;
+    if ((copy.version === RECENT) !== Array.isArray(body.arrivals))
+      return refuse('$.body.arrivals', 'only a recent copy lists the admissions made during the run');
     const parameters = buildParameters(body.spec.tuning);
     if (!parameters.ok) return parameters;
     const offered = new Set(body.activityOffers.map(([id]) => id));
@@ -123,6 +136,7 @@ export function restoreRunCopy(input: unknown): T.Result<T.Run> {
       started: body.started,
       history,
       activityOffers: body.activityOffers,
+      ...(body.arrivals ? { arrivals: body.arrivals } : {}),
     });
     readKernel(run).packers = new Map(
       Object.entries(body.grown).map(([name, list]) => [name, ListPacker.from(list)]),
@@ -132,4 +146,16 @@ export function restoreRunCopy(input: unknown): T.Result<T.Run> {
     if (!(error instanceof TypeError || error instanceof SyntaxError)) throw error;
     return refuse('$.body', error.message);
   }
+}
+
+/** Drops the past of a live run, so that its memory stops growing with the time lived. The run goes on
+ * exactly as before; `hasFullHistory` is false from then on. It cannot be undone. */
+export function trimRun(run: T.Run): void {
+  trimKernel(run);
+}
+
+/** Whether this run still holds its past since the first step. Without it there is no replay, no restore
+ * from its archive and no autosave journal. */
+export function hasFullHistory(run: T.Run): boolean {
+  return readKernel(run).arrivals === null;
 }

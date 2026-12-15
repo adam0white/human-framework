@@ -30,8 +30,10 @@ Admission failures return a `Result` with a typed `ContractError`. Operations on
 | `preview(run, query)`                     | Answers "what would happen if": the same step on a detached copy, with its own ids and wording. It never changes the run.                                                |
 | `exportRun(run)`                          | Returns the archive: spec, input log, current state and hashes. It is the save and the playtest export.                                                                  |
 | `forkRun(run)`                            | Copies an existing live run into an independent opaque branch, retaining its complete history without replaying it.                                                      |
-| `exportRunCopy(run)`                      | Copies a live run whole, as plain JSON with a version and a checksum, for the host to keep.                                                                              |
+| `exportRunCopy(run, { recent? })`         | Copies a live run whole, as plain JSON with a version and a checksum, for the host to keep. With `recent: true`, only what the run needs to go on.                       |
 | `restoreRunCopy(copy)`                    | Returns a live run from that copy without replaying it. Trusted, not verified.                                                                                           |
+| `trimRun(run)`                            | Drops the past of a live run in place, so that its memory stops growing with the time lived.                                                                             |
+| `hasFullHistory(run)`                     | Whether the run still holds its past since the first step.                                                                                                               |
 | `restoreRun(archive)`                     | Rebuilds a run from an archive after checking it.                                                                                                                        |
 | `replay(archive)`                         | Re-runs the input log from the spec and checks every hash.                                                                                                               |
 
@@ -213,6 +215,26 @@ The local estimate is not a certified global error bound. This release loosens t
 - It trusts the copy. The checksum finds damage, not forgery. Use it for a copy this host wrote and kept. Use `restoreRun` for a file from anywhere else.
 - Host-owned world state is not in the copy. Save it at the same instant, beside the copy.
 - The copy grows with the accepted history and the journals, which are packed. A run packs only what is new since its last copy, so copy the same live run each time. It carries no migration: a new engine release refuses copies made before it.
+
+### A run without its past
+
+`exportRunCopy(run, { recent: true })` writes a small copy whose size does not grow with the time lived. `trimRun(run)` makes the same cut in a live run. Every person's state, the world, the queue, pending requests and random numbers are kept whole. The run goes on exactly as it would have with its past.
+
+The cut keeps the newest transaction, the newest 256 entries of each journal, the admission of everyone who came during the run, and older entries that the engine still reads. It cannot be undone, and a whole copy of a cut run is still cut.
+
+| Asked of a cut run                                                                        | Answer                                                                                         |
+| ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `step`, `preview`, `forkRun`, `inspect` (except the rows below)                           | As for the whole run                                                                           |
+| `inspect` with `events` and a retained `afterEvent`                                       | As for the whole run                                                                           |
+| `inspect` with `events` and no `afterEvent`, or an older one                              | Refused. Keep the id of the newest event you read, or take the last one in `current.events` (select `current`) |
+| `inspect` with `diagnostic: 'full-hash'`; `exportRunJournal`, also with an earlier cursor | Refused                                                                                        |
+| `exportRun`                                                                               | An archive with the same `initial` and `current`, and only the newest transaction in `history` |
+| `restoreRun`, `replay` of that archive                                                    | Refused (`unsupported-archive`)                                                                |
+| `readRunHistory` of that archive                                                          | Throws, as for every archive it does not accept                                                |
+
+Ask `hasFullHistory(run)` before offering an archive as a complete one. To keep a run that can be checked by replay, store the seed, the opening and the inputs yourself.
+
+A repeated input, evidence or effect ID is recognised only while its receipt is kept. A host that sends an input again long after the first time must check that itself.
 
 ## Live traits, held norms and authored social responses (4.5)
 

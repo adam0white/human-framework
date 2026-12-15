@@ -9,6 +9,7 @@ import { cloneData } from './core/clone.ts';
 import { EngineLimitError } from './core/limit.ts';
 import type { ListPacker } from './run-copy-pack.ts';
 import type { DerivedParameters } from './run-parameters.ts';
+import { type Arrival, recentParts } from './run-recent.ts';
 import type * as T from './run-schema.ts';
 import { initialRunState } from './run-state.ts';
 
@@ -29,6 +30,8 @@ export type RunRecord = {
   current: T.RunState;
   started: boolean;
   history: HistoryNode | null;
+  /** Null while the history and journals are complete. After a cut, the admissions made during the run. */
+  arrivals: readonly Arrival[] | null;
   inputIds: Set<T.Id>; // derived private index; archive ledger remains authoritative
   journal: RunJournal;
   allocations: Map<T.PersonId, T.Reference[]>;
@@ -115,6 +118,7 @@ export function makeKernel(
     current,
     started: false,
     history: null,
+    arrivals: null,
     inputIds: new Set(),
     journal: bindJournal(current),
     allocations: new Map(),
@@ -131,15 +135,17 @@ export type KernelParts = {
   spec: T.DeepReadonly<T.RunSpec>;
   parameters: T.DeepReadonly<DerivedParameters>;
   initialPeople: readonly T.DeepReadonly<T.PersonAuthoring>[];
-  /** With its complete journals: the deduplication indexes are derived from them. */
+  /** With its journals: the deduplication indexes are derived from them. */
   current: T.RunState;
   started: boolean;
   history: readonly T.DeepReadonly<T.AcceptedTransaction>[];
   activityOffers: readonly (readonly [T.Id, number])[];
+  /** Given when the history and journals are only the recent part. */
+  arrivals?: readonly Arrival[];
 };
-/** One live run from detached parts. It supplies no missing field, migration, repair or counter reset. */
-export function reviveKernel(parts: KernelParts): T.Run {
-  const { current } = parts;
+type Indexes = Pick<RunRecord, 'journal' | 'allocations' | 'inputIds' | 'effectIds' | 'evidenceIds'>;
+/** Binds fresh journals to the state and derives every index from them. */
+function indexJournals(current: T.RunState): Indexes {
   const journal = bindJournal(current);
   const allocations = new Map<T.PersonId, T.Reference[]>();
   for (const allocation of current.receipts.allocated) {
@@ -152,6 +158,20 @@ export function reviveKernel(parts: KernelParts): T.Run {
     }
     refs.push(allocation.reference);
   }
+  return {
+    journal,
+    allocations,
+    inputIds: new Set(current.receipts.inputs.map((input) => input.id)),
+    effectIds: new Set(current.receipts.effects.map((effect) => effect.id)),
+    evidenceIds: new Set(
+      current.receipts.evidence.map((receipt) => JSON.stringify([receipt.person, receipt.id])),
+    ),
+  };
+}
+/** One live run from detached parts. It supplies no missing field, migration, repair or counter reset. */
+export function reviveKernel(parts: KernelParts): T.Run {
+  const { current } = parts;
+  const indexes = indexJournals(current);
   let history: HistoryNode | null = null;
   for (const transaction of parts.history)
     history = Object.freeze({
@@ -166,15 +186,24 @@ export function reviveKernel(parts: KernelParts): T.Run {
     current,
     started: parts.started,
     history,
-    inputIds: new Set(current.receipts.inputs.map((input) => input.id)),
-    journal,
-    allocations,
-    effectIds: new Set(current.receipts.effects.map((effect) => effect.id)),
-    evidenceIds: new Set(
-      current.receipts.evidence.map((receipt) => JSON.stringify([receipt.person, receipt.id])),
-    ),
+    arrivals: parts.arrivals ? freezeData(parts.arrivals) : null,
+    ...indexes,
     activityOffers: new Map(parts.activityOffers),
   });
+}
+/** Drops the past of a live run in place. The same cut as a recent copy that is restored. */
+export function trimKernel(run: T.Run): void {
+  const record = Kernel.read(run);
+  const { history, events, receipts, arrivals } = recentParts(record);
+  const current: T.RunState = { ...record.current, events, receipts };
+  const transaction = history[0];
+  Object.assign(record, indexJournals(current));
+  record.current = current;
+  record.arrivals = arrivals;
+  record.history = transaction
+    ? Object.freeze({ previous: null, transaction, length: transaction.ordinal })
+    : null;
+  delete record.packers;
 }
 /** Cold private reconstruction, after complete recovery admission. The sole
  * assertion removes readonly qualifiers from a detached, fully checked JSON DTO.
@@ -204,6 +233,7 @@ export function forkKernel(run: T.Run): T.Run {
     current,
     started: source.started,
     history: source.history,
+    arrivals: source.arrivals,
     inputIds: new Set(source.inputIds),
     journal: bindJournal(current),
     allocations: new Map([...source.allocations].map(([person, refs]) => [person, [...refs]])),
@@ -326,13 +356,10 @@ export function appendHistory(run: T.Run, transaction: T.DeepReadonly<T.Accepted
   });
 }
 export function historyEntries(run: T.Run): readonly T.DeepReadonly<T.AcceptedTransaction>[] {
-  let node = Kernel.read(run).history;
-  const entries: T.DeepReadonly<T.AcceptedTransaction>[] = new Array(node?.length ?? 0);
-  while (node) {
-    entries[node.length - 1] = node.transaction;
-    node = node.previous;
-  }
-  return Object.freeze(entries);
+  // After a cut the list starts above ordinal 1, so a node's length is not its position here.
+  const entries: T.DeepReadonly<T.AcceptedTransaction>[] = [];
+  for (let node = Kernel.read(run).history; node; node = node.previous) entries.push(node.transaction);
+  return Object.freeze(entries.reverse());
 }
 /** The transaction at 1-based `ordinal` when it is the newest one, without materializing the history. */
 export function newestTransaction(

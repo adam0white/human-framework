@@ -51,6 +51,12 @@ function error(
 ): Result<never> {
   return { ok: false, error: { code, path, message } };
 }
+export const CUT_HISTORY =
+  'the past of this run was cut, so it cannot be replayed or restored from its archive';
+/** A complete history starts with transaction 1. */
+export function isCutHistory(history: DeepReadonly<ExpandedRunArchive>['history']): boolean {
+  return (history[0]?.ordinal ?? 1) > 1;
+}
 function positiveInteger(value: number): boolean {
   return Number.isSafeInteger(value) && value >= 1;
 }
@@ -72,6 +78,7 @@ export function checkArchiveEnvelope(
   }
   if (canonicalJson(archive.engine) !== canonicalJson(engine))
     return error('$.engine', 'archive requires this exact package, build and schema', 'unsupported-archive');
+  if (isCutHistory(archive.history)) return error('$.history', CUT_HISTORY, 'unsupported-archive');
   if (canonicalJson(archive.host) !== canonicalJson(archive.initial.spec.host))
     return error('$.host', 'host identity differs from initial specification');
   const spec = checkRunSpec(archive.initial.spec);

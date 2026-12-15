@@ -88,7 +88,9 @@ test('a stale, damaged or foreign copy is refused', () => {
   expect(code({ ...good, body: good.body.replace(/"at":(\d)/, '"at":9') })).toBe('hash-mismatch');
   expect(code({ ...good, body: good.body.slice(0, -1) })).toBe('hash-mismatch');
   expect(code(resealed({ engine: { ...good.engine, build: 'another' } }))).toBe('unsupported-archive');
-  expect(code(resealed({ version: 2 as 1 }))).toBe('unsupported-archive');
+  expect(code(resealed({ version: 3 as 2 }))).toBe('unsupported-archive');
+  // A whole run cannot pass for a recent copy, which would lack its admissions.
+  expect(code(resealed({ version: 2 }))).toBe('invalid-admission');
   expect(code(resealed({ body: '{' }))).toBe('invalid-admission');
   expect(code(resealed({ body: '{}' }))).toBe('invalid-admission');
   const body = JSON.parse(good.body);
