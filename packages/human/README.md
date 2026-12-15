@@ -30,6 +30,8 @@ Admission failures return a `Result` with a typed `ContractError`. Operations on
 | `preview(run, query)`                     | Answers "what would happen if": the same step on a detached copy, with its own ids and wording. It never changes the run.                                                |
 | `exportRun(run)`                          | Returns the archive: spec, input log, current state and hashes. It is the save and the playtest export.                                                                  |
 | `forkRun(run)`                            | Copies an existing live run into an independent opaque branch, retaining its complete history without replaying it.                                                      |
+| `exportRunCopy(run)`                      | Copies a live run whole, as plain JSON with a version and a checksum, for the host to keep.                                                                              |
+| `restoreRunCopy(copy)`                    | Returns a live run from that copy without replaying it. Trusted, not verified.                                                                                           |
 | `restoreRun(archive)`                     | Rebuilds a run from an archive after checking it.                                                                                                                        |
 | `replay(archive)`                         | Re-runs the input log from the spec and checks every hash.                                                                                                               |
 
@@ -202,6 +204,15 @@ For a two-parent-derived newborn, `NewbornContext` accepts optional `relationshi
 The existing daily fidelity uses larger adaptive cells with the same faculty equations, physical branch checks and hazard roots. Its local normalized numerical estimate is `1e-7`; fine-only runs retain their existing `1e-12` policy. Cells reanchor when fidelity changes, so a new daily policy never recomputes an earlier fine span. Needs retain reached reservoir values at canonical daily boundaries, keeping varying-force work bounded to a day. This introduces no faculty switch and skips no host input or reached semantic boundary.
 
 The local estimate is not a certified global error bound. This release loosens the ten-seed fine/daily comparison limit from `1e-9` to `1e-5`. The control covers 24 hours only and measured a maximum current-state difference of `7.44e-6`; fine repeat and irregular-read limits remain `1e-9`. Physical events matched exactly in that fixture. A different daily path can approximate a fine path differently; each current-version archive still replays its own path exactly.
+
+### A host's own copy of a run
+
+`exportRunCopy(run)` returns a `RunCopy`: plain JSON with a format, a version, the engine identity, a checksum and an opaque `body`. The body holds what the archive leaves out: the complete journals and the offer revision each open activity began under. `restoreRunCopy(copy)` returns a live run that continues exactly as the copied run would have. It does not execute the history, so its cost follows the size of the copy.
+
+- It refuses a copy from another package, build or schema, or of another copy version (`unsupported-archive`), a copy whose checksum does not match (`hash-mismatch`) and a malformed one (`invalid-admission`). Check `ok`; a refusal changes nothing.
+- It trusts the copy. The checksum finds damage, not forgery. Use it for a copy this host wrote and kept. Use `restoreRun` for a file from anywhere else.
+- Host-owned world state is not in the copy. Save it at the same instant, beside the copy.
+- The copy grows with the accepted history and the journals, which are packed. A run packs only what is new since its last copy, so copy the same live run each time. It carries no migration: a new engine release refuses copies made before it.
 
 ## Live traits, held norms and authored social responses (4.5)
 

@@ -16,7 +16,7 @@ test('the public run contract has nine operations and archive identity matches t
     replay: api.replay,
   };
   for (const [name, operation] of Object.entries(operations)) expect(typeof operation, name).toBe('function');
-  // Nine run operations, one wire transport, pure projections and sourced authoring catalogues.
+  // Nine run operations, one wire transport, a host's own run copy, pure projections and sourced authoring catalogues.
   expect(Object.keys(api).sort()).toEqual(
     [
       ...Object.keys(operations),
@@ -24,6 +24,8 @@ test('the public run contract has nine operations and archive identity matches t
       'readRunHistory',
       'exportRunJournal',
       'restoreRunJournal',
+      'exportRunCopy',
+      'restoreRunCopy',
       'RUN_WIRE_VERSION',
       'projectChapterClock',
       'projectPortablePerson',
