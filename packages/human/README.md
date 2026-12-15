@@ -222,15 +222,15 @@ The local estimate is not a certified global error bound. This release loosens t
 
 The cut keeps the newest transaction, the newest 256 entries of each journal, the admission of everyone who came during the run, and older entries that the engine still reads. It cannot be undone, and a whole copy of a cut run is still cut.
 
-| Asked of a cut run                                                                        | Answer                                                                                         |
-| ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `step`, `preview`, `forkRun`, `inspect` (except the rows below)                           | As for the whole run                                                                           |
-| `inspect` with `events` and a retained `afterEvent`                                       | As for the whole run                                                                           |
+| Asked of a cut run                                                                        | Answer                                                                                                         |
+| ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `step`, `preview`, `forkRun`, `inspect` (except the rows below)                           | As for the whole run                                                                                           |
+| `inspect` with `events` and a retained `afterEvent`                                       | As for the whole run                                                                                           |
 | `inspect` with `events` and no `afterEvent`, or an older one                              | Refused. Keep the id of the newest event you read, or take the last one in `current.events` (select `current`) |
-| `inspect` with `diagnostic: 'full-hash'`; `exportRunJournal`, also with an earlier cursor | Refused                                                                                        |
-| `exportRun`                                                                               | An archive with the same `initial` and `current`, and only the newest transaction in `history` |
-| `restoreRun`, `replay` of that archive                                                    | Refused (`unsupported-archive`)                                                                |
-| `readRunHistory` of that archive                                                          | Throws, as for every archive it does not accept                                                |
+| `inspect` with `diagnostic: 'full-hash'`; `exportRunJournal`, also with an earlier cursor | Refused                                                                                                        |
+| `exportRun`                                                                               | An archive with the same `initial` and `current`, and only the newest transaction in `history`                 |
+| `restoreRun`, `replay` of that archive                                                    | Refused (`unsupported-archive`)                                                                                |
+| `readRunHistory` of that archive                                                          | Throws, as for every archive it does not accept                                                                |
 
 Ask `hasFullHistory(run)` before offering an archive as a complete one. To keep a run that can be checked by replay, store the seed, the opening and the inputs yourself.
 
