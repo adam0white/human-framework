@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased — Human Framework patch after 4.17.0
+
+- Mark a superseded queued offer revision inapplicable so later steps can advance with the newer book.
+- Reject an offer book if any participant is absent from the run.
+- Require each action outcome to match the active offer’s action ID and the activity’s start time.
+- Keep the active order ID so withdrawing an older order leaves its replacement in force.
+- Let self-previews advance past unrelated host requests while retaining requests that involve the observer.
+- Check opening kin scopes for missing premises, future times and invalid revisions before creating a run.
+- Read only own properties for offers and queued suggestions so IDs such as `toString` work in inspection and decisions.
+- Emit a `voice-promise` event with trust before and after each kept or broken promise in the step and the recipient’s event history.
+
 ## Unreleased — Human Framework after 4.17.0
 
 - Add `exportRunCopy` and `restoreRunCopy`: a host keeps its own copy of a live run and goes on from it without replaying the history. The copy carries the complete journals and the open activities' offer revisions, with a version, the exact engine identity and a checksum. A restored run continued byte-identically for four days in the fixture. The copy is trusted, not verified; `restoreRun` is unchanged and remains the way in for files.

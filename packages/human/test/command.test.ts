@@ -1,5 +1,8 @@
 import { expect, test } from 'vitest';
+import { exportRun, restoreRun, step } from '../src/index.ts';
+import type { Input } from '../src/run-schema.ts';
 import { willOwner } from '../src/will/will.ts';
+import { actor, need, START, setup } from './support.ts';
 import { offer, person, span } from './w2-fixture.ts';
 
 test('command time charges only obeyed elapsed work, separately from ordinary assent', () => {
@@ -84,6 +87,7 @@ test('pressure and commanded trust use one anchored continuous law across materi
   });
   expect(plain.state.voices[0]?.pressure).toBeCloseTo(0.2, 12);
   base.command = {
+    orderId: 'order',
     voiceId: 'voice',
     since: 0,
     startedAt: 0,
@@ -107,4 +111,32 @@ test('pressure and commanded trust use one anchored continuous law across materi
   );
   expect(whole.state.voices[0]?.trust).toBeCloseTo(0.8 * Math.exp(-0.02 * 0.5), 12);
   expect(whole.needReceipts).toEqual([]);
+});
+
+test('withdrawing a replaced order leaves the active order in force', () => {
+  const run = setup();
+  const recipient = actor(run).id;
+  const source = { type: 'host' as const, id: 'world' };
+  const order = (orderId: string, at: number): Input<'coercion.received'> => ({
+    id: `issue-${orderId}`,
+    at,
+    source,
+    kind: 'coercion.received',
+    payload: { person: recipient, voiceId: 'player', orderId, offerId: 'work', repeat: true },
+  });
+  const withdraw = (orderId: string, at: number): Input<'coercion.withdrawn'> => ({
+    id: `withdraw-${orderId}`,
+    at,
+    source,
+    kind: 'coercion.withdrawn',
+    payload: { person: recipient, orderId, reason: 'released' },
+  });
+  need(step(run, { until: START + 1, inputs: [order('old', START), order('new', START + 1)] }));
+  const restored = need(restoreRun(exportRun(run)));
+  need(step(restored, { until: START + 2, inputs: [withdraw('old', START + 2)] }));
+  expect(actor(restored).will.command).toMatchObject({ orderId: 'new' });
+  expect(actor(restored).will.lastCommand).toBeUndefined();
+  need(step(restored, { until: START + 3, inputs: [withdraw('new', START + 3)] }));
+  expect(actor(restored).will.command).toBeUndefined();
+  expect(actor(restored).will.lastCommand?.reason).toBe('released');
 });

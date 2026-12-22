@@ -40,7 +40,7 @@ export function step(run: T.Run, input: T.DeepReadonly<T.StepBatch>): T.Result<T
       worldRevision: initial.world.revision,
       hostId: record.spec.host.id,
       sources: record.spec.definitions.sources,
-      people: Object.keys(initial.people),
+      people: initial.people,
       acceptedInputIds: record.inputIds,
       queued: initial.queue.flatMap((event) => (event.data.kind === 'input' ? [event.data.input] : [])),
       pending: initial.pending,

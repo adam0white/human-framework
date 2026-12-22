@@ -9,7 +9,7 @@ import {
   restoreRun,
   step,
 } from '../src/index.ts';
-import type { Input, NewbornContext } from '../src/run-schema.ts';
+import type { Input, KinScope, NewbornContext } from '../src/run-schema.ts';
 import {
   accepted,
   numericalPerson as authoredNumericalPerson,
@@ -467,6 +467,33 @@ it('materializes an inherited newborn with authored social premises and a separa
     expect(result.ok).toBe(false);
     expect(exportRun(refused)).toEqual(before);
   }
+});
+
+it('opening kin scopes require existing premises at the opening time and revision', () => {
+  const spec = numericalSpec(9);
+  const scope: KinScope = {
+    id: 'scope',
+    people: [
+      { kind: 'entity', id: 'older' },
+      { kind: 'entity', id: 'younger' },
+    ],
+    at: spec.start,
+    kinRevision: 0,
+    premiseIds: ['parent-proof'],
+    degrees: 'source-two-step',
+    completeness: 'partial',
+    basis: { kind: 'evidence', id: 'kin-proof' },
+  };
+  const open = (kinScope: KinScope) =>
+    createRun({ ...spec, lifecycle: { ...spec.lifecycle, kinScopes: [kinScope] } });
+  expect(open(scope)).toMatchObject({ ok: false, error: { path: '$.lifecycle.kinScopes' } });
+  spec.lifecycle.kinPremises = [
+    { id: 'parent-proof', from: scope.people[0], to: scope.people[1], role: 'parent', basis: scope.basis },
+  ];
+  expect(open({ ...scope, at: spec.start + 1 }).ok).toBe(false);
+  expect(open({ ...scope, kinRevision: 1 }).ok).toBe(false);
+  const archive = exportRun(accepted(open(scope)));
+  expect(exportRun(accepted(restoreRun(archive)))).toEqual(archive);
 });
 
 it('admits multiple kin scopes for one current fact revision without duplicate scope authorities', () => {

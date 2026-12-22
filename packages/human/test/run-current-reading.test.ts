@@ -486,3 +486,18 @@ test('host control matches current through partial settlement, restore and finis
   expect(held).toStrictEqual(heldCopy);
   expectDeepFrozen(held);
 });
+
+test('host inspection reads only the offer book owned by a toString actor', () => {
+  const id = 'toString';
+  const run = setup([authoredPerson(id, 'Worker')]);
+  const query = { perspective: { kind: 'host' as const }, people: [id], select: ['control'] as const };
+  const control = () => need(HF.inspect(run, query)).people[0]?.parts[0];
+  expect(control()).toEqual({ select: 'control', value: { offers: null, activity: null } });
+  const method = { person: id, action: 'work', contextId: 'workplace' };
+  expect(need(HF.inspect(run, { ...query, method })).method?.matched).toEqual([]);
+  const offers = exampleOffers(id, ['work']);
+  need(HF.step(run, { until: START, inputs: openingInputs([{ id, offers }]) }));
+  expect(control()).toMatchObject({ value: { offers: { revision: 1, offers } } });
+  const archive = HF.exportRun(run);
+  expect(need(HF.replay(archive)).fullHash).toBe(archive.hashes.full);
+});

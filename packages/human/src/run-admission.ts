@@ -8,12 +8,14 @@ import { wordingIssue } from './narrate/variants.ts';
 import { compareCodePoints } from './run-canonical.ts';
 import { PERSON_DEFAULTS } from './run-person-priors.ts';
 import type {
+  ActorState,
   ContractError,
   DeepReadonly,
   HostRequest,
   Id,
   Input,
   InputDisposition,
+  KinScope,
   Result,
   Source,
   StepBatch,
@@ -30,7 +32,7 @@ export type BoundaryAdmission = {
   worldRevision: number;
   hostId: Id;
   sources: readonly Source[];
-  people: readonly Id[];
+  people: Readonly<Record<Id, Pick<ActorState, 'activity'>>>;
   acceptedInputIds: ReadonlySet<Id>;
   queued: readonly Input[];
   pending: readonly HostRequest[];
@@ -267,8 +269,19 @@ export function checkBatchEnvelope(
     )
       return fail('unknown-id', `${path}.source`, 'source is not registered in this run');
     const target = personTarget(entry);
-    if (target !== undefined && !state.people.includes(target))
+    if (target !== undefined && !Object.hasOwn(state.people, target))
       return fail('unknown-id', `${path}.payload`, 'recipient is not an admitted person');
+    if (entry.kind === 'offers.received') {
+      if (!Number.isSafeInteger(entry.payload.revision) || entry.payload.revision < 0)
+        return fail('invalid-admission', `${path}.payload.revision`, 'invalid offer revision');
+      for (const [offerIndex, offer] of entry.payload.offers.entries())
+        if (offer.participants.some((id) => !Object.hasOwn(state.people, id)))
+          return fail(
+            'unknown-id',
+            `${path}.payload.offers[${offerIndex}].participants`,
+            'offer participant is not an admitted person',
+          );
+    }
     if (entry.source.type === 'person' && target !== entry.source.id)
       return fail('invalid-admission', `${path}.source`, 'person source may act only as itself');
     if (entry.source.type === 'voice') {
@@ -319,9 +332,13 @@ export function checkBatchEnvelope(
               : r.disposition === 'interrupted' || r.disposition === 'failed';
         if (!allowed || (r.stage === 'start' ? r.outcome !== undefined : r.outcome === undefined))
           return fail('request-mismatch', path, 'invalid stage disposition or outcome presence');
+        const activity = state.people[r.person]?.activity;
         if (
           r.outcome &&
-          (r.outcome.activityId !== request.activityId ||
+          (activity?.id !== request.activityId ||
+            r.outcome.actionId !== activity.offer.actionId ||
+            r.outcome.start !== activity.startedAt ||
+            r.outcome.activityId !== request.activityId ||
             r.outcome.offerId !== request.offerId ||
             r.outcome.end !== entry.at ||
             r.outcome.start > r.outcome.end ||
@@ -405,6 +422,21 @@ export function classifyQueuedInput(
   return { kind: 'consumed', reason: 'applied' };
 }
 
+export function validKinScope(
+  scope: DeepReadonly<KinScope>,
+  at: Time,
+  revision: number,
+  premises: ReadonlySet<Id>,
+): boolean {
+  return (
+    scope.at <= at &&
+    Number.isSafeInteger(scope.kinRevision) &&
+    scope.kinRevision >= 0 &&
+    scope.kinRevision <= revision &&
+    scope.premiseIds.every((id) => premises.has(id))
+  );
+}
+
 // Run definition membership is fixed before any person or input can enter.
 export function checkRunSpec(input: unknown): Result<DeepReadonly<import('./run-schema.ts').RunSpec>> {
   const admitted = validateData('RunSpec', input);
@@ -447,6 +479,14 @@ export function checkRunSpec(input: unknown): Result<DeepReadonly<import('./run-
       ids.add(row.id);
     }
   }
+  const premises = new Set(spec.lifecycle.kinPremises.map((premise) => premise.id));
+  for (const scope of spec.lifecycle.kinScopes)
+    if (!validKinScope(scope, spec.start, 0, premises))
+      return fail(
+        'invalid-admission',
+        '$.lifecycle.kinScopes',
+        'invalid opening kin scope time, revision or premise',
+      );
   for (const routine of spec.definitions.routines) {
     const person = routine.entries[0]?.offer.person,
       ids = new Set<Id>();

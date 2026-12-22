@@ -291,11 +291,14 @@ export function preview(
     const branch = readKernel(fork),
       observer = branch.current.people[query.person];
     if (!observer) throw new TypeError('Preview observer disappeared');
+    const pending = branch.current.pending.filter((request) => concernsPerson(request, query.person));
     // Others remain only as the observer's held ties, beliefs and impressions.
     // No omitted body, motive, RNG or future host evidence is filled from truth.
     branch.current = {
       ...branch.current,
       people: { [query.person]: observer },
+      pending,
+      cursor: { ...branch.current.cursor, resolutionLane: pending.map((request) => request.id) },
       continuations: branch.current.continuations.filter((item) => item.person === query.person),
       ownerClocks: branch.current.ownerClocks.filter((item) => item.person === query.person),
       offers: Object.fromEntries(
@@ -337,13 +340,7 @@ export function preview(
               | { kind: 'action'; person: T.Id; stage: T.ActionRequest['stage'] }
               | { kind: 'communication'; speaker: T.Id; recipients: readonly T.Id[] }
             )[] => {
-              if (
-                query.perspective.kind === 'person' &&
-                (request.kind === 'action'
-                  ? request.person !== query.person
-                  : request.speaker !== query.person && !request.recipients.includes(query.person))
-              )
-                return [];
+              if (query.perspective.kind === 'person' && !concernsPerson(request, query.person)) return [];
               return request.kind === 'action'
                 ? [{ kind: 'action', person: request.person, stage: request.stage }]
                 : [{ kind: 'communication', speaker: request.speaker, recipients: request.recipients }];
@@ -375,6 +372,12 @@ export function preview(
       ],
     }),
   };
+}
+
+function concernsPerson(request: T.DeepReadonly<T.HostRequest>, person: T.PersonId): boolean {
+  return request.kind === 'action'
+    ? request.person === person
+    : request.speaker === person || request.recipients.includes(person);
 }
 
 /** Use the same detached, knowledge-bounded projection as live inspection. */

@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import { exportRun, forkRun, replay, restoreRun, step } from '../src/index.ts';
 import { checkBatchEnvelope, classifyQueuedInput } from '../src/run-admission.ts';
 import { compareScheduled, frameEntries, nextDailyAt } from '../src/run-scheduler.ts';
 import type { ScheduledEvent } from '../src/run-schema.ts';
@@ -6,6 +7,17 @@ import { initialRunState } from '../src/run-state.ts';
 import { validateData } from '../src/run-validation.ts';
 import { consumeHostResolution } from '../src/run-world.ts';
 import { emptyRunSpec } from './run-fixture.ts';
+import {
+  actionRequest,
+  actor,
+  DAY,
+  exampleOffers,
+  need,
+  openingInputs,
+  resolutionInput,
+  START,
+  setup,
+} from './support.ts';
 
 // Catches extra-key actor patches, broad source unions and loss of detached admission.
 test('strict input admission keeps lifecycle host-only and returns detached data', () => {
@@ -56,7 +68,7 @@ test('batch preflight orders inputs, rejects the whole bad batch and preserves q
     worldRevision: 0,
     hostId: 'world',
     sources: [{ type: 'voice' as const, id: 'guide' }],
-    people: ['person-1'],
+    people: { 'person-1': { activity: null } },
     acceptedInputIds: new Set<string>(),
     queued: [],
     pending: [],
@@ -116,7 +128,7 @@ test('pending resolutions preserve the frame lane and exact world revision chain
     worldRevision: 0,
     hostId: 'world',
     sources: [],
-    people: ['person-1'],
+    people: { 'person-1': { activity: null } },
     acceptedInputIds: new Set<string>(),
     queued: [],
     pending: requests,
@@ -268,7 +280,7 @@ test('a queued snapshot superseded at an earlier boundary cannot poison subseque
     worldRevision: 2,
     hostId: 'world',
     sources: [],
-    people: [],
+    people: {},
     acceptedInputIds: new Set(['queued']),
     queued: [queued],
     pending: [],
@@ -282,4 +294,79 @@ test('a queued snapshot superseded at an earlier boundary cannot poison subseque
     checkBatchEnvelope({ ...state, queued: [], acceptedInputIds: new Set() }, { until: 6, inputs: [queued] })
       .ok,
   ).toBe(false);
+});
+
+test('a superseded queued offer revision leaves the newer book in force', () => {
+  const run = setup();
+  const id = actor(run).id;
+  const until = START + 2;
+  const queued = {
+    id: 'queued',
+    at: until,
+    source: { type: 'host' as const, id: 'world' },
+    kind: 'offers.received' as const,
+    payload: { person: id, revision: 2, offers: [] },
+  };
+  const inputs = [...openingInputs([{ id, offers: exampleOffers(id) }]), queued];
+  const start = actionRequest(need(step(run, { until, inputs })), 'start');
+  const accept = resolutionInput(start, 0, { disposition: 'accepted', observations: [] });
+  const newer = { ...queued, id: 'newer', at: START + 1, payload: { ...queued.payload, revision: 3 } };
+  expect(need(step(run, { until, inputs: [accept, newer] })).reachedUntil).toBe(true);
+  const archive = exportRun(run);
+  expect(archive.current.offers[id]?.revision).toBe(3);
+  expect(archive.current.receipts.dispositions).toContainEqual(
+    expect.objectContaining({ inputId: queued.id, kind: 'inapplicable', reason: 'offer-withdrawn' }),
+  );
+  expect(need(replay(archive)).fullHash).toBe(archive.hashes.full);
+  expect(step(run, { until: until + 1, inputs: [{ ...queued, id: 'stale', at: until + 1 }] }).ok).toBe(false);
+});
+
+test('an absent offer participant is refused before the book or request commits', () => {
+  const run = setup();
+  const id = actor(run).id;
+  const before = exportRun(run);
+  const offers = exampleOffers(id).map((offer) => ({ ...offer, participants: ['absent'] }));
+  const result = step(run, { until: START, inputs: openingInputs([{ id, offers }]) });
+  expect(result).toMatchObject({ ok: false, error: { code: 'unknown-id' } });
+  expect(exportRun(run)).toEqual(before);
+  need(step(run, { until: START, inputs: openingInputs([{ id, offers: exampleOffers(id) }]) }));
+  need(restoreRun(exportRun(run)));
+});
+
+test('a finish outcome must match the active action and its actual start', () => {
+  const run = setup();
+  const id = actor(run).id;
+  const offers = exampleOffers(id, ['work']).map((offer) => ({ ...offer, durationMs: 1 }));
+  const until = START + 1;
+  const opening = need(step(run, { until, inputs: openingInputs([{ id, offers }]) }));
+  const accept = resolutionInput(actionRequest(opening, 'start'), 0, {
+    disposition: 'accepted',
+    observations: [],
+  });
+  const finish = actionRequest(need(step(run, { until, inputs: [accept] })), 'finish');
+  const receipt = (actionId: string, start: number) =>
+    resolutionInput(finish, 0, {
+      disposition: 'completed',
+      observations: [],
+      outcome: {
+        activityId: finish.activityId,
+        offerId: finish.offerId,
+        actionId,
+        start,
+        end: until,
+        status: 'completed',
+        evidenceId: 'completion',
+        actual: { exposures: [], observedProgress: [] },
+        fulfills: [],
+        advances: [],
+      },
+    });
+  const refused = { ok: false, error: { code: 'request-mismatch' } };
+  expect(step(forkRun(run), { until, inputs: [receipt('undeclared', START)] })).toMatchObject(refused);
+  const before = exportRun(run);
+  expect(step(run, { until, inputs: [receipt('work', until - DAY)] })).toMatchObject(refused);
+  expect(exportRun(run)).toEqual(before);
+  need(step(run, { until, inputs: [receipt('work', START)] }));
+  const archive = exportRun(run);
+  expect(need(replay(archive)).fullHash).toBe(archive.hashes.full);
 });

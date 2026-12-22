@@ -8,6 +8,7 @@ import type {
   ConstructionRandomCursor,
   DeepReadonly,
   EntityRef,
+  PersonId,
   RunSpec,
   RunState,
   StreamIdentity,
@@ -46,6 +47,12 @@ export function constructionStream<K extends 'gestation' | 'inheritance'>(
     status: 'active',
   };
 }
+
+/** Sparse maps can lack a valid person ID such as toString. */
+export function personEntry<T>(entries: Readonly<Record<PersonId, T>>, person: PersonId): T | undefined {
+  return Object.hasOwn(entries, person) ? entries[person] : undefined;
+}
+
 export function initialRunState(spec: DeepReadonly<RunSpec>): RunState {
   const entities = new Map<string, EntityRef>();
   // A declared person source is a known external identity, not a fabricated actor.
