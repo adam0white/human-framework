@@ -1,8 +1,8 @@
-# HF 4.18.0 release candidate — 2026-12-22
+# HF 4.18.0 released — 2026-12-22
 
-The latest published release is 4.17.0. The [4.18.0 candidate](CHANGELOG.md#4180--2026-12-22) adds host-owned run copies and optional history trimming. Hosts must start a fresh run when upgrading from 4.17.0.
+Remaining: the site and the six story games stay on 4.17.0; moving them is a separate choice, because 4.17.0 runs and exports must start fresh on 4.18.0.
 
-The candidate still needs a signed commit, hosted review, green CI on the release commit and publication. Verify provenance and record the release receipt after publication. The site stays on 4.17.0 until separate adoption.
+[HF 4.18.0](https://github.com/adam0white/human-framework/releases/tag/v4.18.0) is published to npm from [c96a7278](https://github.com/adam0white/human-framework/commit/c96a7278997302a26ceb608550ec72347374a178). It adds host-owned run copies and optional history trimming, and fixes offers, orders, kin scopes, promises, prayer days, skills and action keys ([changelog](CHANGELOG.md#4180--2026-12-22), [receipt](docs/releases.md)).
 
 # Game lab moved to adam0white/games — 2026-12-15
 
