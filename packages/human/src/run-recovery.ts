@@ -6,7 +6,7 @@
 import { projectChapterClock } from './chapter-clock.ts';
 import { cloneData } from './core/clone.ts';
 import { selectEventWording, wordingIssue } from './narrate/variants.ts';
-import { compareInputs } from './run-admission.ts';
+import { compareInputs, validKinScope } from './run-admission.ts';
 import {
   archiveHashes,
   archiveSnapshot,
@@ -338,10 +338,8 @@ function validateCurrent(
   for (const scope of state.lifecycle.kinScopes) {
     if (
       scopes.has(scope.id) ||
-      scope.at > state.at ||
-      scope.kinRevision > state.lifecycle.kinRevision ||
       scope.people.some((person) => !entities.has(person.id)) ||
-      scope.premiseIds.some((id) => !premises.has(id))
+      !validKinScope(scope, state.at, state.lifecycle.kinRevision, premises)
     )
       return reject('$.current.lifecycle.kinScopes', 'invalid kin scope identity, time or reference');
     scopes.add(scope.id);

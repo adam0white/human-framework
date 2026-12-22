@@ -7,7 +7,9 @@ import type {
   Considered,
   EffectiveParameters,
   EntityId,
+  EventData,
   Offer,
+  Payloads,
   PerceptData,
   RefusalKind,
   Signed,
@@ -296,7 +298,7 @@ function noteVoicePromise(
     at?: Time;
     action?: string;
   },
-): VoiceRelation {
+): Extract<EventData, { kind: 'voice-promise' }> {
   const W = WILL_DEFAULTS;
   const v = ensureVoice(p, voiceId);
   const at = event.at !== undefined && Number.isFinite(event.at) ? event.at : p.now;
@@ -318,7 +320,7 @@ function noteVoicePromise(
     }
   } else v.trust = clamp01(v.trust - W.promiseBrokenLoss * v.trust);
   noteTrust(v, v.trust - before, event.kept ? 'promise-kept' : 'promise-broken', at, event.action);
-  return v;
+  return { kind: 'voice-promise', voiceId, kept: event.kept, before, after: v.trust };
 }
 const finite = (x: number | undefined): boolean => x === undefined || Number.isFinite(x);
 /** Host numbers the framework computes with must be finite; a NaN offer is vetoed, never chosen. */
@@ -1338,17 +1340,17 @@ const asList = (s: Suggestion | readonly Suggestion[] | undefined): Suggestion[]
       ? voicesIn(undefined, s as readonly Suggestion[])
       : [s as Suggestion];
 /** Put a command in force (writes `p.will` only; the composite's `command` adds the memory and the interrupt). */
-function takeCommand(p: WillActor, cmd: Command, now: Time): void {
+function takeCommand(p: WillActor, cmd: Payloads['coercion.received'], now: Time): void {
   ensureVoice(p, cmd.voiceId);
   const c: NonNullable<WillState['command']> = {
+    orderId: cmd.orderId,
     voiceId: cmd.voiceId,
-    since: cmd.since,
+    affordanceId: cmd.offerId,
+    since: now,
     startedAt: now,
     chargedAt: now,
     margin: 0,
   };
-  if (cmd.affordanceId !== undefined) c.affordanceId = cmd.affordanceId;
-  if (cmd.action !== undefined) c.action = cmd.action;
   if (cmd.repeat) c.repeat = true;
   p.will.command = c;
 }
@@ -1697,7 +1699,7 @@ export const willOwner: import('../run-schema.ts').WillOwner = {
     const actor = { ...context.actor, will: state, effective: context.effective } as WillActor;
     const needReceipts: import('../run-schema.ts').WillAutonomyReceipt[] = [];
     const crisisReceipts: import('../run-schema.ts').WillMutationOutput['crisisReceipts'][number][] = [];
-    const events: import('../run-schema.ts').EventData[] = [];
+    const events: EventData[] = [];
     if ('type' in input) {
       if (input.type === 'precommit') {
         const pc = input.precommitment;
@@ -1727,20 +1729,11 @@ export const willOwner: import('../run-schema.ts').WillOwner = {
           );
           break;
         case 'coercion': {
-          takeCommand(
-            actor,
-            {
-              voiceId: input.data.voiceId,
-              affordanceId: input.data.offerId,
-              since: context.at,
-              repeat: input.data.repeat,
-            },
-            context.at,
-          );
+          takeCommand(actor, input.data, context.at);
           break;
         }
         case 'coercion-withdrawn': {
-          endCommand(actor, input.data.reason, context.at);
+          if (state.command?.orderId === input.data.orderId) endCommand(actor, input.data.reason, context.at);
           break;
         }
         // SCOPE G8/G9: actual acts, answered requests and received support share
@@ -1776,7 +1769,7 @@ export const willOwner: import('../run-schema.ts').WillOwner = {
           break;
         }
         case 'promise':
-          noteVoicePromise(actor, input.data.voiceId, { ...input.data.promise, at: context.at });
+          events.push(noteVoicePromise(actor, input.data.voiceId, { ...input.data.promise, at: context.at }));
           break;
         case 'settled':
           for (const resolution of creditedVoices(input.activity.suggestions))
@@ -1929,7 +1922,8 @@ export const willOwner: import('../run-schema.ts').WillOwner = {
       fail('will.advice');
     if (
       state.command &&
-      (!state.command.voiceId ||
+      (!state.command.orderId ||
+        !state.command.voiceId ||
         !Number.isSafeInteger(state.command.since) ||
         !Number.isSafeInteger(state.command.startedAt) ||
         !Number.isSafeInteger(state.command.chargedAt) ||

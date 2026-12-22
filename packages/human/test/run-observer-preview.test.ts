@@ -7,6 +7,7 @@ import {
   numericalPerson as authoredNumericalPerson,
   HOST,
   numericalSpec,
+  sleepOffer,
 } from './run-numerical-fixture.ts';
 
 // Explicit valid authoring for these integration controls; owner numerical fixture is separately reserved.
@@ -417,6 +418,42 @@ it('previews structured conditional body spans with an exertion control and no l
   ).toMatchObject({
     ok: false,
     error: { code: 'invalid-schema' },
+  });
+  expect(exportRun(run)).toEqual(before);
+});
+
+it('a self-preview advances past another actor’s pending request', () => {
+  const run = accepted(createRun(numericalSpec(4)));
+  accepted(createPerson(run, { ...numericalPerson(4), id: 'self' }));
+  accepted(createPerson(run, { ...numericalPerson(4), id: 'other' }));
+  const offer = {
+    id: 'offer',
+    at: 0,
+    source: HOST,
+    kind: 'offers.received' as const,
+    payload: { person: 'other', revision: 1, offers: [{ ...sleepOffer(), person: 'other' }] },
+  };
+  accepted(step(run, { until: 0, inputs: [offer] }));
+  const before = exportRun(run);
+  const query = (person: string): PreviewQuery => ({
+    perspective: { kind: 'person', observer: person },
+    person,
+    until: 1,
+    inputs: [],
+  });
+  expect(accepted(preview(run, query('other'))).boundary).toEqual({
+    type: 'world-required',
+    requests: [{ kind: 'action', person: 'other', stage: 'start' }],
+  });
+  expect(accepted(preview(run, query('self')))).toMatchObject({ at: 1, boundary: { type: 'until' } });
+  const own = {
+    ...offer,
+    id: 'own',
+    payload: { person: 'self', revision: 1, offers: [{ ...sleepOffer(), person: 'self' }] },
+  };
+  expect(accepted(preview(run, { ...query('self'), inputs: [own] })).boundary).toEqual({
+    type: 'world-required',
+    requests: [{ kind: 'action', person: 'self', stage: 'start' }],
   });
   expect(exportRun(run)).toEqual(before);
 });

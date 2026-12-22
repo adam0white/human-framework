@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { exportRun, step } from '../src/index.ts';
+import { exportRun, inspect, replay, step } from '../src/index.ts';
 import type { Input } from '../src/run-schema.ts';
 import {
   actor,
@@ -45,6 +45,57 @@ test('an actual kept voice promise earns trust once without creating an action o
   const duplicate = step(run, { until: START, inputs: [input] });
   expect(duplicate.ok).toBe(false);
   expect(exportRun(run).hashes.full).toBe(hash);
+});
+
+test('kept and broken promises report the same trust changes in step and self-inspection', () => {
+  const run = setup();
+  const person = actor(run).id;
+  const voiceId = 'player';
+  const trust = () => {
+    const voice = actor(run).will.voices.find((candidate) => candidate.voiceId === voiceId);
+    if (!voice) throw new Error('Missing authored voice');
+    return voice.trust;
+  };
+  const promise = (id: string, at: number, kept: boolean) =>
+    need(
+      step(run, {
+        until: at,
+        inputs: [
+          {
+            id,
+            at,
+            source: { type: 'host', id: 'world' },
+            kind: 'voice.promise-received',
+            payload: { person, evidenceId: id, voiceId, promise: { kept, action: 'work' } },
+          },
+        ],
+      }),
+    ).events.filter((event) => event.data.kind === 'voice-promise');
+  const before = trust();
+  const kept = promise('kept', START, true);
+  const earned = trust();
+  const broken = promise('broken', START + 1, false);
+  const after = trust();
+  expect(earned).toBeGreaterThan(before);
+  expect(after).toBeLessThan(earned);
+  expect(kept.map((event) => event.data)).toEqual([
+    { kind: 'voice-promise', voiceId, kept: true, before, after: earned },
+  ]);
+  expect(broken.map((event) => event.data)).toEqual([
+    { kind: 'voice-promise', voiceId, kept: false, before: earned, after },
+  ]);
+  const self = need(
+    inspect(run, {
+      perspective: { kind: 'person', observer: person },
+      people: [person],
+      select: ['events'],
+    }),
+  );
+  expect(self.events.filter((event) => event.data.kind === 'voice-promise')).toMatchObject(
+    [...kept, ...broken].map(({ id, data }) => ({ id, data, access: 'self' })),
+  );
+  const archive = exportRun(run);
+  expect(need(replay(archive)).fullHash).toBe(archive.hashes.full);
 });
 
 test('fullness and a known companion remain distinct always-on terms without supplying physical water', () => {

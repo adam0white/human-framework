@@ -62,7 +62,7 @@ import { OWNERS } from './run-owners.ts';
 import { bodyPerception, constructAuthoredActor, installPrayerCalendar } from './run-person.ts';
 import { joinedReferences } from './run-references.ts';
 import type * as T from './run-schema.ts';
-import { constructionStream } from './run-state.ts';
+import { constructionStream, personEntry } from './run-state.ts';
 import { applyWorldChange, consumeHostResolution } from './run-world.ts';
 
 export class Frame {
@@ -655,7 +655,7 @@ export class Frame {
     const out = OWNERS.will.receive(actor.will, input, {
       ...context,
       actor,
-      offers: this.state.offers[person]?.offers ?? [],
+      offers: personEntry(this.state.offers, person)?.offers ?? [],
     });
     this.install(
       person,
@@ -899,7 +899,9 @@ export class Frame {
     if (!Number.isSafeInteger(this.state.counters.nextRequest))
       throw new RunLimitError('Request counter exhausted');
     const offerRevision =
-      stage === 'start' ? this.state.offers[person]?.revision : this.record.activityOffers.get(activity.id);
+      stage === 'start'
+        ? personEntry(this.state.offers, person)?.revision
+        : this.record.activityOffers.get(activity.id);
     if (offerRevision === undefined) throw new RangeError('Activity lacks its original offer revision');
     const body: Omit<T.ActionRequest, 'requestHash'> = {
       kind: 'action',
@@ -949,7 +951,7 @@ export class Frame {
     this.considerProjects(person, this.context(person, 5, causes));
     actor = this.actor(person);
     if (this.state.pending.some((request) => request.kind === 'action' && request.person === person)) return;
-    const book = this.state.offers[person];
+    const book = personEntry(this.state.offers, person);
     const offers = (book?.offers ?? []).filter(
       (offer) =>
         !offer.participants.some((id) => this.state.people[id]?.body.alive === false) &&
@@ -1017,7 +1019,7 @@ export class Frame {
       body,
       needs,
       life: OWNERS.life.modifiers(actor.life, context),
-      suggestions: this.state.community.queued[person] ?? [],
+      suggestions: personEntry(this.state.community.queued, person) ?? [],
       treatment,
       scarcity: actor.context.scarcity,
       bodyProjection: {
@@ -1246,7 +1248,7 @@ export class Frame {
       });
       if (resolution.stage === 'start') {
         if (resolution.disposition === 'rejected') {
-          const book = this.state.offers[person];
+          const book = personEntry(this.state.offers, person);
           if (book)
             this.stage.current.offers = {
               ...this.state.offers,
@@ -1791,7 +1793,10 @@ export class Frame {
               ...this.state.community,
               queued: {
                 ...this.state.community.queued,
-                [listener.id]: [...(this.state.community.queued[listener.id] ?? []), item.data.suggestion],
+                [listener.id]: [
+                  ...(personEntry(this.state.community.queued, listener.id) ?? []),
+                  item.data.suggestion,
+                ],
               },
             };
             this.requestDecision(listener.id, 'reconsider', input.id);
@@ -1835,14 +1840,20 @@ export class Frame {
             ? payload.teller
             : undefined;
     const actor = person === undefined ? undefined : this.state.people[person];
+    const book =
+      input.kind === 'offers.received' || input.kind === 'decision.requested'
+        ? personEntry(this.state.offers, input.payload.person)
+        : undefined;
     const classified = classifyQueuedInput(input, {
       alive: actor?.body.alive ?? person === undefined,
       worldRevision: this.state.world.revision,
       ...(actor?.activity ? { activity: actor.activity } : {}),
       ...(input.kind === 'decision.requested'
-        ? {
-            offerAvailable: this.state.offers[input.payload.person]?.revision === input.payload.offerRevision,
-          }
+        ? { offerAvailable: book?.revision === input.payload.offerRevision }
+        : {}),
+      // A newer book can arrive while an accepted input waits behind a host boundary.
+      ...(input.kind === 'offers.received' && book && this.record.inputIds.has(input.id)
+        ? { offerAvailable: input.payload.revision > book.revision }
         : {}),
     });
     if (classified.kind === 'consumed') {
@@ -2050,9 +2061,7 @@ export class Frame {
       case 'offers.received': {
         const data = input.payload;
         const ids = new Set<T.Id>();
-        if (!Number.isSafeInteger(data.revision) || data.revision < 0)
-          throw new RangeError('Invalid offer revision');
-        const old = this.state.offers[data.person];
+        const old = personEntry(this.state.offers, data.person);
         if (old && data.revision <= old.revision) throw new RangeError('Offer revision must increase');
         for (const offer of data.offers) {
           if (
@@ -2096,7 +2105,7 @@ export class Frame {
       }
       case 'decision.requested': {
         const data = input.payload;
-        if (this.state.offers[data.person]?.revision !== data.offerRevision)
+        if (personEntry(this.state.offers, data.person)?.revision !== data.offerRevision)
           throw new RangeError('Decision offer revision changed');
         this.requestDecision(data.person, data.treatment, input.id);
         return;
@@ -2243,7 +2252,7 @@ export class Frame {
             queued: {
               ...this.state.community.queued,
               [input.payload.person]: [
-                ...(this.state.community.queued[input.payload.person] ?? []),
+                ...(personEntry(this.state.community.queued, input.payload.person) ?? []),
                 suggestion,
               ],
             },
@@ -2502,7 +2511,7 @@ export class Frame {
         this.record.spec.host.id,
         this.context(person, 2, [cause]),
       );
-    const prior = this.state.offers[person];
+    const prior = personEntry(this.state.offers, person);
     if (!prior) throw new RangeError('Routine offer requires an actual received offer book');
     if (!prior.offers.some((offer) => offer.id === entry.offer.id))
       throw new RangeError('Routine offer is absent from the current host snapshot');

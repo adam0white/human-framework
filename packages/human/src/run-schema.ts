@@ -1883,6 +1883,7 @@ export interface WillState {
   temperature: number;
   advice: StandingAdvice[];
   command?: Command & {
+    orderId: Id;
     startedAt: Time;
     chargedAt: Time;
     margin: number;

@@ -30,6 +30,14 @@ import type * as T from './run-schema.ts';
 const quietActors = new WeakMap<T.Run, Map<T.PersonId, readonly unknown[]>>();
 
 export function step(run: T.Run, input: T.DeepReadonly<T.StepBatch>): T.Result<T.DeepReadonly<T.StepResult>> {
+  return stepWithParticipantIds(run, undefined, input);
+}
+
+export function stepWithParticipantIds(
+  run: T.Run,
+  participantIds: ReadonlySet<T.PersonId> | undefined,
+  input: T.DeepReadonly<T.StepBatch>,
+): T.Result<T.DeepReadonly<T.StepResult>> {
   const record = readKernel(run),
     initial = record.current;
   const admitted = checkBatchEnvelope(
@@ -40,12 +48,13 @@ export function step(run: T.Run, input: T.DeepReadonly<T.StepBatch>): T.Result<T
       worldRevision: initial.world.revision,
       hostId: record.spec.host.id,
       sources: record.spec.definitions.sources,
-      people: Object.keys(initial.people),
+      people: initial.people,
       acceptedInputIds: record.inputIds,
       queued: initial.queue.flatMap((event) => (event.data.kind === 'input' ? [event.data.input] : [])),
       pending: initial.pending,
     },
     input,
+    participantIds,
   );
   if (!admitted.ok) return admitted;
   const batch = admitted.value,

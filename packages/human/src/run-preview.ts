@@ -10,7 +10,7 @@ import { forkKernel, freezeData, readKernel } from './run-kernel.ts';
 import { OWNERS } from './run-owners.ts';
 import { bodyPerception } from './run-person.ts';
 import type * as T from './run-schema.ts';
-import { step } from './run-step.ts';
+import { stepWithParticipantIds } from './run-step.ts';
 import { validateData } from './run-validation.ts';
 import { projectEvents } from './run-view.ts';
 import { impressionOf } from './social/impressions.ts';
@@ -34,6 +34,11 @@ export function preview(
     record = readKernel(run);
   if (!record.current.people[query.person])
     return { ok: false, error: { code: 'unknown-id', path: '$.person', message: 'Unknown preview actor' } };
+  // Only offer admission needs identities outside the simulated branch.
+  const participantIds =
+    query.perspective.kind === 'person' && query.inputs.some((entry) => entry.kind === 'offers.received')
+      ? new Set(Object.keys(record.current.people))
+      : undefined;
   if (query.perspective.kind === 'person') {
     if (!record.current.people[query.perspective.observer])
       return {
@@ -199,7 +204,7 @@ export function preview(
       if (!imagined.ok) return imagined;
       const authored = createPerson(imagined.value, actor);
       if (!authored.ok) return authored;
-      const result = preview(imagined.value, {
+      const result = simulatePreview(imagined.value, participantIds, {
         ...query,
         perspective: { kind: 'host' },
         inputs: query.inputs.map((entry) => ({
@@ -245,6 +250,15 @@ export function preview(
           },
         };
   }
+  return simulatePreview(run, participantIds, query);
+}
+
+function simulatePreview(
+  run: T.Run,
+  participantIds: ReadonlySet<T.PersonId> | undefined,
+  query: T.DeepReadonly<T.PreviewQuery>,
+): T.Result<T.DeepReadonly<T.PreviewResult>> {
+  const record = readKernel(run);
   let bodyForecast: T.DeepReadonly<NonNullable<T.PreviewResult['bodyForecast']>> | undefined;
   if (query.bodyForecast !== undefined) {
     const actor = record.current.people[query.person];
@@ -291,11 +305,14 @@ export function preview(
     const branch = readKernel(fork),
       observer = branch.current.people[query.person];
     if (!observer) throw new TypeError('Preview observer disappeared');
+    const pending = branch.current.pending.filter((request) => concernsPerson(request, query.person));
     // Others remain only as the observer's held ties, beliefs and impressions.
     // No omitted body, motive, RNG or future host evidence is filled from truth.
     branch.current = {
       ...branch.current,
       people: { [query.person]: observer },
+      pending,
+      cursor: { ...branch.current.cursor, resolutionLane: pending.map((request) => request.id) },
       continuations: branch.current.continuations.filter((item) => item.person === query.person),
       ownerClocks: branch.current.ownerClocks.filter((item) => item.person === query.person),
       offers: Object.fromEntries(
@@ -309,7 +326,7 @@ export function preview(
       ),
     };
   }
-  const result = step(fork, {
+  const result = stepWithParticipantIds(fork, participantIds, {
     until: query.until,
     inputs: query.inputs,
     ...(query.fidelity ? { fidelity: query.fidelity } : {}),
@@ -337,13 +354,7 @@ export function preview(
               | { kind: 'action'; person: T.Id; stage: T.ActionRequest['stage'] }
               | { kind: 'communication'; speaker: T.Id; recipients: readonly T.Id[] }
             )[] => {
-              if (
-                query.perspective.kind === 'person' &&
-                (request.kind === 'action'
-                  ? request.person !== query.person
-                  : request.speaker !== query.person && !request.recipients.includes(query.person))
-              )
-                return [];
+              if (query.perspective.kind === 'person' && !concernsPerson(request, query.person)) return [];
               return request.kind === 'action'
                 ? [{ kind: 'action', person: request.person, stage: request.stage }]
                 : [{ kind: 'communication', speaker: request.speaker, recipients: request.recipients }];
@@ -375,6 +386,12 @@ export function preview(
       ],
     }),
   };
+}
+
+function concernsPerson(request: T.DeepReadonly<T.HostRequest>, person: T.PersonId): boolean {
+  return request.kind === 'action'
+    ? request.person === person
+    : request.speaker === person || request.recipients.includes(person);
 }
 
 /** Use the same detached, knowledge-bounded projection as live inspection. */

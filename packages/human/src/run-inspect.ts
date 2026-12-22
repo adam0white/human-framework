@@ -20,6 +20,7 @@ import { OWNERS } from './run-owners.ts';
 import { bodyPerception } from './run-person.ts';
 import { arrivalOf } from './run-recent.ts';
 import type * as T from './run-schema.ts';
+import { personEntry } from './run-state.ts';
 import { validateData } from './run-validation.ts';
 import { projectEvents } from './run-view.ts';
 import { skillLevel } from './skills/skills.ts';
@@ -169,7 +170,10 @@ export function inspectCurrentRun(
       for (const select of q.select)
         switch (select) {
           case 'control':
-            parts.push({ select, value: { offers: state.offers[id] ?? null, activity: actor.activity } });
+            parts.push({
+              select,
+              value: { offers: personEntry(state.offers, id) ?? null, activity: actor.activity },
+            });
             break;
           case 'summary':
             parts.push({
@@ -456,7 +460,7 @@ export function inspectCurrentRun(
     if (!actor) return fail('$.method.person', 'unknown person', 'unknown-id');
     if (!record.spec.definitions.actions.some((a) => a.id === m.action))
       return fail('$.method.action', 'unknown action', 'unknown-id');
-    const book = state.offers[m.person];
+    const book = personEntry(state.offers, m.person);
     const available =
       book?.offers.some(
         (o) =>
