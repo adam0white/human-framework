@@ -10,7 +10,7 @@ import { forkKernel, freezeData, readKernel } from './run-kernel.ts';
 import { OWNERS } from './run-owners.ts';
 import { bodyPerception } from './run-person.ts';
 import type * as T from './run-schema.ts';
-import { step } from './run-step.ts';
+import { stepWithParticipantIds } from './run-step.ts';
 import { validateData } from './run-validation.ts';
 import { projectEvents } from './run-view.ts';
 import { impressionOf } from './social/impressions.ts';
@@ -34,6 +34,11 @@ export function preview(
     record = readKernel(run);
   if (!record.current.people[query.person])
     return { ok: false, error: { code: 'unknown-id', path: '$.person', message: 'Unknown preview actor' } };
+  // Only offer admission needs identities outside the simulated branch.
+  const participantIds =
+    query.perspective.kind === 'person' && query.inputs.some((entry) => entry.kind === 'offers.received')
+      ? new Set(Object.keys(record.current.people))
+      : undefined;
   if (query.perspective.kind === 'person') {
     if (!record.current.people[query.perspective.observer])
       return {
@@ -199,7 +204,7 @@ export function preview(
       if (!imagined.ok) return imagined;
       const authored = createPerson(imagined.value, actor);
       if (!authored.ok) return authored;
-      const result = preview(imagined.value, {
+      const result = simulatePreview(imagined.value, participantIds, {
         ...query,
         perspective: { kind: 'host' },
         inputs: query.inputs.map((entry) => ({
@@ -245,6 +250,15 @@ export function preview(
           },
         };
   }
+  return simulatePreview(run, participantIds, query);
+}
+
+function simulatePreview(
+  run: T.Run,
+  participantIds: ReadonlySet<T.PersonId> | undefined,
+  query: T.DeepReadonly<T.PreviewQuery>,
+): T.Result<T.DeepReadonly<T.PreviewResult>> {
+  const record = readKernel(run);
   let bodyForecast: T.DeepReadonly<NonNullable<T.PreviewResult['bodyForecast']>> | undefined;
   if (query.bodyForecast !== undefined) {
     const actor = record.current.people[query.person];
@@ -312,7 +326,7 @@ export function preview(
       ),
     };
   }
-  const result = step(fork, {
+  const result = stepWithParticipantIds(fork, participantIds, {
     until: query.until,
     inputs: query.inputs,
     ...(query.fidelity ? { fidelity: query.fidelity } : {}),

@@ -184,6 +184,7 @@ export function checkBatchEnvelope(
     readonly acceptedInputIds: ReadonlySet<Id>;
   },
   input: unknown,
+  participantIds?: ReadonlySet<Id>,
 ): Result<DeepReadonly<StepBatch>> {
   const parsed = validateData('StepBatch', input);
   if (!parsed.ok) return parsed;
@@ -275,7 +276,7 @@ export function checkBatchEnvelope(
       if (!Number.isSafeInteger(entry.payload.revision) || entry.payload.revision < 0)
         return fail('invalid-admission', `${path}.payload.revision`, 'invalid offer revision');
       for (const [offerIndex, offer] of entry.payload.offers.entries())
-        if (offer.participants.some((id) => !Object.hasOwn(state.people, id)))
+        if (offer.participants.some((id) => !(participantIds?.has(id) ?? Object.hasOwn(state.people, id))))
           return fail(
             'unknown-id',
             `${path}.payload.offers[${offerIndex}].participants`,

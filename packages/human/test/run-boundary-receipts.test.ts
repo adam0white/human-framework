@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { exportRun, forkRun, replay, restoreRun, step } from '../src/index.ts';
+import { exportRun, forkRun, preview, replay, restoreRun, step } from '../src/index.ts';
 import { checkBatchEnvelope, classifyQueuedInput } from '../src/run-admission.ts';
 import { compareScheduled, frameEntries, nextDailyAt } from '../src/run-scheduler.ts';
 import type { ScheduledEvent } from '../src/run-schema.ts';
@@ -10,6 +10,7 @@ import { emptyRunSpec } from './run-fixture.ts';
 import {
   actionRequest,
   actor,
+  authoredPerson,
   DAY,
   exampleOffers,
   need,
@@ -319,6 +320,49 @@ test('a superseded queued offer revision leaves the newer book in force', () => 
   );
   expect(need(replay(archive)).fullHash).toBe(archive.hashes.full);
   expect(step(run, { until: until + 1, inputs: [{ ...queued, id: 'stale', at: until + 1 }] }).ok).toBe(false);
+});
+
+test('self and another-person previews accept the same admitted offer participant as a live step', () => {
+  const person = 'actor-1';
+  const participant = 'actor-2';
+  const run = setup([authoredPerson(person, person), authoredPerson(participant, participant)]);
+  const offers = exampleOffers(person).map((offer) => ({ ...offer, participants: [participant] }));
+  const batch = { until: START, inputs: openingInputs([{ id: person, offers }]) };
+  const before = exportRun(run);
+  for (const observer of [person, participant]) {
+    const query = { ...batch, person, perspective: { kind: 'person' as const, observer } };
+    const result = preview(run, query);
+    expect.soft(result, observer).toMatchObject({
+      ok: true,
+      value: { boundary: { type: 'world-required', requests: [{ kind: 'action', person, stage: 'start' }] } },
+    });
+    // Neither the hidden actor's body nor an unrelated admission should change the projection.
+    const hidden = observer === person ? participant : person;
+    const changed = authoredPerson(hidden, hidden);
+    changed.state.body.satiety = 0.1;
+    const variant = setup([
+      authoredPerson(observer, observer),
+      changed,
+      authoredPerson('actor-3', 'actor-3'),
+    ]);
+    expect(preview(variant, query)).toEqual(result);
+  }
+  expect(exportRun(run)).toEqual(before);
+  expect(actionRequest(need(step(run, batch)), 'start', person).participants).toEqual([participant]);
+});
+
+test('self and another-person previews refuse an absent offer participant', () => {
+  const person = 'actor-1';
+  const run = setup([authoredPerson(person, person), authoredPerson('actor-2', 'actor-2')]);
+  const offers = exampleOffers(person).map((offer) => ({ ...offer, participants: ['absent'] }));
+  const inputs = openingInputs([{ id: person, offers }]);
+  for (const observer of [person, 'actor-2']) {
+    const result = preview(run, { person, perspective: { kind: 'person', observer }, until: START, inputs });
+    expect(result).toMatchObject({
+      ok: false,
+      error: { code: 'unknown-id', path: '$.inputs[0].payload.offers[0].participants' },
+    });
+  }
 });
 
 test('an absent offer participant is refused before the book or request commits', () => {
