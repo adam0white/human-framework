@@ -18,6 +18,7 @@ import type {
   Reference,
   ValidationIssue,
 } from '../run-schema.ts';
+import { actionKey, keyIdentity, sameKey } from './action-key.ts';
 
 const MINUTES_PER_DAY = 1440;
 const MINUTES_PER_YEAR = 365 * MINUTES_PER_DAY;
@@ -314,13 +315,14 @@ export function validateMemory(
     issues.push(
       ...validateNarrativeFields(
         x,
-        ['key', 'needs', 'successRate', 'samples', 'valence'],
+        ['key', 'actionLength', 'needs', 'successRate', 'samples', 'valence'],
         ['key', 'needs', 'successRate', 'samples', 'valence'],
         'expectations',
       ),
     );
-    if (keys.has(x.key)) bad('expectations', 'Duplicate expectation key', 'duplicate-id');
-    keys.add(x.key);
+    const identity = keyIdentity(x);
+    if (keys.has(identity)) bad('expectations', 'Duplicate expectation key', 'duplicate-id');
+    keys.add(identity);
     if (
       !x.key ||
       !Number.isSafeInteger(x.samples) ||
@@ -759,12 +761,12 @@ export function expectedEffect(
 ) {
   const K = effective.builtins.MEMORY_DEFAULTS,
     G = effective.builtins.GIST_DEFAULTS;
+  const generalKey = actionKey(offer.actionId);
+  const specificKey = actionKey(offer.actionId, offer.target);
   const specific =
-      offer.target === undefined
-        ? undefined
-        : state.expectations.find((x) => x.key === `${offer.actionId}@${offer.target}`),
+      offer.target === undefined ? undefined : state.expectations.find((x) => sameKey(x, specificKey)),
     learned =
-      specific && specific.samples > 0 ? specific : state.expectations.find((x) => x.key === offer.actionId);
+      specific && specific.samples > 0 ? specific : state.expectations.find((x) => sameKey(x, generalKey));
   const samples = learned?.samples ?? 0,
     confidence = samples / (samples + K.confidenceK),
     needs: Partial<Record<import('../run-schema.ts').NeedId, number>> = {};
@@ -925,16 +927,16 @@ export function learnMemoryOutcome(
   if (input.outcome.status === 'interrupted') return s;
   const step = (mean: number, sample: number, n: number) =>
     mean + Math.max(-K.maxStep, Math.min(K.maxStep, (sample - mean) * Math.max(K.minLearningRate, 1 / n)));
-  const touched = new Set([input.offer.actionId]);
-  if (input.offer.target !== undefined) touched.add(`${input.offer.actionId}@${input.offer.target}`);
+  const touched = [actionKey(input.offer.actionId)];
+  if (input.offer.target !== undefined) touched.push(actionKey(input.offer.actionId, input.offer.target));
   const success =
     input.outcome.status === 'completed' &&
     (!input.offer.expected.voidsBladder || input.outcome.actual.voidedBladder === true);
   for (const key of touched) {
-    let x = s.expectations.find((x) => x.key === key);
+    let x = s.expectations.find((x) => sameKey(x, key));
     if (!x) {
       x = {
-        key,
+        ...key,
         needs: { ...input.offer.expected.needs },
         successRate: K.priorSuccess,
         samples: 0,
@@ -959,8 +961,12 @@ export function learnMemoryOutcome(
   }
   while (s.expectations.length > K.maxExpectations) {
     const candidate = s.expectations
-      .filter((x) => !touched.has(x.key))
-      .sort((a, b) => a.samples - b.samples || (a.key < b.key ? -1 : 1))[0];
+      .filter((x) => !touched.some((key) => sameKey(x, key)))
+      .sort(
+        (a, b) =>
+          a.samples - b.samples ||
+          (a.key === b.key ? (a.actionLength ?? 0) - (b.actionLength ?? 0) : a.key < b.key ? -1 : 1),
+      )[0];
     if (!candidate) throw new RangeError('Expectation bound cannot retain touched actions');
     s.expectations.splice(s.expectations.indexOf(candidate), 1);
   }

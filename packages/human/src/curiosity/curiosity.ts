@@ -1,6 +1,7 @@
 /** SCOPE: HF4 always-present owner. Source equations use immutable run parameters; no legacy continuation. */
 import { cloneData } from '../core/clone.ts';
 import { clamp01 } from '../core/index.ts';
+import { actionKey, keyIdentity, sameKey } from '../memory/action-key.ts';
 
 const PHYSIOLOGICAL_NEEDS = ['food', 'water', 'sleep', 'rest', 'relief'] as const;
 export const CURIOSITY_DEFAULTS = {
@@ -26,13 +27,13 @@ export const curiosityOwner: import('../run-schema.ts').CuriosityOwner = {
     let needReward: import('../run-schema.ts').NeedRewardReceipt | null = null;
     if (input.outcome.status !== 'interrupted') {
       const offer = input.activity.offer;
-      const key = offer.target === undefined ? offer.actionId : `${offer.actionId}@${offer.target}`;
+      const key = actionKey(offer.actionId, offer.target);
       const error = clamp01(
         (Math.abs((input.outcome.status === 'completed' ? 1 : 0) - input.expected.successRate) +
           Math.abs(context.felt - input.expected.valence) / 2) /
           2,
       );
-      let entry = state.errors.find((e) => e.key === key);
+      let entry = state.errors.find((e) => sameKey(e, key));
       if (!entry) {
         if (state.errors.length >= d.maxKeys) {
           let oldest = 0;
@@ -40,7 +41,7 @@ export const curiosityOwner: import('../run-schema.ts').CuriosityOwner = {
             if ((state.errors[i]?.lastAt ?? 0) < (state.errors[oldest]?.lastAt ?? 0)) oldest = i;
           state.errors.splice(oldest, 1);
         }
-        entry = { key, fast: error, slow: error, n: 1, lastAt: context.at };
+        entry = { ...key, fast: error, slow: error, n: 1, lastAt: context.at };
         state.errors.push(entry);
       } else {
         entry.fast = clamp01(entry.fast + d.fastAlpha * (error - entry.fast));
@@ -87,7 +88,7 @@ export const curiosityOwner: import('../run-schema.ts').CuriosityOwner = {
     if (
       state.errors.length > CURIOSITY_DEFAULTS.maxKeys ||
       state.recent.length > CURIOSITY_DEFAULTS.maxRecent ||
-      new Set(state.errors.map((e) => e.key)).size !== state.errors.length
+      new Set(state.errors.map(keyIdentity)).size !== state.errors.length
     )
       fail('curiosity');
     for (const e of state.errors)
@@ -121,7 +122,7 @@ export function curiosityTerms(
   >,
 ): import('../run-schema.ts').TermData[] {
   const d = context.defaults,
-    key = offer.target === undefined ? offer.actionId : `${offer.actionId}@${offer.target}`;
+    key = actionKey(offer.actionId, offer.target);
   let urgency = 0;
   for (const n of context.needs)
     if (n.id === 'safety' || (PHYSIOLOGICAL_NEEDS as readonly string[]).includes(n.id))
@@ -131,7 +132,7 @@ export function curiosityTerms(
     (1 - context.fear) *
     (0.25 + 0.75 * context.traits.openness) *
     (1.25 - 0.5 * context.life.maturity);
-  const error = state.errors.find((e) => e.key === key),
+  const error = state.errors.find((e) => sameKey(e, key)),
     recent = state.recent.filter(
       (r) =>
         r.at <= context.at && context.at - r.at <= d.recentMinutes * 60000 && r.action === offer.actionId,

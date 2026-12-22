@@ -661,6 +661,7 @@ export function materializeRetained(
       ...prior,
       deliberation: {
         ...prior.deliberation,
+        persistence: { ...prior.deliberation.persistence, state: proposal.persistence.state },
         beliefs: proposal.beliefs.continuation,
         social: proposal.social.continuation,
         habits: proposal.habits.continuation,

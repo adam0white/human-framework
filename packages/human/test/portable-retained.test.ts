@@ -486,3 +486,21 @@ test('runtime portable arrival preserves prior history and refuses invalid admis
   });
   expect(need(replay(exportRun(late))).verified).toBe(true);
 });
+
+test('portable admission refuses a legacy key that names both an action and a targeted action', () => {
+  const { passport } = source();
+  if (passport.version !== 2) throw Error('Missing retained memory');
+  const key = `work@${passport.source.personId}`;
+  passport.retained.memory.expectations.push({ ...passport.retained.memory.expectations[0]!, key });
+  const { spec, opening } = destination(passport);
+  spec.definitions.actions = [...spec.definitions.actions, { ...spec.definitions.actions[0]!, id: key }];
+  const run = need(createRun(spec));
+  expect(createPerson(run, opening).ok).toBe(false);
+  const targeted = passport.retained.memory.expectations.at(-1)!;
+  targeted.actionLength = 'work'.length;
+  need(createPerson(run, opening));
+  expect(actor(run, opening.id).memory.expectations.at(-1)).toMatchObject({
+    key: `help@${opening.id}`,
+    actionLength: 'help'.length,
+  });
+});

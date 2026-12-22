@@ -8,7 +8,8 @@ import { random } from '../core/random.ts';
 import { deriveAptitudes } from '../lifecourse/birth.ts';
 import type * as T from '../run-schema.ts';
 export const FAMILY_DEFAULTS = freezeData({
-  /** Per-cycle conception chance for a fertile couple at peak age (engineering prior; F14 gives 0.12–0.15 for all couples). */
+  /** Engineering prior for a fertile couple at peak age. F14 derives about 0.12 per cycle at ages 25–27
+   * and 0.066 at 40–45 from 12-cycle cohort totals, assuming a constant rate within each age group. */
   peakCycleChance: 0.2,
   cycleDays: 29.5,
   /** Ovulation-to-birth median and sd in days (F13; sd assumed as range/4). */

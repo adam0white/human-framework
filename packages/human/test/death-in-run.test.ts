@@ -1,6 +1,6 @@
 /** A death inside a run ends the spouse's marriage at once; knowing of it, and grief, need received news. */
 import { expect, test } from 'vitest';
-import { exportRun, replay, step } from '../src/index.ts';
+import { exportRun, inspect, replay, step } from '../src/index.ts';
 import type { Input } from '../src/run-schema.ts';
 import { actor, authoredPerson, MINUTE, need, START, setup } from './support.ts';
 
@@ -28,6 +28,7 @@ test('an actual death widows the living spouse without inventing death knowledge
   const at = START + 10 * MINUTE;
   need(step(run, { until: at - 1, inputs: [] }));
   const cem = actor(run, 'cem').bonds;
+  const priorMarriages = actor(run, bora.id).bonds.marriages;
   const death: Input<'lifecycle.received'> = {
     id: 'host:ada-died',
     at,
@@ -54,7 +55,19 @@ test('an actual death widows the living spouse without inventing death knowledge
     kind: 'death.heard',
     payload: { person: 'bora', deceased: 'ada', reporter: 'world', evidenceId: 'heard:ada-death' },
   };
+  const held = () =>
+    need(
+      inspect(run, {
+        perspective: { kind: 'person', observer: news.payload.person },
+        people: [news.payload.person],
+        select: [],
+        lifecycle: { kind: 'person', query: { kind: 'held-family', person: news.payload.person } },
+      }),
+    ).lifecycle;
+  const beforeNews = held();
+  expect(beforeNews?.basis === 'held-evidence' && beforeNews.marriages).toStrictEqual(priorMarriages);
   need(step(run, { until: at + MINUTE, inputs: [news] }));
+  expect(held()).toMatchObject({ marriages: [{ end: 'widowed', endedAt: news.at }] });
   const heard = actor(run, 'bora');
   expect(heard.social.relationships[0]?.deceasedAt).toBe(at + MINUTE);
   expect(heard.affect.emotions.some((emotion) => emotion.id === 'grief' && emotion.targetId === 'ada')).toBe(

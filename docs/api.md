@@ -76,7 +76,7 @@ rules: [framework.md](framework.md). Package overview: [README](../packages/huma
 - `AcceptedTransaction` — `{ ordinal: number; until: Time; inputs: readonly Input[]; fidelity: Fidelity; reachedAt: Time; cursor: SchedulerCursor; boundary: StepRes...`
 - `ActionRequest` — `{ kind: 'action'; id: RequestId; person: PersonId; activityId: Id; offerId: Id; offerRevision: number; issuedAt: Time; boundaryAt: Time; ...`
 - `ActionResolution` — `{ requestId: RequestId; requestHash: Hash; person: PersonId; activityId: Id; stage: ActionRequest['stage']; worldRevision: number; dispos...`
-- `ActorActivity` — `{ id: Id; offer: Offer; needsAtStart: Partial<Record<NeedId, Unit>>; startedAt: Time; endsAt: Time; decisionId: Id; intention: string; su...`
+- `ActorActivity` — `{ id: Id; offer: Offer; needsAtStart: Partial<Record<NeedId, Unit>>; startedAt: Time; endsAt: Time; decisionId: Id; goalTerms?: readonly ...`
 - `ActualConsequences` — `{ psychological?: Partial<Record<PsychologicalNeed, Signed>>; consumed?: ConsumedAmounts; exerted?: ExertionAmounts; injury?: InjuryEvide...`
 - `AdviceReading` — `readonly (StandingAdvice & { effectiveWeight: Unit; })[]`
 - `AffectReading` — Felt condition, without internal decay timestamps or parameters.

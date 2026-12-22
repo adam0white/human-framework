@@ -1,8 +1,8 @@
 /** Aptitude is ordinary person state for practice and received demonstrations. */
 import { expect, test } from 'vitest';
-import { createPerson, createRun, exportRun, step } from '../src/index.ts';
+import { createPerson, createRun, exportRun, inspect, step } from '../src/index.ts';
 import type { Input } from '../src/run-schema.ts';
-import { actor, authoredPerson, exampleSpec, MINUTE, need, START, setup } from './support.ts';
+import { actor, authoredPerson, exampleOffers, exampleSpec, MINUTE, need, START, setup } from './support.ts';
 
 test('two always-present aptitudes change witnessed learning without inventing practice time', () => {
   const quick = authoredPerson('ada', 'Ada'),
@@ -59,4 +59,101 @@ test('nonfinite authored aptitude rejects atomically instead of becoming neutral
   person.state.family.aptitudes = { smith: 1 };
   need(createPerson(run, person));
   expect(actor(run).family.aptitudes).toStrictEqual({ smith: 1 });
+});
+
+test('a demonstration must teach a forecastable skill in its declared domain', () => {
+  const spec = exampleSpec();
+  spec.definitions.skills = [{ id: 'craft', label: 'craft', domain: 'motor' }];
+  const person = 'learner';
+  const run = setup([authoredPerson(person, 'Learner')], spec);
+  const demo: Input<'skill.witnessed'> = {
+    id: 'lesson',
+    at: START,
+    source: { type: 'host', id: 'world' },
+    kind: 'skill.witnessed',
+    payload: {
+      person,
+      teacher: 'teacher',
+      skill: 'missing',
+      durationMs: 60 * MINUTE,
+      modelLevel: 1,
+      domain: 'motor',
+      evidenceId: 'lesson-seen',
+    },
+  };
+  const forecast = () =>
+    inspect(run, {
+      perspective: { kind: 'host' },
+      people: [person],
+      select: [],
+      skill: { person, skill: demo.payload.skill, difficulty: 0.3 },
+    });
+  const learn = () => step(run, { until: START, inputs: [demo] });
+  const before = exportRun(run);
+  const result = learn();
+  expect(forecast()).toMatchObject({ ok: false, error: { code: 'unknown-id' } });
+  expect([result.ok, actor(run, person).skills.missing]).toEqual([false, undefined]);
+  demo.payload.skill = 'craft';
+  demo.payload.domain = 'language';
+  expect(learn().ok).toBe(false);
+  const seen: Input<'observation.received'> = {
+    id: 'seen',
+    at: START,
+    source: demo.source,
+    kind: 'observation.received',
+    payload: {
+      person,
+      evidenceId: 'saw-lesson',
+      percepts: [
+        {
+          id: 'lesson',
+          occurredAt: START,
+          channel: 'saw',
+          kind: 'fact',
+          actorId: demo.payload.teacher,
+          salience: 1,
+          summary: 'A demonstration.',
+          claims: [],
+          norms: [],
+          advice: [],
+          consequences: [],
+          withdrawConsequences: [],
+          witnesses: [],
+          reports: [],
+          provenance: ['world'],
+          demonstrates: { skill: 'craft', level: 1, durationMs: MINUTE, domain: 'language' },
+        },
+      ],
+    },
+  };
+  expect(step(run, { until: START, inputs: [seen] })).toMatchObject({
+    ok: false,
+    error: { path: '$.inputs[0].payload.percepts[0].demonstrates.domain' },
+  });
+  expect(exportRun(run)).toEqual(before);
+  demo.payload.domain = 'motor';
+  need(learn());
+  expect(need(forecast()).skill?.competence).toBeGreaterThan(0);
+});
+
+test('practice offers reject undeclared skills before the book is installed', () => {
+  const run = setup();
+  const person = actor(run).id;
+  const offers = exampleOffers(person, ['work']);
+  const offer = offers[0];
+  if (!offer) throw new Error('Missing work offer');
+  offer.demands.skill = { id: 'missing', difficulty: 0.3, domain: 'motor' };
+  const result = step(run, {
+    until: START,
+    inputs: [
+      {
+        id: 'practice',
+        at: START,
+        source: { type: 'host', id: 'world' },
+        kind: 'offers.received',
+        payload: { person, revision: 1, offers },
+      },
+    ],
+  });
+  expect(result).toMatchObject({ ok: false, error: { code: 'unknown-id' } });
 });

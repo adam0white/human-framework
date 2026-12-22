@@ -2457,6 +2457,7 @@ export const DATA_SHAPES: Readonly<Record<string, DataShape>> = {
     kind: 'object',
     fields: {
       key: { optional: false, shape: { kind: 'string' } },
+      actionLength: { optional: true, shape: { kind: 'number' } },
       needs: {
         optional: false,
         shape: {
@@ -10948,6 +10949,7 @@ export const DATA_SHAPES: Readonly<Record<string, DataShape>> = {
     kind: 'object',
     fields: {
       key: { optional: false, shape: { kind: 'string' } },
+      actionLength: { optional: true, shape: { kind: 'number' } },
       fast: { optional: false, shape: { kind: 'scalar', name: 'Unit' } },
       slow: { optional: false, shape: { kind: 'scalar', name: 'Unit' } },
       n: { optional: false, shape: { kind: 'number' } },
@@ -11068,6 +11070,7 @@ export const DATA_SHAPES: Readonly<Record<string, DataShape>> = {
       startedAt: { optional: false, shape: { kind: 'scalar', name: 'Time' } },
       endsAt: { optional: false, shape: { kind: 'scalar', name: 'Time' } },
       decisionId: { optional: false, shape: { kind: 'scalar', name: 'Id' } },
+      goalTerms: { optional: true, shape: { kind: 'array', element: { kind: 'ref', name: 'TermData' } } },
       intention: { optional: false, shape: { kind: 'string' } },
       suggestions: {
         optional: false,

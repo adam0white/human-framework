@@ -94,3 +94,23 @@ test('supplied prayer times give a holder five sourced worship duties and replay
   expect(need(replay(stepped)).fullHash).toBe(stepped.hashes.full);
   expect(exportRun(need(restoreRun(stepped))).hashes.full).toBe(stepped.hashes.full);
 });
+
+test('adjacent prayer days must agree on dawn regardless of input order', () => {
+  const spec = exampleSpec();
+  const { calendar } = spec.definitions;
+  const hour = 60 * MINUTE;
+  const prayers = {
+    fajrMs: 5 * hour,
+    sunriseMs: 6 * hour,
+    dhuhrMs: 12 * hour,
+    asrMs: 15 * hour,
+    maghribMs: 18 * hour,
+    ishaMs: 20 * hour,
+  };
+  const first = { dayIndex: 0, start: 0, windows: [], prayers, nextFajrMs: prayers.fajrMs };
+  const second = { ...first, dayIndex: 1, start: calendar.dayMs };
+  calendar.days = [second, first];
+  expect(createRun(spec).ok).toBe(true);
+  first.nextFajrMs += MINUTE;
+  expect(createRun(spec)).toMatchObject({ ok: false, error: { path: '$.definitions.calendar.days' } });
+});
