@@ -4,6 +4,14 @@ Moved verbatim from HANDOFF.md on 2026-10-20 (owner: "Trim handoff and other doc
 
 > Each receipt records its release-time state. Historical site pins, “latest” labels and follow-up instructions are not current deployment or queue status. Package publication, SDK artifacts, game deployment and owner acceptance are separate outcomes. See [HANDOFF](../HANDOFF.md) for the current coordination state.
 
+## HF 4.18.0 — 2026-12-22
+
+[Release v4.18.0](https://github.com/adam0white/human-framework/releases/tag/v4.18.0) names source [`c96a7278`](https://github.com/adam0white/human-framework/commit/c96a7278997302a26ceb608550ec72347374a178), the merge of [PR 234](https://github.com/adam0white/human-framework/pull/234). [Main CI 51192429382](https://github.com/adam0white/human-framework/actions/runs/51192429382) passed on that commit before the tag, and [npm publish 51193413405](https://github.com/adam0white/human-framework/actions/runs/51193413405) succeeded. Hosted review of PRs 233 and 234 reported no findings; its one finding on PR 232 was fixed before merge.
+
+A fresh consumer installed 4.18.0 from the registry. `npm audit signatures` reported one verified attestation. The decompressed registry and GitHub archives are identical (SHA256 `98fdab0c644f2b0d773c550301d48f6b8a59cbf415b3db4f758717e3b459cc90`). Registry integrity is `sha512-nRwl57PGhzfnQljcaTqzUNFBzG72OuZvMSs0g9CjzU6dreTC66e5hb8uPb6ZGtQfHNHJw3WFZBhC9j39tAtLBQ==`. `exportRunCopy`, `restoreRunCopy`, `trimRun` and `hasFullHistory` are exported.
+
+The existing 4.x start-fresh rule applies to 4.17.0 runs and exports. The site and the story games were not moved to 4.18.0 by this release.
+
 ## HF 4.15.0 — 2026-10-30
 
 [Release v4.15.0](https://github.com/adam0white/human-framework/releases/tag/v4.15.0) names source [`0d45666e`](https://github.com/adam0white/human-framework/commit/0d45666ebc07c5e67859d1ab27e638a3cbdfdb8c). [Exact CI 40985552312](https://github.com/adam0white/human-framework/actions/runs/40985552312) and [npm publish 40986113586](https://github.com/adam0white/human-framework/actions/runs/40986113586) succeeded. A host can inspect the current exported state without packing history or calculating cold hashes. A person cannot use this host-only reading.
