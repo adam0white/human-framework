@@ -16,7 +16,11 @@ import type {
   Input,
   InputDisposition,
   KinScope,
+  LearningDomain,
+  PerceptData,
   Result,
+  RoutineEntry,
+  SkillDefinition,
   Source,
   StepBatch,
   Time,
@@ -32,6 +36,7 @@ export type BoundaryAdmission = {
   worldRevision: number;
   hostId: Id;
   sources: readonly Source[];
+  skills?: readonly SkillDefinition[];
   people: Readonly<Record<Id, Pick<ActorState, 'activity'>>>;
   acceptedInputIds: ReadonlySet<Id>;
   queued: readonly Input[];
@@ -179,6 +184,36 @@ function resolution(
 ): input is DeepReadonly<Input<'action.resolved' | 'communication.resolved'>> {
   return input.kind === 'action.resolved' || input.kind === 'communication.resolved';
 }
+function learningChecks(definitions: DeepReadonly<readonly SkillDefinition[]>) {
+  function skill(
+    ref: { id: Id; domain: LearningDomain } | { skill: Id; domain: LearningDomain } | undefined,
+    path: string,
+  ) {
+    if (!ref) return;
+    const key = 'id' in ref ? 'id' : 'skill';
+    const id = 'id' in ref ? ref.id : ref.skill;
+    const declared = definitions.find((d) => d.id === id);
+    if (!declared) return fail('unknown-id', `${path}.${key}`, 'undeclared skill');
+    if (declared.domain !== ref.domain)
+      return fail('invalid-admission', `${path}.domain`, 'learning domain differs from skill definition');
+  }
+  function percepts(items: DeepReadonly<readonly PerceptData[]>, path: string) {
+    for (const [i, item] of items.entries()) {
+      const issue = skill(item.demonstrates, `${path}[${i}].demonstrates`);
+      if (issue) return issue;
+    }
+  }
+  function routine(entries: DeepReadonly<readonly RoutineEntry[]>, path: string) {
+    for (const [i, entry] of entries.entries()) {
+      const issue =
+        skill(entry.offer.demands.skill, `${path}[${i}].offer.demands.skill`) ??
+        (entry.received && percepts(entry.received.percepts, `${path}[${i}].received.percepts`));
+      if (issue) return issue;
+    }
+  }
+  return { skill, percepts, routine };
+}
+
 export function checkBatchEnvelope(
   state: DeepReadonly<Omit<BoundaryAdmission, 'acceptedInputIds'>> & {
     readonly acceptedInputIds: ReadonlySet<Id>;
@@ -195,6 +230,7 @@ export function checkBatchEnvelope(
   const seen = new Set<Id>();
   // Queued IDs were accepted already. The ledger and queue deliberately overlap.
   for (const queued of state.queued) seen.add(queued.id);
+  const learning = learningChecks(state.skills ?? []);
   const sorted = [...batch.inputs].sort(compareInputs);
   for (const [index, entry] of sorted.entries()) {
     const path = `$.inputs[${index}]`;
@@ -272,16 +308,39 @@ export function checkBatchEnvelope(
     const target = personTarget(entry);
     if (target !== undefined && !Object.hasOwn(state.people, target))
       return fail('unknown-id', `${path}.payload`, 'recipient is not an admitted person');
+    if (entry.kind === 'skill.witnessed') {
+      const issue = learning.skill(entry.payload, `${path}.payload`);
+      if (issue) return issue;
+    }
+    if (entry.kind === 'observation.received') {
+      const issue = learning.percepts(entry.payload.percepts, `${path}.payload.percepts`);
+      if (issue) return issue;
+    }
+    if (entry.kind === 'action.resolved')
+      for (const [i, observation] of entry.payload.observations.entries()) {
+        const issue = learning.percepts(observation.percepts, `${path}.payload.observations[${i}].percepts`);
+        if (issue) return issue;
+      }
+    if (entry.kind === 'routine.authored') {
+      const issue = learning.routine(entry.payload.entries, `${path}.payload.entries`);
+      if (issue) return issue;
+    }
     if (entry.kind === 'offers.received') {
       if (!Number.isSafeInteger(entry.payload.revision) || entry.payload.revision < 0)
         return fail('invalid-admission', `${path}.payload.revision`, 'invalid offer revision');
-      for (const [offerIndex, offer] of entry.payload.offers.entries())
+      for (const [offerIndex, offer] of entry.payload.offers.entries()) {
+        const issue = learning.skill(
+          offer.demands.skill,
+          `${path}.payload.offers[${offerIndex}].demands.skill`,
+        );
+        if (issue) return issue;
         if (offer.participants.some((id) => !(participantIds?.has(id) ?? Object.hasOwn(state.people, id))))
           return fail(
             'unknown-id',
             `${path}.payload.offers[${offerIndex}].participants`,
             'offer participant is not an admitted person',
           );
+      }
     }
     if (entry.source.type === 'person' && target !== entry.source.id)
       return fail('invalid-admission', `${path}.source`, 'person source may act only as itself');
@@ -488,7 +547,10 @@ export function checkRunSpec(input: unknown): Result<DeepReadonly<import('./run-
         '$.lifecycle.kinScopes',
         'invalid opening kin scope time, revision or premise',
       );
-  for (const routine of spec.definitions.routines) {
+  const learning = learningChecks(spec.definitions.skills);
+  for (const [index, routine] of spec.definitions.routines.entries()) {
+    const issue = learning.routine(routine.entries, `$.definitions.routines[${index}].entries`);
+    if (issue) return issue;
     const person = routine.entries[0]?.offer.person,
       ids = new Set<Id>();
     for (const entry of routine.entries) {
@@ -535,9 +597,10 @@ export function checkRunSpec(input: unknown): Result<DeepReadonly<import('./run-
     transfers.add(key);
   }
   const actions = new Set(spec.definitions.actions.map((action) => action.id));
-  for (const action of spec.definitions.actions)
-    if (action.demands.skill && !skills.has(action.demands.skill.id))
-      return fail('unknown-id', '$.definitions.actions', 'action names an undeclared skill');
+  for (const [index, action] of spec.definitions.actions.entries()) {
+    const issue = learning.skill(action.demands.skill, `$.definitions.actions[${index}].demands.skill`);
+    if (issue) return issue;
+  }
   for (const method of spec.definitions.methods)
     if (!actions.has(method.action))
       return fail('unknown-id', '$.definitions.methods', 'method names an undeclared action');
@@ -557,7 +620,7 @@ export function checkRunSpec(input: unknown): Result<DeepReadonly<import('./run-
       '$.definitions.calendar.epoch',
       'calendar days must be 86400000 ms and simulation time 0 must fall at midnight',
     );
-  const days = new Set<number>();
+  const days = new Map<number, (typeof calendar.days)[number]>();
   for (const day of calendar.days) {
     const elapsed = day.start - calendar.epoch.simulationAt;
     if (
@@ -568,7 +631,7 @@ export function checkRunSpec(input: unknown): Result<DeepReadonly<import('./run-
         (BigInt(day.dayIndex) - BigInt(calendar.epoch.dayIndex)) * BigInt(calendar.dayMs)
     )
       return fail('invalid-schema', '$.definitions.calendar.days', 'duplicate or inconsistent calendar day');
-    days.add(day.dayIndex);
+    days.set(day.dayIndex, day);
     try {
       prayerWindows(day);
     } catch (error) {
@@ -578,6 +641,11 @@ export function checkRunSpec(input: unknown): Result<DeepReadonly<import('./run-
     for (const window of day.windows)
       if (window.until < window.from)
         return fail('invalid-schema', '$.definitions.calendar.days', 'reversed commitment window');
+  }
+  for (const day of days.values()) {
+    const next = days.get(day.dayIndex + 1);
+    if (day.prayers && next?.prayers && day.nextFajrMs !== next.prayers.fajrMs)
+      return fail('invalid-schema', '$.definitions.calendar.days', 'adjacent prayer days disagree on dawn');
   }
   return admitted;
 }

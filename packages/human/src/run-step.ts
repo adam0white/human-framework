@@ -48,6 +48,7 @@ export function stepWithParticipantIds(
       worldRevision: initial.world.revision,
       hostId: record.spec.host.id,
       sources: record.spec.definitions.sources,
+      skills: record.spec.definitions.skills,
       people: initial.people,
       acceptedInputIds: record.inputIds,
       queued: initial.queue.flatMap((event) => (event.data.kind === 'input' ? [event.data.input] : [])),

@@ -72,7 +72,16 @@ export function inspectLifecycle(
         (tie) => other === undefined || tie.otherId === other,
       );
       const courtships = self.bonds.courtships.filter((tie) => other === undefined || tie.withId === other);
-      const marriages = self.bonds.marriages.filter((tie) => other === undefined || tie.spouseId === other);
+      const marriages = self.bonds.marriages
+        .filter((tie) => other === undefined || tie.spouseId === other)
+        .map(({ end, endedAt, ...bond }) => {
+          // News supplies the observer's clock, never the host's death time.
+          const tie = relationships.find((r) => r.otherId === bond.spouseId);
+          if (end !== 'widowed' && endedAt === undefined) return bond;
+          if (tie?.deceasedAt !== undefined)
+            return { ...bond, end: 'widowed' as const, endedAt: tie.deceasedAt };
+          return tie?.roles.includes('deceased') ? { ...bond, end: 'widowed' as const } : bond;
+        });
       return {
         ok: true,
         value: freezeData(

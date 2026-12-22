@@ -243,6 +243,7 @@ function validateCurrent(
       return reject('$.current.pending', 'pending request refers to an absent actor');
   }
   const resolved = new Set<T.Id>();
+  const completed = new Map<T.PersonId, Set<T.Id>>();
   for (const receipt of state.receipts.settlements) {
     const request = issued.get(receipt.requestId);
     const input = inputs.get(receipt.inputId);
@@ -264,6 +265,11 @@ function validateCurrent(
         '$.current.receipts.settlements',
         'settlement differs from issued request or accepted input',
       );
+    if (receipt.outcomeEvidenceId && input.payload.outcome?.status === 'completed') {
+      const ids = completed.get(request.person) ?? new Set<T.Id>();
+      ids.add(receipt.outcomeEvidenceId);
+      completed.set(request.person, ids);
+    }
     resolved.add(receipt.requestId);
   }
   for (const receipt of state.receipts.communications) {
@@ -441,11 +447,27 @@ function validateCurrent(
     const refs = allocations.get(actor.id) ?? [];
     const issue = validateActor(actor, continuation, refs, state.at, parametersHash, OWNERS)[0];
     if (issue) return reject(issue.path, issue.message);
-    const referenceIssue = [
-      ...OWNERS.projects.validatePortable(actor.projects, actor.agenda.goals, refs),
-      ...OWNERS.persistence.validatePortable(actor.pursuit, actor.agenda.goals, refs),
-    ][0];
-    if (referenceIssue) return reject(`$.current.people.${actor.id}`, referenceIssue.message);
+    // Native journals retain goal identities even after closed goals leave the agenda.
+    const { projects, pursuit } = actor;
+    if (projects.contributions.length || projects.currentGoalId || pursuit.current || pursuit.rested) {
+      const goals = new Set<T.Id>();
+      const projectGoals = new Set<string>();
+      const remember = (goal: T.DeepReadonly<T.Goal>) => {
+        goals.add(goal.id);
+        if (goal.project) projectGoals.add(JSON.stringify([goal.id, goal.project.prospectId]));
+      };
+      for (const goal of actor.agenda.goals) remember(goal);
+      for (const event of state.events)
+        if (event.person === actor.id && event.data.kind === 'goal-changed') remember(event.data.after);
+      for (const c of projects.contributions)
+        if (
+          !projectGoals.has(JSON.stringify([c.goalId, c.prospectId])) ||
+          !completed.get(actor.id)?.has(c.actionReceipt)
+        )
+          return reject(`$.current.people.${actor.id}.projects`, 'Unknown project goal or completed action');
+      for (const id of [projects.currentGoalId, pursuit.current?.goalId, pursuit.rested?.goalId])
+        if (id !== undefined && !goals.has(id)) return reject(`$.current.people.${actor.id}`, 'Unknown goal');
+    }
     const parameterRecord = buildParameters(spec.tuning);
     if (!parameterRecord.ok) return parameterRecord;
     const effective = parameterRecord.value.effective;

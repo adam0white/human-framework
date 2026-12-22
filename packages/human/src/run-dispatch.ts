@@ -1145,6 +1145,9 @@ export class Frame {
     const ordinal = this.state.counters.nextActivity++;
     if (!Number.isSafeInteger(this.state.counters.nextActivity))
       throw new RunLimitError('Activity counter exhausted');
+    const goalTerms = decision.considered
+      .find((item) => item.affordanceId === chosen.id)
+      ?.terms.filter((term): term is T.TermData => term.source.startsWith('goal:'));
     const activity: T.ActorActivity = {
       id: hashCanonical('hf-run4/activity-id', this.record.spec.id, ordinal),
       offer: copyOffer(chosen),
@@ -1152,6 +1155,7 @@ export class Frame {
       startedAt: context.at,
       endsAt,
       decisionId: decision.id,
+      ...(goalTerms?.length ? { goalTerms } : {}),
       intention: decision.intention,
       suggestions: out.resolutions,
       // 3.x begin: only a voice the person went along with is credited with the activity.
@@ -1263,6 +1267,24 @@ export class Frame {
           this.install(person, { activity: null });
           this.scheduleDecision(person, input.id);
         } else {
+          const pursuit = OWNERS.persistence.begin(actor.pursuit, {
+            ...context,
+            activity,
+            goals: actor.agenda.goals,
+            traits: actor.traits,
+            terms: activity.goalTerms ?? [],
+          });
+          if (pursuit.state.current || pursuit.state.rested || actor.pursuit.current || actor.pursuit.rested)
+            this.install(
+              person,
+              { pursuit: pursuit.state },
+              {
+                deliberation: {
+                  ...this.continuation(person).deliberation,
+                  persistence: { anchor: { at: context.at, conditionId: input.id }, state: pursuit.state },
+                },
+              },
+            );
           if (activity.offer.promise)
             this.agenda(person, { type: 'commit', commitment: activity.offer.promise }, context);
           if (activity.offer.demands.mode === 'awake' && this.actor(person).body.asleep)

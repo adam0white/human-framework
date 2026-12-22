@@ -10,6 +10,13 @@
 - Check opening kin scopes for missing premises, future times and invalid revisions before creating a run.
 - Read only own properties for offers and queued suggestions so IDs such as `toString` work in inspection and decisions.
 - Emit a `voice-promise` event with trust before and after each kept or broken promise in the step and the recipient’s event history.
+- Restore project credit against the actor’s goal history and completed settlements even after closed goals leave the agenda.
+- Begin pursuit from the selected offer’s goal terms only when the host accepts the start, even with decision retention set to zero.
+- Show widowhood in held lifecycle readings only from the observer’s death evidence and preserve the factual waiting period.
+- Reject conflicting dawn times on adjacent prayer days regardless of calendar order.
+- Reject undeclared skills and conflicting learning domains in demonstrations, practice offers, actions and routines before learning.
+- Keep action and target identities distinct in memory, curiosity and portable transfers, and refuse ambiguous legacy keys.
+- Correct the F14 per-cycle estimates in the family comment without changing the conception prior.
 
 ## Unreleased — Human Framework after 4.17.0
 

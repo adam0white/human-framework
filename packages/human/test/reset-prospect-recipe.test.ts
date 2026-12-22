@@ -2,7 +2,17 @@
 import { expect, test } from 'vitest';
 import { exportRun, replay, restoreRun, step } from '../src/index.ts';
 import type { Input, Run } from '../src/run-schema.ts';
-import { actor, authoredPerson, MINUTE, need, START, setup } from './support.ts';
+import {
+  actionRequest,
+  actor,
+  authoredPerson,
+  exampleOffers,
+  MINUTE,
+  need,
+  resolutionInput,
+  START,
+  setup,
+} from './support.ts';
 
 const original = 'workbench:original',
   separate = 'workbench:new-commission';
@@ -151,4 +161,116 @@ test('stable identity does not keep a project active beyond the actual stale int
   need(step(run, { until: at, inputs: [review(at)] }));
   expect(project(run).status).toBe('abandoned');
   expect(project(run).project?.peak).toBe(0.4);
+});
+
+test('a completed project contribution survives restore after closed goal pruning', () => {
+  const run = reset();
+  const at = START + 4;
+  const person = actor(run).id;
+  const decision = review(at);
+  decision.payload.offerRevision = 2;
+  const start = actionRequest(
+    need(
+      step(run, {
+        until: at,
+        inputs: [
+          {
+            id: 'work-book',
+            at,
+            source: { type: 'host', id: 'world' },
+            kind: 'offers.received',
+            payload: { person, revision: 2, offers: exampleOffers(person, ['work']) },
+          },
+          decision,
+        ],
+      }),
+    ),
+    'start',
+  );
+  const end = at + 15 * MINUTE;
+  const finish = actionRequest(
+    need(
+      step(run, {
+        until: end,
+        inputs: [
+          {
+            id: 'withdraw',
+            at: at + 1,
+            source: { type: 'host', id: 'world' },
+            kind: 'offers.received',
+            payload: { person, revision: 3, offers: [] },
+          },
+          resolutionInput(start, 0, { disposition: 'accepted', observations: [] }),
+        ],
+      }),
+    ),
+    'finish',
+  );
+  need(
+    step(run, {
+      until: end,
+      inputs: [
+        resolutionInput(finish, 0, {
+          disposition: 'completed',
+          observations: [],
+          outcome: {
+            activityId: finish.activityId,
+            offerId: finish.offerId,
+            actionId: 'work',
+            start: at,
+            end,
+            status: 'completed',
+            evidenceId: 'finished-work',
+            fulfills: [],
+            advances: [],
+            actual: {
+              exposures: [],
+              observedProgress: [{ prospectId: original, progress: 1, evidenceId: 'finished' }],
+            },
+          },
+        }),
+      ],
+    }),
+  );
+  const credits = actor(run).projects.contributions;
+  expect(credits).toHaveLength(1);
+  expect(actor(need(restoreRun(exportRun(run)))).projects.contributions).toEqual(credits);
+  const limit = exportRun(run).initial.effective.builtins.AGENDA_DEFAULTS.maxClosedGoals;
+  const inputs: Input<'agenda.requested'>[] = [];
+  for (let i = 0; i < limit; i++) {
+    const id = `later-${i}`;
+    const base = { source: decision.source, kind: 'agenda.requested' } as const;
+    inputs.push(
+      {
+        ...base,
+        id,
+        at: end + 1,
+        payload: {
+          person,
+          request: {
+            type: 'goal',
+            goal: {
+              id,
+              label: id,
+              serves: ['competence'],
+              importance: 1,
+              baseImportance: 1,
+              progress: 0,
+              advancedBy: [],
+              completionHalfLifeMs: MINUTE,
+            },
+          },
+        },
+      },
+      {
+        ...base,
+        id: `close-${id}`,
+        at: end + 2,
+        payload: { person, request: { type: 'abandon-goal', goalId: id } },
+      },
+    );
+  }
+  need(step(run, { until: end + 3, inputs }));
+  expect(actor(run).agenda.goals.some((g) => g.id === credits[0]?.goalId)).toBe(false);
+  expect(actor(need(restoreRun(exportRun(run)))).projects.contributions).toEqual(credits);
 });

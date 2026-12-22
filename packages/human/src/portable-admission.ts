@@ -3,6 +3,7 @@
  * and norm provenance remain replay inputs; none of these data compute a ruling.
  */
 import { cloneData } from './core/clone.ts';
+import { actionKey, resolveActionKey } from './memory/action-key.ts';
 import {
   admitPortablePerson,
   type PortableAdmission,
@@ -27,7 +28,20 @@ export function preparePortable(
 ): { authored: T.PersonAuthoring; retained?: PortableRetainedState } {
   const authored = cloneData(input) as T.PersonAuthoring;
   delete authored.portable;
-  if (!input.portable) return { authored };
+  if (!input.portable) {
+    const actions = new Set(definitions.actions.map((a) => a.id));
+    for (const entry of authored.state.expectations) {
+      // Offer targets can be host objects outside the cast.
+      const { action, target } = resolveActionKey(
+        entry,
+        (id) => actions.has(id),
+        () => true,
+      );
+      delete entry.actionLength;
+      Object.assign(entry, actionKey(action, target));
+    }
+    return { authored };
+  }
   const admission = input.portable as PortableAdmission;
   const passport = validatePortablePerson(admission.person);
   if (authored.identity.castId !== undefined && authored.identity.castId !== passport.castId) refuse();
@@ -110,25 +124,16 @@ export function preparePortable(
     gist.lastAt = clock(gist.lastAt);
   }
   for (const expectation of retained.memory.expectations) {
-    const key = expectation.key;
-    // Memory uses a complete action ID for an untargeted expectation. IDs may
-    // contain @, so only interpret a separator after resolving that whole ID.
-    if (maps.has(`action:${key}`) || allowed.action.has(key)) {
-      expectation.key = map('action', key);
-      continue;
-    }
-    const pairs: { action: string; target: string }[] = [];
-    for (let at = key.indexOf('@'); at >= 0; at = key.indexOf('@', at + 1)) {
-      const action = key.slice(0, at),
-        target = key.slice(at + 1);
-      if (allowed.action.has(mappedId('action', action)) && allowed.entity.has(mappedId('entity', target)))
-        pairs.push({ action, target });
-    }
-    // The flat memory key cannot distinguish multiple valid action/target
-    // decompositions. Refuse ambiguity rather than change its remembered meaning.
-    if (pairs.length !== 1) refuse();
-    const pair = pairs[0]!;
-    expectation.key = `${map('action', pair.action)}@${map('entity', pair.target)}`;
+    const { action, target } = resolveActionKey(
+      expectation,
+      (id) => allowed.action.has(mappedId('action', id)),
+      (id) => allowed.entity.has(mappedId('entity', id)),
+    );
+    delete expectation.actionLength;
+    Object.assign(
+      expectation,
+      actionKey(map('action', action), target === undefined ? undefined : map('entity', target)),
+    );
   }
   for (const contradiction of retained.memory.contradictions) {
     contradiction.sourceId = map('source', contradiction.sourceId);

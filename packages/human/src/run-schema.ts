@@ -649,6 +649,8 @@ export type NormProvenance =
 // Source 72f5bdce9bffe05b86953fd954382dc0bea1061c:packages/human/src/types.ts:520; narrowed for 4.0.
 export interface ActionExpectation {
   key: string;
+  /** Part of the key when it contains @. The action occupies this many UTF-16 code units. */
+  actionLength?: number;
 
   needs: Partial<Record<NeedId, number>>;
   successRate: Unit;
@@ -1033,6 +1035,8 @@ export interface CuriosityAct {
 // Source 72f5bdce9bffe05b86953fd954382dc0bea1061c:packages/human/src/types.ts:2081; narrowed for 4.0.
 export interface CuriosityError {
   key: string;
+  /** Part of the key when it contains @. The action occupies this many UTF-16 code units. */
+  actionLength?: number;
   fast: Unit;
   slow: Unit;
   n: number;
@@ -2253,6 +2257,7 @@ export type ActorActivity = {
   startedAt: Time;
   endsAt: Time;
   decisionId: Id;
+  goalTerms?: readonly TermData[];
   intention: string;
   suggestions: readonly SuggestionResolution[];
   /** The one voice credited with this choice (will's creditedResolution), as 3.x Activity.suggestion. */
