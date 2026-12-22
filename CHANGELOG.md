@@ -1,31 +1,5 @@
 # Changelog
 
-## Unreleased — Human Framework patch after 4.17.0
-
-- Mark a superseded queued offer revision inapplicable so later steps can advance with the newer book.
-- Reject an offer book if any participant is absent from the run.
-- Require each action outcome to match the active offer’s action ID and the activity’s start time.
-- Keep the active order ID so withdrawing an older order leaves its replacement in force.
-- Let self-previews advance past unrelated host requests while retaining requests that involve the observer.
-- Check opening kin scopes for missing premises, future times and invalid revisions before creating a run.
-- Read only own properties for offers and queued suggestions so IDs such as `toString` work in inspection and decisions.
-- Emit a `voice-promise` event with trust before and after each kept or broken promise in the step and the recipient’s event history.
-- Restore project credit against the actor’s goal history and completed settlements even after closed goals leave the agenda.
-- Begin pursuit from the selected offer’s goal terms only when the host accepts the start, even with decision retention set to zero.
-- Show widowhood in held lifecycle readings only from the observer’s death evidence and preserve the factual waiting period.
-- Reject conflicting dawn times on adjacent prayer days regardless of calendar order.
-- Reject undeclared skills and conflicting learning domains in demonstrations, practice offers, actions and routines before learning.
-- Keep action and target identities distinct in memory, curiosity and portable transfers, and refuse ambiguous legacy keys.
-- Correct the F14 per-cycle estimates in the family comment without changing the conception prior.
-
-## Unreleased — Human Framework after 4.17.0
-
-- Add `exportRunCopy` and `restoreRunCopy`: a host keeps its own copy of a live run and goes on from it without replaying the history. The copy carries the complete journals and the open activities' offer revisions, with a version, the exact engine identity and a checksum. A restored run continued byte-identically for four days in the fixture. The copy is trusted, not verified; `restoreRun` is unchanged and remains the way in for files.
-- Add `exportRunCopy(run, { recent: true })`, `trimRun(run)` and `hasFullHistory(run)`: a run can drop its past and go on exactly as before, so a copy and the run's memory no longer grow with the time lived. A cut run kept every field of its state equal to the whole run's for three days in the fixture, with an injury, an open promise, a pending request, a queued arrival and a cut each day. Replay, restore from the archive, the autosave journal, the full hash and events before the cut are refused on such a run.
-- Make `step` cheaper with the same results. A later probe of an undisturbed body takes the cells an earlier, longer probe already integrated; need paths keep the fit of each interval; memory that the engine built from a checked state is frozen and not checked again, while every state from outside still is; and the body forecast shares one body for each sampled time. State, hashes and receipts stayed byte-identical in three games. Processor time fell by 23 to 43% and allocation by 25 to 41%, by game.
-- Keep at most 512 character readings per trajectory instead of 4,096. Results are unchanged. In one 18-night kitchen story, memory at the end fell from 332 MB to 99 MB and 4% more readings were worked out; the state was identical at 19 points.
-- Fix a run that could never go on. Where a need crossed a threshold inside one millisecond, the mood's numerical cell was already 1 ms wide with an error of 3e-12 against a tolerance of 1e-12, so `step` returned `limit-exceeded` for every later time. A 1 ms cell may now keep an error of at most 1e-9, measured against 64 steps within the millisecond and carried in the cell and the owner's error total. Anything larger is still refused. Runs that met no such cell are unchanged.
-
 ## Unreleased — Lab client after 0.5.19
 
 - Feedback dialog: when the preview promised only the note (the run could not be exported or did not fit), Submit passes `noteOnly` and `sendFeedback` no longer samples a fresh run snapshot.
@@ -46,6 +20,43 @@ version, stamped with build and schema hashes in `RUN_ENGINE`. See the version p
 `npm run release` publishes the section whose heading matches the package version as the GitHub release notes.
 Each released section opens with `Engine: X.Y.Z.` matching `ENGINE_VERSION`; the script refuses otherwise. Use
 absolute links in sections, since they are copied into the release page.
+
+## [4.18.0] — 2026-12-22
+
+Engine: 4.18.0.
+
+### Added
+
+- Add `exportRunCopy` and `restoreRunCopy`: a host keeps its own copy of a live run and goes on from it without replaying the history. The copy carries the complete journals and the open activities' offer revisions, with a version, the exact engine identity and a checksum. A restored run continued byte-identically for four days in the fixture. The copy is trusted, not verified; `restoreRun` is unchanged and remains the way in for files.
+- Add `exportRunCopy(run, { recent: true })`, `trimRun(run)` and `hasFullHistory(run)`: a run can drop its past and go on exactly as before, so a copy and the run's memory no longer grow with the time lived. A cut run kept every field of its state equal to the whole run's for three days in the fixture, with an injury, an open promise, a pending request, a queued arrival and a cut each day. Replay, restore from the archive, the autosave journal, the full hash and events before the cut are refused on such a run.
+
+### Changed
+
+- Make `step` cheaper with the same results. A later probe of an undisturbed body takes the cells an earlier, longer probe already integrated; need paths keep the fit of each interval; memory that the engine built from a checked state is frozen and not checked again, while every state from outside still is; and the body forecast shares one body for each sampled time. State, hashes and receipts stayed byte-identical in three games. Processor time fell by 23 to 43% and allocation by 25 to 41%, by game.
+- Keep at most 512 character readings per trajectory instead of 4,096. Results are unchanged. In one 18-night kitchen story, memory at the end fell from 332 MB to 99 MB and 4% more readings were worked out; the state was identical at 19 points.
+
+### Fixed
+
+- Fix a run that could never go on. Where a need crossed a threshold inside one millisecond, the mood's numerical cell was already 1 ms wide with an error of 3e-12 against a tolerance of 1e-12, so `step` returned `limit-exceeded` for every later time. A 1 ms cell may now keep an error of at most 1e-9, measured against 64 steps within the millisecond and carried in the cell and the owner's error total. Anything larger is still refused. Runs that met no such cell are unchanged.
+- Mark a superseded queued offer revision inapplicable so later steps can advance with the newer book.
+- Reject an offer book if any participant is absent from the run.
+- Require each action outcome to match the active offer’s action ID and the activity’s start time.
+- Keep the active order ID so withdrawing an older order leaves its replacement in force.
+- Let self-previews advance past unrelated host requests while retaining requests that involve the observer.
+- Check opening kin scopes for missing premises, future times and invalid revisions before creating a run.
+- Read only own properties for offers and queued suggestions so IDs such as `toString` work in inspection and decisions.
+- Emit a `voice-promise` event with trust before and after each kept or broken promise in the step and the recipient’s event history.
+- Restore project credit against the actor’s goal history and completed settlements even after closed goals leave the agenda.
+- Begin pursuit from the selected offer’s goal terms only when the host accepts the start, even with decision retention set to zero.
+- Show widowhood in held lifecycle readings only from the observer’s death evidence and preserve the factual waiting period.
+- Reject conflicting dawn times on adjacent prayer days regardless of calendar order.
+- Reject undeclared skills and conflicting learning domains in demonstrations, practice offers, actions and routines before learning.
+- Keep action and target identities distinct in memory, curiosity and portable transfers, and refuse ambiguous legacy keys.
+- Correct the F14 per-cycle estimates in the family comment without changing the conception prior.
+
+### Migration
+
+Under the existing 4.x exact-engine rule, start fresh if you have a 4.17.0 save or export. Active commands now carry an `orderId`. Steps that keep or break a promise emit a `voice-promise` event. Portable transfers refuse ambiguous legacy action/target keys. Hosts that send malformed offers, outcomes or kin scopes, or reference undeclared skills, now receive admission errors.
 
 ## [4.17.0] — 2026-11-04
 
