@@ -1,3 +1,9 @@
+# HF 4.18.0 release candidate — 2026-12-22
+
+The latest published release is 4.17.0. The [4.18.0 candidate](CHANGELOG.md#4180--2026-12-22) adds host-owned run copies and optional history trimming. Hosts must start a fresh run when upgrading from 4.17.0.
+
+The candidate still needs a signed commit, hosted review, green CI on the release commit and publication. Verify provenance and record the release receipt after publication. The site stays on 4.17.0 until separate adoption.
+
 # Game lab moved to adam0white/games — 2026-12-15
 
 Remaining: review, exact green CI and merge of this cleanup; then deploy the home page as Worker `hf-home` and verify live `/release.json` and its `X-Frame-Options` header (`npm run deploy`). Before that deploy, confirm that the lab Worker from adam0white/games answers `/lab*`, `/games*`, `/watch*`, `/voice*`, `/colony*` and `/well*` on human.adamwhite.work, and that the custom domain can move from the old Worker `human-framework` to `hf-home`. Retiring the old Worker is a separate step after that.

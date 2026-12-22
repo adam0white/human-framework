@@ -209,6 +209,8 @@ The local estimate is not a certified global error bound. This release loosens t
 
 ### A host's own copy of a run
 
+HF 4.18.0 adds `exportRunCopy` and `restoreRunCopy` for trusted host storage. Use `trimRun` to discard history and `hasFullHistory` to check whether the run still retains its full history.
+
 `exportRunCopy(run)` returns a `RunCopy`: plain JSON with a format, a version, the engine identity, a checksum and an opaque `body`. The body holds what the archive leaves out: the complete journals and the offer revision each open activity began under. `restoreRunCopy(copy)` returns a live run that continues exactly as the copied run would have. It does not execute the history, so its cost follows the size of the copy.
 
 - It refuses a copy from another package, build or schema, or of another copy version (`unsupported-archive`), a copy whose checksum does not match (`hash-mismatch`) and a malformed one (`invalid-admission`). Check `ok`; a refusal changes nothing.
@@ -221,6 +223,8 @@ The local estimate is not a certified global error bound. This release loosens t
 `exportRunCopy(run, { recent: true })` writes a small copy whose size does not grow with the time lived. `trimRun(run)` makes the same cut in a live run. Every person's state, the world, the queue, pending requests and random numbers are kept whole. The run goes on exactly as it would have with its past.
 
 The cut keeps the newest transaction, the newest 256 entries of each journal, the admission of everyone who came during the run, and older entries that the engine still reads. It cannot be undone, and a whole copy of a cut run is still cut.
+
+`hasFullHistory` becomes false immediately. The archive refusals below apply once the cut omits a transaction. If you cut before the second transaction, the archive still contains the entire input history and can replay and restore.
 
 | Asked of a cut run                                                                        | Answer                                                                                                         |
 | ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
