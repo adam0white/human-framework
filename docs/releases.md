@@ -4,6 +4,14 @@ Moved verbatim from HANDOFF.md on 2026-10-20 (owner: "Trim handoff and other doc
 
 > Each receipt records its release-time state. Historical site pins, “latest” labels and follow-up instructions are not current deployment or queue status. Package publication, SDK artifacts, game deployment and owner acceptance are separate outcomes. See [HANDOFF](../HANDOFF.md) for the current coordination state.
 
+## HF 4.19.0 — 2026-12-23
+
+[Release v4.19.0](https://github.com/adam0white/human-framework/releases/tag/v4.19.0) names source [`13051569`](https://github.com/adam0white/human-framework/commit/1305156977cb3770f2f2832501247300a9704c3b), the merge of [PR 238](https://github.com/adam0white/human-framework/pull/238). [Main CI 51342675168](https://github.com/adam0white/human-framework/actions/runs/51342675168) passed on that commit before the tag, and [npm publish 51344446100](https://github.com/adam0white/human-framework/actions/runs/51344446100) succeeded. The behaviour was merged in [PR 237](https://github.com/adam0white/human-framework/pull/237); its hosted review reported no findings.
+
+A fresh consumer installed 4.19.0 from the registry, about six minutes after the publish step. `npm audit signatures` reported one verified attestation. The decompressed registry and GitHub archives are identical (SHA256 `b3ff4a6c35ee9e6f609897c225230d1e7e9327aca8ef4f5115cdac5dce58c6ef`). Registry integrity is `sha512-I18o9MCi5XPv4JzWg2qSAemknqLdSf/i7LzmzWGmPnKUOJcFcCS1u1UYbNBc+7wONcNl6Qg0dtUHpMneBAUIzQ==`. The published schema carries the new `consents` field.
+
+Runs and exports from 4.18.0 must start fresh. The site and the games were not moved to 4.19.0 by this release.
+
 ## HF 4.18.0 — 2026-12-22
 
 [Release v4.18.0](https://github.com/adam0white/human-framework/releases/tag/v4.18.0) names source [`c96a7278`](https://github.com/adam0white/human-framework/commit/c96a7278997302a26ceb608550ec72347374a178), the merge of [PR 234](https://github.com/adam0white/human-framework/pull/234). [Main CI 51192429382](https://github.com/adam0white/human-framework/actions/runs/51192429382) passed on that commit before the tag, and [npm publish 51193413405](https://github.com/adam0white/human-framework/actions/runs/51193413405) succeeded. Hosted review of PRs 233 and 234 reported no findings; its one finding on PR 232 was fixed before merge.
