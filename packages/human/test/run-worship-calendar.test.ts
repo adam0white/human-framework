@@ -9,7 +9,19 @@ import {
   restoreRun,
   step,
 } from '../src/index.ts';
-import { authoredPerson, exampleSpec, MINUTE, need } from './support.ts';
+import {
+  actor,
+  authoredPerson,
+  exampleOffers,
+  exampleSpec,
+  freshHost,
+  MINUTE,
+  need,
+  openingInputs,
+  START,
+  serve,
+  setup,
+} from './support.ts';
 
 test('supplied prayer times give a holder five sourced worship duties and replay', () => {
   const spec = exampleSpec();
@@ -113,4 +125,80 @@ test('adjacent prayer days must agree on dawn regardless of input order', () => 
   expect(createRun(spec).ok).toBe(true);
   first.nextFajrMs += MINUTE;
   expect(createRun(spec)).toMatchObject({ ok: false, error: { path: '$.definitions.calendar.days' } });
+});
+
+test('a calendar day that carries Ramadan or Eid fields is refused, not silently ignored', () => {
+  const provenance = { kind: 'authored-world' as const, author: 'test', ruleId: 'day', edition: '1' };
+  const admit = (extra: object) => {
+    const spec = exampleSpec();
+    spec.definitions.calendar.days = [{ dayIndex: 0, start: 0, windows: [], ...extra }];
+    return createRun(spec);
+  };
+  const from = 9 * 60 * MINUTE,
+    until = 11 * 60 * MINUTE;
+  expect(admit({}).ok).toBe(true);
+  for (const extra of [
+    { fasting: { normId: 'fast', from, until, violatingActions: ['work'], provenance } },
+    { eid: { normId: 'eid', from, until, provenance } },
+  ])
+    expect(admit(extra)).toMatchObject({
+      ok: false,
+      error: { code: 'invalid-admission', path: '$.definitions.calendar.days' },
+    });
+});
+
+test('a daily prayer keeps its window only when it begins inside it', () => {
+  const salah = DEFAULT_NORMS.find((norm) => norm.id === 'salah');
+  if (!salah) throw new Error('Missing salah norm');
+  /** Ada begins to pray at START; dawn and sunrise are given in minutes from then. */
+  const pray = (dawn: number, sunrise: number, lasting: number) => {
+    const spec = exampleSpec();
+    const hour = 60 * MINUTE;
+    const action = spec.definitions.actions[0];
+    if (!action) throw new Error('Missing action');
+    spec.definitions.norms = [salah];
+    spec.definitions.actions = [...spec.definitions.actions, { ...action, id: 'pray', label: 'pray' }];
+    const fajrMs = START + dawn * MINUTE;
+    const prayers = {
+      fajrMs,
+      sunriseMs: START + sunrise * MINUTE,
+      dhuhrMs: 12 * hour,
+      asrMs: 15 * hour,
+      maghribMs: 18 * hour,
+      ishaMs: 20 * hour,
+    };
+    spec.definitions.calendar.days = [{ dayIndex: 0, start: 0, windows: [], prayers, nextFajrMs: fajrMs }];
+    const ada = authoredPerson('ada', 'Ada');
+    ada.state.heldNorms = [
+      { normId: 'salah', standing: 'obligatory', conviction: 1, provenance: salah.provenance },
+    ];
+    const run = setup([ada], spec);
+    const offers = exampleOffers('ada').map((offer) => ({
+      ...offer,
+      id: 'pray',
+      actionId: 'pray',
+      durationMs: lasting * MINUTE,
+    }));
+    serve(
+      run,
+      freshHost(),
+      new Map([['ada', offers]]),
+      START + (lasting + 1) * MINUTE,
+      openingInputs([{ id: 'ada', offers }]),
+    );
+    const archive = exportRun(run);
+    expect(need(replay(archive)).fullHash).toBe(archive.hashes.full);
+    const { agenda } = actor(run);
+    return {
+      fajr: agenda.commitments.find((duty) => duty.id === 'salah:0:fajr')?.status,
+      owed: agenda.owed.map((debt) => debt.ofId),
+    };
+  };
+  // Begun five minutes before dawn and ended after it: Fajr can still be prayed.
+  expect(pray(5, 65, 15)).toEqual({ fajr: 'pending', owed: [] });
+  // The same early start, still under way at sunrise: the window has closed without Fajr.
+  // Closing it as any unprayed duty is an engineering default; the record is silent on an early start.
+  expect(pray(5, 65, 70)).toEqual({ fajr: 'broken', owed: ['salah:0:fajr'] });
+  // Begun inside the window and finished after sunrise: in its time (research/decisions.md).
+  expect(pray(-30, 30, 40)).toEqual({ fajr: 'kept', owed: [] });
 });

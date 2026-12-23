@@ -2230,6 +2230,7 @@ export type CalendarDay = {
     ishaMs: DurationMs;
   };
   nextFajrMs?: DurationMs;
+  /** `createRun` refuses `fasting` and `eid`: nothing schedules them. Author the person's commitments. */
   fasting?: {
     normId: Id;
     from: Time;
@@ -3077,6 +3078,8 @@ export type Delivery =
 export type Guardian =
   | { kind: 'known'; stance: 'consented' | 'refused' | 'refused-unjustly' | 'none'; basis: EvidenceRef }
   | { kind: 'unknown' };
+/** The host's word, with evidence, on one spouse's own consent. The engine infers nothing from silence. */
+export type SpouseConsent = { person: ActorRef; stance: 'consented' | 'refused'; basis: EvidenceRef };
 export type KinRole = 'parent' | 'child' | 'sibling' | 'grandparent' | 'grandchild' | 'spouse';
 // Internal snapshot derived from authoritative premises, never submitted target-state patches.
 export type KinPremise = { id: Id; from: EntityRef; to: EntityRef; role: KinRole; basis: EvidenceRef };
@@ -3123,7 +3126,8 @@ export type Lifecycle =
       customId: Id;
       guardian: Guardian;
       kinScopeId: Id;
-      acceptedProposal: Id;
+      /** One attestation for each partner, in either order. */
+      consents: readonly [SpouseConsent, SpouseConsent];
       basis: ActualBasis;
     }
   | { type: 'kin-premise'; premises: readonly KinPremise[]; scope: KinScope; basis: ActualBasis }

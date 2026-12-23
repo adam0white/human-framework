@@ -174,6 +174,7 @@ function check(schema: DataShape, value: unknown, path: string): ContractError |
   }
 }
 function tuningRanges(tuning: RunTuning, path: string): ContractError | null {
+  const echoRate = tuning.promptings?.echoRate;
   const ranges: readonly [string, number | undefined, number, number][] = [
     ['cognition.needScale', tuning.cognition?.needScale, 2, 8],
     ['cognition.effortScale', tuning.cognition?.effortScale, 0.5, 2],
@@ -183,7 +184,8 @@ function tuningRanges(tuning: RunTuning, path: string): ContractError | null {
     ['doze.hazardScale', tuning.doze?.hazardScale, 0.5, 1.5],
     ['crisis.hazardScale', tuning.crisis?.hazardScale, 0.5, 1.5],
     ['promptings.practiceHalfLifeDays', tuning.promptings?.practiceHalfLifeDays, 1, 120],
-    ['promptings.echoRate', tuning.promptings?.echoRate, 0.05, 0.15],
+    // 0 switches prompt recurrence off (the default); an authored rate stays in the supported band.
+    ['promptings.echoRate', echoRate === 0 ? undefined : echoRate, 0.05, 0.15],
   ];
   for (const [field, value, low, high] of ranges) {
     if (value !== undefined && (value < low || value > high))

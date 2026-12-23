@@ -10,6 +10,8 @@ Historical census: 2026-10-05. The row statuses and counts below describe that s
 
 **2026-10-25 source update (HF2.21 candidate):** the historical counts above are not recalculated. Optional involuntary onset is in `body/doze.ts`; `body/quantity.ts` supplies explicit seeded quantity observation; `body/bladder.ts` supplies storage, perceived urgency, native choice value and actual voiding. Temperature and specific nutrients remain missing. These engineering defaults are uncalibrated; doze has no spontaneous waking.
 
+**2026-12-22 source update (after HF 4.18.0):** the worship row below no longer describes the run API. Daily prayer windows are wired from `definitions.calendar.days[].prayers`. `ramadanFast`, `eidPrayer`, `eidWindow` and `makruhWindows` are unexported and unwired, and `createRun` refuses the `fasting` and `eid` calendar fields; a host authors those commitments itself.
+
 ## 1. Bodily life and regulation
 
 | Faculty                                                     | Status  | Where                                                                                           | What's missing                                                                                    | Research                                                     |

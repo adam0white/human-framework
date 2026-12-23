@@ -319,7 +319,7 @@ export function buildParameters(input?: unknown): Result<DeepReadonly<DerivedPar
     assent: { minStrength: tuning.assent?.minStrength ?? 0.7, pressure: tuning.assent?.pressure ?? 0.1 },
     doze: { hazardScale: tuning.doze?.hazardScale ?? 1 },
     crisis: { hazardScale: tuning.crisis?.hazardScale ?? 1 },
-    promptings: { practiceHalfLifeDays, echoRate: tuning.promptings?.echoRate ?? 0.1 },
+    promptings: { practiceHalfLifeDays, echoRate: tuning.promptings?.echoRate ?? 0 },
   };
   const provenance: ParameterProvenance[] = Object.keys(ENGINE_BUILTINS).map((key) => ({
     path: { kind: 'builtin', record: key as keyof EffectiveBuiltins },

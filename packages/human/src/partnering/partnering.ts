@@ -1,6 +1,9 @@
 import { freezeData, required } from '../body/span.ts';
 /** SCOPE: admitted relational lifecycle facts and source pure readers. Supplied
- * customs are model premises, never religious rulings. */
+ * customs are model premises, never religious rulings. A marriage needs the host's attestation, with evidence,
+ * of each spouse's own consent; a guardian's consent never stands in for it (research/decisions.md, "Consent to
+ * marriage"). `canMarry` reads eligibility only and says nothing about consent. The engine trusts the attestation:
+ * it does not check it against recorded proposal answers. */
 
 import { clip, copy, DAY, LN2, output, validateNumbers } from '../body/span.ts';
 import { dexp } from '../core/libm.ts';
@@ -94,6 +97,10 @@ const receive: T.PartneringOwner['receive'] = (state, input, ctx) => {
       if (!self || !partner) throw new RangeError('missing admitted marriage actors');
       const custom = ctx.custom;
       if (!custom) throw new RangeError('missing admitted marriage custom');
+      const consented = (id: string) =>
+        input.consents.some((c) => c.person.id === id && c.stance === 'consented');
+      if (!input.partners.every((x) => consented(x.id)))
+        throw new RangeError("marriage requires both spouses' own consent");
       const verdict = canMarry(self, partner, ctx.at, custom, input.guardian);
       if (verdict.kind !== 'known' || !verdict.ok) throw new RangeError('marriage model admission failed');
       if (s.marriages.some((m) => m.spouseId === other.id && m.endedAt === undefined))

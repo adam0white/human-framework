@@ -21,6 +21,23 @@ version, stamped with build and schema hashes in `RUN_ENGINE`. See the version p
 Each released section opens with `Engine: X.Y.Z.` matching `ENGINE_VERSION`; the script refuses otherwise. Use
 absolute links in sections, since they are copied into the release page.
 
+## Unreleased — Human Framework after 4.18.0
+
+### Changed
+
+- Require each spouse's own consent to a marriage. The `marriage` lifecycle input takes `consents`, one attestation (`person`, `stance`, evidence `basis`) for each partner, in place of `acceptedProposal`, which the engine never read. A missing or refused consent refuses the marriage and changes neither person; a guardian's consent never stands in for a spouse's. The engine trusts the host's attestation and does not check it against recorded proposal answers.
+- Refuse `fasting` and `eid` on a calendar day with `invalid-admission`. They were accepted and silently ignored. Author the fast or the Eid prayer as the person's commitments.
+
+### Fixed
+
+- Count only daily prayers (`salah`) towards the five-prayer unconsciousness waiver, once for each prayer, and drop only that stretch's prayer debts, including one whose make-up is already scheduled. Five unrelated worship duties could erase a missed prayer's debt.
+- Keep a daily prayer's window only when the prayer begins inside it. A prayer begun before dawn counted as Fajr. The rule now holds for the commitment's pull, the obligatory weight of the `salah` norm, protection while under way, the omission rule and settlement; a prayer begun in its time and finished after it still counts. Eid and every other commitment keep the overlap rule. Make-ups keep it too, as an engineering choice. A prayer begun early and still under way when its window closes leaves the duty `broken`, with a debt and a breach, like any unprayed one: the research record does not say whether an early start by mistake lifts blame, so this is an engineering default, not a ruling.
+- Turn prompt recurrence off by default, as [the decision record](https://github.com/adam0white/human-framework/blob/main/research/decisions.md) states: `promptings.echoRate` defaults to 0 and accepts 0. The default was 0.1. Only people with the `fault` reading behave differently: they keep the guilt and lose the recurring pull.
+
+### Migration
+
+Start fresh from 4.18.0 saves and exports. Replay hashes change for every run that omits `promptings.echoRate`, and for runs with daily prayers. Replace `acceptedProposal` with `consents` in `marriage` inputs; `betrothal` is unchanged. To keep recurrence, author `promptings.echoRate` between 0.05 and 0.15. In the hour before its window a prayer no longer gets the commitment's pull or the obligatory norm weight, only the recommended weight, so offer travel to the mosque as its own activity. Both prayer rules recognise a daily prayer as a `worship` commitment under the norm id `salah`. A host that holds daily prayers under another id loses the five-prayer waiver it had in 4.18.0, and an early start still counts for them; use `salah` to get both rules.
+
 ## [4.18.0] — 2026-12-22
 
 Engine: 4.18.0.

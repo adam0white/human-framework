@@ -373,17 +373,17 @@ function protectedDuty(p: WillActor, c: Commitment): boolean {
 /** The first minute of a commitment's protected closing stretch (the last 1 - omissionFraction of the window). */
 const stretchStart = (c: Commitment): Time => c.from + WILL_DEFAULTS.omissionFraction * (c.until - c.from);
 /**
- * Whether `aff` would keep duty `c` if chosen at `now`. Inside the window: any option serving it. Past the window's
+ * Whether `aff` would keep duty `c` if chosen at `now`. Inside the window: any option serving it, except going on
+ * with a daily prayer begun before the window (`agenda.spanMeetsWindow`). Past the window's
  * end (1.9.0): only continuing the running activity that began inside the window (`agenda.isUnderWay`); a fresh start
  * after `until` would not count, so it does not exempt. Explicit completion-time commitments also require
  * the offered completion minute to fit; their underway activity never extends the deadline.
  */
 function keepsDuty(p: WillActor, c: Commitment, aff: Offer, now: Time): boolean {
-  if (now <= c.until)
-    return (
-      (c.completion !== 'end' || spanMeetsWindow(c, now, now + Math.max(0, aff.durationMs))) &&
-      servesCommitment(c, aff)
-    );
+  if (now <= c.until) {
+    const start = p.activity?.offer.id === aff.id ? p.activity.startedAt : now;
+    return spanMeetsWindow(c, start, now + Math.max(0, aff.durationMs)) && servesCommitment(c, aff);
+  }
   return p.activity?.offer.id === aff.id && isUnderWay(p, c, now);
 }
 /**
@@ -421,7 +421,7 @@ function omissionFor(
 /**
  * The start of the next protected closing stretch that an activity running until `endsAt` would cover entirely
  * without keeping the duty (1.9.0): a protected duty (see `closingDuties`) whose stretch begins after `now` and whose
- * window ends before `endsAt`, and which `aff` does not serve. The composite caps the activity's review there, so a
+ * window ends before `endsAt`, and which `aff` does not serve in time. The composite caps the activity's review there, so a
  * long option begun before the stretch (a sleep that starts 29 minutes before the dawn prayer's window closes, when its protected stretch is the last 22) is weighed
  * again when the stretch begins, under the omission rule. Capacity and necessity are judged at that review, as for
  * any decision: a sleeper who cannot yet wake for the duty sleeps on. Undefined when none is ahead.
@@ -432,10 +432,13 @@ function dutyReviewAt(
   now: Time,
   endsAt: Time,
 ): Time | undefined {
+  const start = p.activity?.offer.id === aff.id ? p.activity.startedAt : now;
   let best: Time | undefined;
   for (const c of p.agenda.commitments) {
     if (c.kind === 'abstain' || c.exempt !== undefined || !protectedDuty(p, c)) continue;
-    if (c.until >= endsAt || servesCommitment(c, aff)) continue;
+    if (c.until >= endsAt) continue;
+    // Going on with a daily prayer begun before its window serves the action but cannot keep the duty.
+    if (servesCommitment(c, aff) && (c.completion === 'end' || spanMeetsWindow(c, start, endsAt))) continue;
     const s = Math.ceil(stretchStart(c));
     if (s <= now || s > c.until) continue;
     if (best === undefined || s < best) best = s;

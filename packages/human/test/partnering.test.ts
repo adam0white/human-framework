@@ -1,8 +1,10 @@
 import { expect, it } from 'vitest';
 import { bodyOwner } from '../src/body/body.ts';
 import { createRng } from '../src/core/random.ts';
+import { exportRun, replay, step } from '../src/index.ts';
 import { canMarry, kinship, partneringOwner, widowhoodMortality } from '../src/partnering/partnering.ts';
-import type { KinSnapshot, PartneringContext } from '../src/run-schema.ts';
+import type { Input, KinSnapshot, PartneringContext, Run } from '../src/run-schema.ts';
+import { actor, authoredPerson, exampleSpec, need, START, setup } from './support.ts';
 import { effective, frame, initial } from './w1-fixture.ts';
 import { person } from './w2-fixture.ts';
 
@@ -147,7 +149,10 @@ it('requires custom only for marriage and preserves missing kin as unknown', () 
         type: 'marriage',
         customId: 'custom',
         kinScopeId: 'scope',
-        acceptedProposal: 'proposal',
+        consents: [
+          { person: partners[0], stance: 'consented', basis: { kind: 'evidence', id: 'a-consents' } },
+          { person: partners[1], stance: 'consented', basis: { kind: 'evidence', id: 'b-consents' } },
+        ],
         partners,
         guardian: { kind: 'known', stance: 'consented', basis: { kind: 'evidence', id: 'guardian' } },
         basis,
@@ -179,4 +184,89 @@ it('requires custom only for marriage and preserves missing kin as unknown', () 
       { kind: 'person', id: b.id },
     ],
   });
+});
+
+it('marries only on the attested consent of both spouses, which a guardian cannot supply', () => {
+  const evidence = (id: string) => ({ kind: 'evidence' as const, id });
+  const ref = (id: string) => ({ kind: 'actor' as const, id });
+  const couple = () => {
+    const spec = exampleSpec();
+    spec.definitions.marriageCustoms = [
+      {
+        id: 'custom',
+        minAgeYears: 18,
+        forbiddenKin: [],
+        guardianForBride: true,
+        mourningDays: { widow: 130, widower: 0 },
+        maxSpouses: 1,
+        pairing: 'opposite-sex',
+        provenance: { kind: 'authored-world', author: 'test', ruleId: 'custom', edition: '1' },
+        engineeringPremises: [],
+      },
+    ];
+    spec.lifecycle.kinScopes = [
+      {
+        id: 'scope',
+        people: [
+          { kind: 'entity', id: 'ada' },
+          { kind: 'entity', id: 'bora' },
+        ],
+        at: START,
+        kinRevision: 0,
+        premiseIds: [],
+        degrees: 'source-two-step',
+        completeness: 'complete-for-source-degrees',
+        basis: evidence('kin'),
+      },
+    ];
+    return setup([authoredPerson('ada', 'Ada'), authoredPerson('bora', 'Bora', 'male')], spec);
+  };
+  type Marriage = Extract<Input<'lifecycle.received'>['payload'], { type: 'marriage' }>;
+  const says = (id: string, stance: 'consented' | 'refused' = 'consented') => ({
+    person: ref(id),
+    stance,
+    basis: evidence(`${id}:${stance}`),
+  });
+  const marry = (run: Run, consents: Marriage['consents']) =>
+    step(run, {
+      until: START,
+      inputs: [
+        {
+          id: 'host:marriage',
+          at: START,
+          source: { type: 'host', id: 'world' },
+          kind: 'lifecycle.received',
+          payload: {
+            type: 'marriage',
+            partners: [ref('ada'), ref('bora')],
+            customId: 'custom',
+            kinScopeId: 'scope',
+            guardian: { kind: 'known', stance: 'consented', basis: evidence('guardian') },
+            consents,
+            basis: { evidence: evidence('wedding'), worldRevision: 0 },
+          },
+        },
+      ],
+    });
+  const refused: Marriage['consents'][] = [
+    [says('ada', 'refused'), says('bora')],
+    [says('ada'), says('bora', 'refused')],
+    [says('bora'), says('bora')],
+    [says('ada'), says('cem')],
+  ];
+  for (const consents of refused) {
+    const run = couple();
+    const before = exportRun(run).hashes.current;
+    expect(marry(run, consents)).toMatchObject({
+      ok: false,
+      error: { message: "marriage requires both spouses' own consent" },
+    });
+    expect(exportRun(run).hashes.current).toBe(before);
+  }
+  const run = couple();
+  need(marry(run, [says('bora'), says('ada')]));
+  expect(actor(run, 'ada').bonds.marriages).toMatchObject([{ spouseId: 'bora' }]);
+  expect(actor(run, 'bora').bonds.marriages).toMatchObject([{ spouseId: 'ada' }]);
+  const archive = exportRun(run);
+  expect(need(replay(archive)).fullHash).toBe(archive.hashes.full);
 });

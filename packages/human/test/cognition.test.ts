@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { cognitionOwner } from '../src/cognition/cognition.ts';
 import { willOwner } from '../src/will/will.ts';
-import { decisionContext, offer, person } from './w2-fixture.ts';
+import { activity, commitment, decisionContext, held, offer, person } from './w2-fixture.ts';
 
 test('risk and effort remain distinct costs and option ordering cannot alter terms', () => {
   const p = person();
@@ -43,4 +43,27 @@ test('a daily precommitment acts inside its window and release removes that bias
     { ...p.frame, actor: p.actor, offers },
   ).state;
   expect(p.actor.will.precommitments).toEqual([]);
+});
+
+test('an open window does not strengthen the norm pull of a prayer begun before it', () => {
+  const p = person();
+  p.frame.at = 10 * 60000;
+  p.actor.now = p.frame.at;
+  p.actor.conscience.norms = [held('salah')];
+  const pray = offer('pray', {
+    durationMs: 70 * 60000,
+    norms: [{ normId: 'salah', relation: 'fulfills' }],
+  });
+  const pull = (startedAt: number, from = 0) => {
+    p.actor.activity = { ...activity(pray), startedAt, endsAt: startedAt + pray.durationMs };
+    p.actor.agenda.commitments = [
+      commitment('fajr', { kind: 'worship', normId: 'salah', actions: ['pray'], from, until: 60 * 60000 }),
+    ];
+    const { terms } = cognitionOwner.terms(decisionContext(p, [pray]));
+    return terms.find((t) => t.term.source === 'norm:salah')?.term.value ?? 0;
+  };
+  const closed = pull(-5 * 60000, 20 * 60000);
+  expect(closed).toBeGreaterThan(0);
+  expect(pull(-5 * 60000)).toBe(closed);
+  expect(pull(5 * 60000)).toBeGreaterThan(closed);
 });

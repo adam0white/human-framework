@@ -5291,6 +5291,23 @@ export const DATA_SHAPES: Readonly<Record<string, DataShape>> = {
       { kind: 'object', fields: { kind: { optional: false, shape: { kind: 'literal', value: 'unknown' } } } },
     ],
   },
+  SpouseConsent: {
+    kind: 'object',
+    fields: {
+      person: { optional: false, shape: { kind: 'ref', name: 'ActorRef' } },
+      stance: {
+        optional: false,
+        shape: {
+          kind: 'union',
+          options: [
+            { kind: 'literal', value: 'consented' },
+            { kind: 'literal', value: 'refused' },
+          ],
+        },
+      },
+      basis: { optional: false, shape: { kind: 'ref', name: 'EvidenceRef' } },
+    },
+  },
   Lifecycle: {
     kind: 'union',
     options: [
@@ -5368,7 +5385,16 @@ export const DATA_SHAPES: Readonly<Record<string, DataShape>> = {
           customId: { optional: false, shape: { kind: 'scalar', name: 'Id' } },
           guardian: { optional: false, shape: { kind: 'ref', name: 'Guardian' } },
           kinScopeId: { optional: false, shape: { kind: 'scalar', name: 'Id' } },
-          acceptedProposal: { optional: false, shape: { kind: 'scalar', name: 'Id' } },
+          consents: {
+            optional: false,
+            shape: {
+              kind: 'tuple',
+              elements: [
+                { kind: 'ref', name: 'SpouseConsent' },
+                { kind: 'ref', name: 'SpouseConsent' },
+              ],
+            },
+          },
           basis: { optional: false, shape: { kind: 'ref', name: 'ActualBasis' } },
         },
       },
