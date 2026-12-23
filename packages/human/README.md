@@ -292,7 +292,7 @@ This branch requires empty `inputs`, absent/empty `select`, no `fidelity`, 1–4
 
 Shared counters debit before each RHS call (8192/sample, 16384/request), interpolation fit (8192/sample, 16384/request) and actual body read (131072/sample, 262144/request), including retries and failed work. The shared kernel retains a 1 ms floor and 1e-12 local numerical tolerance. Neither is predictive accuracy. Boundary searches and materialization are outside these counters; no overall CPU bound is claimed.
 
-`DEFAULT_NORMS` supplies sourced authoring defaults for `definitions.norms` and calendar validation. Its research and interpretation references retain pending review status and modelling limitations. A held norm is a person's understanding, never a ruling. For daily prayer, supply `definitions.calendar.days[].prayers` and `nextFajrMs`, a `salah` definition with the default sourced provenance and source references, and a `pray` action. A person holding salah as obligatory or recommended receives the five worship duties whose windows have not closed at admission. Existing matching retained duties remain authoritative; earlier missed duties are not invented. Supplied times are offsets from midnight in milliseconds, and the host supplies one-shadow Asr and red-twilight Isha. The framework computes no astronomy or divine acceptance. Ramadan and Eid scheduling are not part of this route.
+`DEFAULT_NORMS` supplies sourced authoring defaults for `definitions.norms` and calendar validation. Its research and interpretation references retain pending review status and modelling limitations. A held norm is a person's understanding, never a ruling. For daily prayer, supply `definitions.calendar.days[].prayers` and `nextFajrMs`, a `salah` definition with the default sourced provenance and source references, and a `pray` action. A person holding salah as obligatory or recommended receives the five worship duties whose windows have not closed at admission. Existing matching retained duties remain authoritative; earlier missed duties are not invented. Supplied times are offsets from midnight in milliseconds, and the host supplies one-shadow Asr and red-twilight Isha. The framework computes no astronomy or divine acceptance. A prayer keeps its window only when the activity begins inside it, so offer a walk to the mosque as its own activity rather than as part of the prayer. If the window closes without a prayer begun inside it, one begun too early does not excuse the miss: the duty closes `broken`, with a debt and a breach. The research record does not address an early start by mistake, so this is an engineering default, not a ruling. These rules and the five-prayer unconsciousness waiver apply to `worship` commitments under the norm id `salah`. Ramadan and Eid are not scheduled: a calendar day that carries `fasting` or `eid` is refused with `invalid-admission`. Author them as the person's commitments instead: an `abstain` commitment for the fast, and a `worship` commitment for the Eid prayer under a norm the person holds as `recommended`, the catalog's standing.
 
 ## Retained portable people (4.4)
 
@@ -324,15 +324,15 @@ biography: [
 
 `RunTuning` accepts the following ranges, inclusive. Omitted fields use the recorded defaults. Values outside these ranges refuse admission; the `Unit` type alone does not express every supported range.
 
-| Field                                    | Supported values |
-| ---------------------------------------- | ---------------- |
-| `planning.depth`                         | integers 2–5     |
-| `planning.presentBias`                   | 0.5–1            |
-| `assent.minStrength`                     | 0.5–0.9          |
-| `assent.pressure`                        | 0.05–0.15        |
-| `doze.hazardScale`, `crisis.hazardScale` | 0.5–1.5          |
-| `promptings.practiceHalfLifeDays`        | 1–120            |
-| `promptings.echoRate`                    | 0.05–0.15        |
+| Field                                    | Supported values              |
+| ---------------------------------------- | ----------------------------- |
+| `planning.depth`                         | integers 2–5                  |
+| `planning.presentBias`                   | 0.5–1                         |
+| `assent.minStrength`                     | 0.5–0.9                       |
+| `assent.pressure`                        | 0.05–0.15                     |
+| `doze.hazardScale`, `crisis.hazardScale` | 0.5–1.5                       |
+| `promptings.practiceHalfLifeDays`        | 1–120                         |
+| `promptings.echoRate`                    | 0 (off, default) or 0.05–0.15 |
 
 ## Versions
 

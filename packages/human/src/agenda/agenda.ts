@@ -19,7 +19,11 @@ type AgendaActor = import('../run-schema.ts').DeepReadonly<Pick<ActorState, 'act
  *
  * SCOPE (completion time): `completion: 'end'` admits only outcomes ending inside the window and
  * never extends it for an underway activity. It models a host-confirmed receipt, not transfer validation.
- * Absent this option, span overlap and underway protection remain exact.
+ * Absent this option, span overlap and underway protection remain exact, except that a daily prayer (`salah`)
+ * counts only when it begins inside its window: one begun before it leaves the prayer still to be prayed. If the
+ * window then closes without another, the duty closes as any unprayed one does: `broken`, a debt and a breach. The
+ * record does not say whether beginning early by mistake lifts blame, so no excuse is modelled. That is an
+ * engineering default, not a ruling.
  *
  * SCOPE (abstention, lane agenda+conscience): an `abstain` commitment (a fast, e.g. "no work after the evening prayer") is kept by
  * not completing any `violatedBy` action whose span overlaps the window, and broken by the first one that does.
@@ -44,9 +48,10 @@ type AgendaActor = import('../run-schema.ts').DeepReadonly<Pick<ActorState, 'act
  *   `body.lastSleep`). Sleep begun inside the open window is not excused: whether the sleeper expected to wake is
  *   not represented, so the framework takes the stricter reading.
  * - Downed when it closed (§2, unconsciousness; `body.downed`, `body.lastDowned`): blame lifted, debt owed, but
- *   once more than `lapseWaiver` (5) windows have closed within one downing, that stretch's debt drops and no more
- *   is added (the Hanafi count by prayer times, kept as the default by decisions.md; Maliki and Shafi'i drop it
- *   sooner, Hanbali never). Downing is involuntary, so going down after the window opened still excuses it.
+ *   once more than `lapseWaiver` (5) daily prayer windows (`salah`) have closed within one downing, that stretch's
+ *   prayer debt drops and no more is added; other worship neither counts nor drops (the Hanafi count by prayer
+ *   times, kept as the default by decisions.md; Maliki and Shafi'i drop it sooner, Hanbali never). Downing is
+ *   involuntary, so going down after the window opened still excuses it.
  * - Excused instances close `released` with `exempt.reason` 'sleep' or 'unconscious', so the composite books no
  *   breach, distress or esteem cost; the chain recurs as for any exemption.
  * - A mental break (`affect/crisis.ts`, reason intact) is not an excuse (§6: the test is retained capacity, and
@@ -54,8 +59,9 @@ type AgendaActor = import('../run-schema.ts').DeepReadonly<Pick<ActorState, 'act
  * - Forgetting lifts blame in the sources (§4) but the framework has no state for having forgotten a duty, and no
  *   state for loss of reason (junun, §1) or intoxication (§3); none of them is detected. Coercion and commands are
  *   not excuses here (§7).
- * A make-up commitment (`makeUpOf`, see `scheduleMakeUp`) that closes unkept, or is broken, carries no blame: qada
- * has no fixed time in the sources, so it closes `released` and its debt is open again for the host to reschedule.
+ * A make-up commitment (`makeUpOf`, see `scheduleMakeUp`) that closes unkept, or is broken, carries no blame:
+ * it closes `released` and its debt is open again for the host to reschedule (an engineering choice: its window is
+ * the host's, not a prayer time).
  * The framework never computes whether a prayer or a make-up is accepted.
  */
 // The bundled catalog is only the default; a host with its own catalog passes it (`World.catalog`).
@@ -100,8 +106,8 @@ export const AGENDA_DEFAULTS = {
    */
   wakeGrace: 10,
   /**
-   * Worship windows that may close within one downing before that stretch's debt drops (more than five prayer
-   * times: research/capacity-and-excuse-sources.md §2, Hanafi; research/decisions.md keeps it as the default).
+   * Daily prayer windows that may close within one downing before that stretch's prayer debt drops (more than five
+   * prayer times: research/capacity-and-excuse-sources.md §2, Hanafi; research/decisions.md keeps it as the default).
    */
   lapseWaiver: 5,
   proposeUrgency: 0.6,
@@ -138,6 +144,29 @@ export const AGENDA_DEFAULTS = {
     },
   } as Partial<Record<PsychologicalNeed, GoalTemplate>>,
 };
+/** A daily prayer (salah), by the norm the sourced catalog and the prayer calendar use for it. */
+const isDailyPrayer = (c: Pick<Commitment, 'kind' | 'normId'>): boolean =>
+  c.kind === 'worship' && c.normId === 'salah';
+/**
+ * Whether an activity begun at `start` began in time for `c`: no later than the window's end and, for a daily
+ * prayer, no earlier than its opening (research/decisions.md, "A prayer begun in its time": an act begun inside the
+ * window keeps it). Everything else may begin early. That includes a make-up: its window is the host's,
+ * not a prayer time, so leaving it on the overlap rule is an engineering choice, not a sourced one. The times
+ * the sources exclude for make-ups (research/prayer-times-sources.md §3) are not enforced.
+ * @internal
+ */
+export const beganInTime = (c: Commitment, start: Time): boolean =>
+  start <= c.until &&
+  (start >= c.from || !isDailyPrayer(c) || c.makeUpOf !== undefined || c.completion === 'end');
+/**
+ * Whether two daily prayer commitments stand for one prayer, so the waiver counts it once: the same chain with
+ * overlapping windows or, where either has no chain, the same window. Overlap alone does not make them one: a host
+ * may author different prayers whose windows overlap.
+ */
+const samePrayer = (a: Commitment, b: Commitment): boolean =>
+  a.chain !== undefined && b.chain !== undefined
+    ? a.chain === b.chain && a.from < b.until && b.from < a.until
+    : a.from === b.from && a.until === b.until;
 /** Compare recurrence identity without changing agenda state. @internal */
 export const sameChain = (a: Commitment, b: Commitment): boolean =>
   a.chain !== undefined && b.chain !== undefined ? a.kind === b.kind && a.chain === b.chain : sameShape(a, b);
@@ -159,8 +188,8 @@ const hasSuccessor = (state: AgendaState, c: Commitment): boolean =>
 const chainLink = (c: Commitment): boolean =>
   c.status === 'kept' || c.status === 'broken' || (c.status === 'released' && c.exempt !== undefined);
 /**
- * Whether an activity that would keep `c` is under way at `now`: begun no later than the window's end
- * (`spanMeetsWindow`), not yet ended, not sleep, and serving `c` (listed in `fulfills` or matching its action and
+ * Whether an activity that would keep `c` is under way at `now`: begun in time for it
+ * (`beganInTime`), not yet ended, not sleep, and serving `c` (listed in `fulfills` or matching its action and
  * target). Such a commitment stays open past `until` until the activity ends: `onFinished` then keeps it, or the next
  * pass closes it if the activity was cut short (fix 2026-10-03: a prayer begun in its window and finished after it
  * was recorded as missed while the person was seen praying). The will's omission rule uses the same test to keep
@@ -173,7 +202,7 @@ export function isUnderWay(p: AgendaActor, c: Commitment, now: Time): boolean {
     act !== undefined &&
     act.offer.demands.mode !== 'sleep' &&
     c.kind !== 'abstain' &&
-    act.startedAt <= c.until &&
+    beganInTime(c, act.startedAt) &&
     (c.completion !== 'end' || act.endsAt <= c.until) &&
     act.endsAt >= now &&
     ((act.offer.fulfills?.includes(c.id) ?? false) ||
@@ -225,10 +254,10 @@ export const violatesAbstention = (c: Commitment, action: string, start: Time, e
  * The single rule for "this activity counts toward that commitment": the activity's span [start, end] overlaps
  * the window [from, until]. `agendaTerms` pulls only toward options that would satisfy it, and `onFinished`
  * keeps by the same rule, so a pull never leads to an activity that cannot keep the commitment.
- * With explicit `completion: 'end'`, only the end minute counts.
+ * With explicit `completion: 'end'`, only the end minute counts. A daily prayer must also begin inside its window.
  */
 export const spanMeetsWindow = (c: Commitment, start: Time, end: Time): boolean =>
-  c.completion === 'end' ? end >= c.from && end <= c.until : start <= c.until && end >= c.from;
+  c.completion === 'end' ? end >= c.from && end <= c.until : beganInTime(c, start) && end >= c.from;
 // ---------------------------------------------------------------------------------------------
 // Exemptions and make-ups (N2)
 // ---------------------------------------------------------------------------------------------
@@ -503,11 +532,7 @@ export const agendaOwner: import('../run-schema.ts').AgendaOwner = {
       }
     } else if (input.status === 'completed') {
       const eligible = (c: import('../run-schema.ts').Commitment) =>
-        c.status === 'pending' &&
-        c.kind !== 'abstain' &&
-        (c.completion === 'end'
-          ? input.end >= c.from && input.end <= c.until
-          : input.start <= c.until && input.end >= c.from);
+        c.status === 'pending' && c.kind !== 'abstain' && spanMeetsWindow(c, input.start, input.end);
       for (const c of state.commitments)
         if (
           c.kind === 'abstain' &&
@@ -615,15 +640,33 @@ export const agendaOwner: import('../run-schema.ts').AgendaOwner = {
       )
         return;
       let lapseSince: number | undefined;
-      if (reason === 'unconscious') {
+      // The sources state the lapse for the daily prayers only; any other worship keeps its debt.
+      if (reason === 'unconscious' && isDailyPrayer(c)) {
         const since = context.body.downed?.since ?? context.body.lastDowned?.from ?? c.until;
         const lapse = state.lapse?.since === since ? state.lapse : { since, missed: 0 };
-        lapse.missed++;
+        const counted = (x: Commitment): boolean =>
+          x !== c &&
+          isDailyPrayer(x) &&
+          x.exempt?.reason === 'unconscious' &&
+          x.until >= since &&
+          samePrayer(x, c);
+        if (!state.commitments.some(counted)) lapse.missed++;
         state.lapse = lapse;
         if (lapse.missed > d.lapseWaiver) {
-          state.owed = state.owed.filter(
-            (o) => !(o.reason === 'unconscious' && o.lapseSince === since && o.scheduledAs === undefined),
-          );
+          state.owed = state.owed.filter((o) => {
+            if (o.lapseSince !== since || !isDailyPrayer(o)) return true;
+            if (o.scheduledAs === undefined) return false;
+            const makeUp = state.commitments.find((x) => x.id === o.scheduledAs && x.status === 'pending');
+            if (!makeUp) return true;
+            makeUp.status = 'released';
+            events.push({
+              kind: 'commitment-changed',
+              commitmentId: makeUp.id,
+              before: 'pending',
+              after: cloneData(makeUp),
+            });
+            return false;
+          });
           return;
         }
         lapseSince = since;
@@ -1006,16 +1049,15 @@ export function agendaTermsWithGoalEstimates(
       continue;
     }
     if (!offer.fulfills.includes(c.id) && !matchesCommitment(c, offer.actionId, offer.target)) continue;
-    const activity = p.activity,
+    const running = p.activity !== null && p.activity.offer.id === offer.id ? p.activity : null,
       finishing =
         c.completion !== 'end' &&
-        activity !== null &&
-        activity.offer.id === offer.id &&
+        running !== null &&
         now > c.until &&
-        activity.startedAt <= c.until &&
-        activity.endsAt > now;
+        beganInTime(c, running.startedAt) &&
+        running.endsAt > now;
     const pressure = commitmentPressure(c, finishing ? c.until : now);
-    if (pressure > 0 && (finishing || spanMeetsWindow(c, now, now + offer.durationMs)))
+    if (pressure > 0 && (finishing || spanMeetsWindow(c, running?.startedAt ?? now, now + offer.durationMs)))
       terms.push({ source: `commitment:${c.id}`, value: d.commitmentScale * c.importance * pressure });
   }
   for (const g of p.agenda.goals) {

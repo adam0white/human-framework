@@ -60,6 +60,10 @@ export function compareInputs(a: DeepReadonly<Input>, b: DeepReadonly<Input>): n
 export const PORTABLE_ADMISSION_REJECTED =
   'Archived persona admission and chapter projection are unsupported; use the versioned portable route through createPerson';
 
+/** No route schedules these fields yet, so accepting them would drop a fast or an Eid prayer in silence. */
+const FASTING_AND_EID_REJECTED =
+  'Ramadan and Eid calendar fields are not scheduled; author the fast or the Eid prayer as commitments';
+
 /** C0 constructor admission. Faculty validators still check their own retained
  * state. Known external identities permit forward cast ties without fake actors.
  */
@@ -622,6 +626,8 @@ export function checkRunSpec(input: unknown): Result<DeepReadonly<import('./run-
     );
   const days = new Map<number, (typeof calendar.days)[number]>();
   for (const day of calendar.days) {
+    if (day.fasting !== undefined || day.eid !== undefined)
+      return fail('invalid-admission', '$.definitions.calendar.days', FASTING_AND_EID_REJECTED);
     const elapsed = day.start - calendar.epoch.simulationAt;
     if (
       !Number.isSafeInteger(day.dayIndex) ||

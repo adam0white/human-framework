@@ -1,4 +1,5 @@
 /** SCOPE: held understanding, private deeds, necessity and repair; never a ruling or acceptance. */
+import { beganInTime } from '../agenda/agenda.ts';
 import { cloneData } from '../core/clone.ts';
 import { clamp01, dpow } from '../core/index.ts';
 import type {
@@ -12,7 +13,7 @@ import type {
 } from '../run-schema.ts';
 import { NORM_SCOPE } from './catalog.ts';
 
-type NormActor = Pick<ActorState, 'id' | 'now' | 'traits' | 'values' | 'agenda' | 'conscience'>;
+type NormActor = Pick<ActorState, 'id' | 'now' | 'traits' | 'values' | 'agenda' | 'conscience' | 'activity'>;
 type OwnedBreach = ActorState['conscience']['breaches'][number];
 export const CONSCIENCE_DEFAULTS = {
   /** Overall scale of norm terms relative to need terms (need terms are ~0..1). */
@@ -99,7 +100,7 @@ export function normTerms(
     const held = heldNorm(p, tag.normId);
     if (!held) continue;
     const standing =
-      tag.relation === 'fulfills' && held.standing === 'obligatory' && obligationAnswered(p, tag.normId)
+      tag.relation === 'fulfills' && held.standing === 'obligatory' && obligationAnswered(p, tag.normId, aff)
         ? 'recommended'
         : held.standing;
     const weight = tag.relation === 'fulfills' ? d.fulfilWeight[standing] : -d.violateWeight[held.standing];
@@ -133,18 +134,21 @@ export function normTerms(
 /**
  * Whether an obligation the person keeps through timed commitments (e.g. salah through prayer windows) has no
  * instance due now: the person holds commitments linked to `normId`, and none is pending with `p.now` inside its
- * window (or the hour before it). Repeating the act then pulls only as a voluntary (recommended) act would
+ * window (or the hour before it). A daily prayer has no such hour: it is due only for an act that begins inside its
+ * window (`agenda.beganInTime`), so going on with one begun too early does not count either. Repeating the act then pulls only as a voluntary (recommended) act would
  * (review 2026-10-03: Dhuhr prayed twice back to back on the full obligatory weight). Norms with no linked
  * commitments are unaffected.
  */
-function obligationAnswered(p: NormActor, normId: string): boolean {
+function obligationAnswered(p: NormActor, normId: string, aff: Offer): boolean {
   const list = p.agenda?.commitments;
   if (!list) return false;
+  const start = p.activity?.offer.id === aff.id ? p.activity.startedAt : p.now;
   let linked = false;
   for (const c of list) {
     if (c.normId !== normId || c.kind === 'abstain' || c.makeUpOf !== undefined) continue;
     linked = true;
-    if (c.status === 'pending' && p.now >= c.from - 3600000 && p.now <= c.until) return false;
+    if (c.status === 'pending' && p.now >= c.from - 3600000 && p.now <= c.until && beganInTime(c, start))
+      return false;
   }
   return linked;
 }

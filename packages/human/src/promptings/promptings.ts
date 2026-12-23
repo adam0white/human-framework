@@ -1,5 +1,6 @@
-/** SCOPE: noticed pulls, learned responses and fault-reading recurrence. The .1 echo
- * prior is contested engineering (research/reconciliation.md), not a religious claim.
+/** SCOPE: noticed pulls, learned responses and fault-reading recurrence. Recurrence is off
+ * unless a host authors `echoRate`: a contested engineering assumption (research/reconciliation.md),
+ * not a religious claim.
  * Reading none and empty responses are ordinary state. No RNG, invented norm or acceptance.
  */
 

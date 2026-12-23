@@ -33,6 +33,90 @@ test('an unkept held worship window creates debt; released make-up reopens the o
   expect(reopened.owed[0]?.scheduledAs).toBeUndefined();
   expect(reopened.owed).toHaveLength(1);
 });
+test('only distinct daily prayers count towards, and are dropped by, the unconsciousness waiver', () => {
+  const HOUR = 3600000;
+  const p = person();
+  p.actor.conscience.norms = [held('salah'), held('fixture-worship')];
+  const duty = (id: string, normId: string, from: number, until: number) =>
+    commitment(id, { kind: 'worship', normId, actions: ['pray'], from: from * HOUR, until: until * HOUR });
+  const downedSince = (agenda: typeof p.actor.agenda, since: number, from: number, to: number) => {
+    let state = agenda,
+      at = from * HOUR;
+    for (const end = to * HOUR + 1; at < end; ) {
+      const context = {
+        body: { ...p.actor.body, downed: { since: since * HOUR, reason: 'injury' } },
+        activity: null,
+        norms: p.actor.conscience.norms,
+        catalog: [],
+      };
+      const probe = agendaOwner.advance(state, { ...span(at, end, p.frame.effective), ...context });
+      const next = probe.nextBoundary;
+      const stop = next !== null && next < end ? next : end;
+      state =
+        stop === end
+          ? probe.state
+          : agendaOwner.advance(state, { ...span(at, stop, p.frame.effective), ...context }).state;
+      at = stop;
+    }
+    return state;
+  };
+  const owed = (agenda: typeof p.actor.agenda) => agenda.owed.map((debt) => debt.ofId);
+  const prayers = [
+    duty('dhuhr', 'salah', 12, 15),
+    duty('asr', 'salah', 15, 18),
+    duty('maghrib', 'salah', 18, 20),
+    duty('isha', 'salah', 20, 29),
+    duty('fajr', 'salah', 29, 30),
+    duty('next-dhuhr', 'salah', 36, 39),
+  ];
+  // One missed prayer, authored twice for the same time, beside five unrelated duties: nothing lapses.
+  p.actor.agenda.commitments = [
+    duty('dhuhr', 'salah', 12, 15),
+    duty('dhuhr-again', 'salah', 12, 15),
+    ...[16, 17, 18, 19, 20].map((until) => duty(`other-${until}`, 'fixture-worship', 15, until)),
+  ];
+  const mixed = downedSince(p.actor.agenda, 11, 11, 21);
+  expect(owed(mixed)).toHaveLength(7);
+  expect(mixed.lapse?.missed).toBe(1);
+
+  // Five prayers stay owed; the stretch lapses only when the time of the sixth has fully passed.
+  p.actor.agenda.commitments = [...prayers, duty('other', 'fixture-worship', 12, 16)];
+  p.actor.agenda.owed = [
+    { ofId: 'before', kind: 'worship', actions: ['pray'], reason: 'missed', at: 0, normId: 'salah' },
+  ];
+  const five = downedSince(p.actor.agenda, 11, 11, 38);
+  expect(owed(five)).toEqual(['before', 'dhuhr', 'other', 'asr', 'maghrib', 'isha', 'fajr']);
+  const scheduled = agendaOwner.receive(
+    five,
+    { type: 'make-up', commitmentId: 'asr', window: { start: 50 * HOUR, end: 51 * HOUR } },
+    { ...agendaContext(p), at: 38 * HOUR },
+  ).state;
+  const six = downedSince(scheduled, 11, 38, 39);
+  expect(owed(six)).toEqual(['before', 'other']);
+  expect(six.commitments.find((c) => c.makeUpOf === 'asr')?.status).toBe('released');
+
+  // Different prayers whose authored windows overlap, or even coincide, are still different prayers.
+  p.actor.agenda.owed = [];
+  p.actor.agenda.commitments = [
+    { ...duty('dhuhr', 'salah', 12, 18), chain: 'dhuhr' },
+    { ...duty('asr', 'salah', 12, 18), chain: 'asr' },
+    duty('maghrib', 'salah', 18, 28),
+    duty('isha', 'salah', 20, 29),
+    duty('fajr', 'salah', 29, 30),
+    duty('next-dhuhr', 'salah', 36, 39),
+  ];
+  const overlapping = downedSince(p.actor.agenda, 11, 11, 39);
+  expect(overlapping.lapse?.missed).toBe(6);
+  expect(owed(overlapping)).toEqual([]);
+
+  // One chain authored twice with overlapping windows is one prayer; its next day's window is another.
+  p.actor.agenda.commitments = [
+    { ...duty('fajr', 'salah', 5, 6), chain: 'fajr' },
+    { ...duty('fajr-late', 'salah', 5, 7), chain: 'fajr' },
+    { ...duty('next-fajr', 'salah', 29, 30), chain: 'fajr' },
+  ];
+  expect(downedSince(p.actor.agenda, 4, 4, 30).lapse?.missed).toBe(2);
+});
 test('unknown exemption evidence neither grants travel nor erases an obligation', () => {
   const p = person();
   p.actor.agenda.commitments = [

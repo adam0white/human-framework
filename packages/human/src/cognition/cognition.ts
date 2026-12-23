@@ -1,7 +1,7 @@
 /** SCOPE: one source of decision terms, composed from faculty-owned projections. */
 
 import * as affectModule from '../affect/affect.ts';
-import { agendaTermsWithGoalEstimates } from '../agenda/agenda.ts';
+import { agendaTermsWithGoalEstimates, beganInTime } from '../agenda/agenda.ts';
 import { trustOf } from '../beliefs/beliefs.ts';
 import { bodyOwner } from '../body/body.ts';
 import { normTerms } from '../conscience/conscience.ts';
@@ -221,15 +221,22 @@ function voiceTrust(p: CognitiveActor, voiceId: string): number {
 }
 /**
  * 'open' when a commitment tracking this norm has an open window, 'discharged' when commitments track it but
- * none is open, 'untracked' when no commitment tracks it.
+ * none is open, 'untracked' when no commitment tracks it. A daily prayer's window is not open to going on with a
+ * prayer begun before it (`agenda.beganInTime`).
  */
-function dutyTracking(p: CognitiveActor, normId: string, now: Time): 'open' | 'discharged' | 'untracked' {
+function dutyTracking(
+  p: CognitiveActor,
+  normId: string,
+  aff: Offer,
+  now: Time,
+): 'open' | 'discharged' | 'untracked' {
+  const start = p.activity?.offer.id === aff.id ? p.activity.startedAt : now;
   let tracked = false;
   for (const c of p.agenda.commitments) {
     // A make-up (qada) is kept only by its own actions; it does not open the obligation itself (1.7.0).
     if (c.normId !== normId || c.makeUpOf !== undefined) continue;
     tracked = true;
-    if (c.status === 'pending' && now >= c.from && now <= c.until) return 'open';
+    if (c.status === 'pending' && now >= c.from && now <= c.until && beganInTime(c, start)) return 'open';
   }
   return tracked ? 'discharged' : 'untracked';
 }
@@ -420,7 +427,7 @@ export function consider(p: CognitiveActor, aff: Offer, ctx: ConsiderContext): C
       push(t.source, t.value);
       continue;
     }
-    const tracked = dutyTracking(p, normId, ctx.now);
+    const tracked = dutyTracking(p, normId, aff, ctx.now);
     if (tracked === 'open') push(t.source, t.value);
     else {
       const damp = tracked === 'discharged' ? K.dischargedNormFactor : 1;
