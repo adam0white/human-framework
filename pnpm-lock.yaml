@@ -214,11 +214,11 @@ importers:
         specifier: npmjs:@adam0white/human-framework@4.17.0
         version: npmjs:4.17.0
       '@adam0white/lab-client':
-        specifier: https://github.com/adam0white/human-framework/releases/download/lab-client-v0.5.20/adam0white-lab-client-0.5.20.tgz
-        version: https://github.com/adam0white/human-framework/releases/download/lab-client-v0.5.20/adam0white-lab-client-0.5.20.tgz
+        specifier: https://github.com/adam0white/human-framework/releases/download/lab-client-v0.5.21/adam0white-lab-client-0.5.21.tgz
+        version: https://github.com/adam0white/human-framework/releases/download/lab-client-v0.5.21/adam0white-lab-client-0.5.21.tgz
       '@adam0white/lab-kit':
-        specifier: https://github.com/adam0white/human-framework/releases/download/lab-kit-v0.5.37/adam0white-lab-kit-0.5.37.tgz
-        version: https://github.com/adam0white/human-framework/releases/download/lab-kit-v0.5.37/adam0white-lab-kit-0.5.37.tgz(@adam0white/lab-client@https://github.com/adam0white/human-framework/releases/download/lab-client-v0.5.20/adam0white-lab-client-0.5.20.tgz)
+        specifier: https://github.com/adam0white/human-framework/releases/download/lab-kit-v0.5.38/adam0white-lab-kit-0.5.38.tgz
+        version: https://github.com/adam0white/human-framework/releases/download/lab-kit-v0.5.38/adam0white-lab-kit-0.5.38.tgz(@adam0white/lab-client@https://github.com/adam0white/human-framework/releases/download/lab-client-v0.5.21/adam0white-lab-client-0.5.21.tgz)
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -247,17 +247,17 @@ packages:
     resolution: {integrity: sha512-qancWkliqLCfJ6TtVDhRfI6JreW+nq/ZKpJBxMA+BlUvYGf7H7I6pnvMMB81pevlWVzTgBAVXdOQFrclIzfQog==}
     engines: {node: '>=24'}
 
-  '@adam0white/lab-client@https://github.com/adam0white/human-framework/releases/download/lab-client-v0.5.20/adam0white-lab-client-0.5.20.tgz':
-    resolution: {integrity: sha512-1Vt7gagGrOYA5P4NUtLkK9MWX+W1XkY8A1mJUzexZ4n+4l4nAdp8MZdmDWrpRegOzT/+BpSW3tfQLDZvhwGOGw==, tarball: https://github.com/adam0white/human-framework/releases/download/lab-client-v0.5.20/adam0white-lab-client-0.5.20.tgz}
-    version: 0.5.20
+  '@adam0white/lab-client@https://github.com/adam0white/human-framework/releases/download/lab-client-v0.5.21/adam0white-lab-client-0.5.21.tgz':
+    resolution: {integrity: sha512-FPzUWLXk56KXCxLoJz5bCBFzEZ2ChS0GBzJwQAm2LL3mo6PriWBZ1aC2db+ULmDSJHH+oZzpwlbSO4+7Luf09A==, tarball: https://github.com/adam0white/human-framework/releases/download/lab-client-v0.5.21/adam0white-lab-client-0.5.21.tgz}
+    version: 0.5.21
 
-  '@adam0white/lab-kit@https://github.com/adam0white/human-framework/releases/download/lab-kit-v0.5.37/adam0white-lab-kit-0.5.37.tgz':
-    resolution: {integrity: sha512-2J+RV6YOYXGrw3cDSqfYMN0BeBWtmzQyHtq8+pu9xoxu/Brx4TtuOqe1xDZfcWOnbL0X9ohm1pP6+7mR11uuvg==, tarball: https://github.com/adam0white/human-framework/releases/download/lab-kit-v0.5.37/adam0white-lab-kit-0.5.37.tgz}
-    version: 0.5.37
+  '@adam0white/lab-kit@https://github.com/adam0white/human-framework/releases/download/lab-kit-v0.5.38/adam0white-lab-kit-0.5.38.tgz':
+    resolution: {integrity: sha512-klTAQgaUd72SfcWrQodfVrocZjvG5zuffhHJywI9hGEJbwPFTOiWa3GuEzX9OaGfwbEeURlihdgXQMH4Z+XiRw==, tarball: https://github.com/adam0white/human-framework/releases/download/lab-kit-v0.5.38/adam0white-lab-kit-0.5.38.tgz}
+    version: 0.5.38
     engines: {node: '>=24'}
     hasBin: true
     peerDependencies:
-      '@adam0white/lab-client': 0.4.11 || 0.4.12 || 0.4.13 || 0.4.14 || 0.4.15 || 0.5.0 || 0.5.1 || 0.5.2 || 0.5.3 || 0.5.4 || 0.5.5 || 0.5.6 || 0.5.7 || 0.5.8 || 0.5.9 || 0.5.10 || 0.5.11 || 0.5.12 || 0.5.13 || 0.5.14 || 0.5.15 || 0.5.16 || 0.5.17 || 0.5.18 || 0.5.19 || 0.5.20
+      '@adam0white/lab-client': 0.4.11 || 0.4.12 || 0.4.13 || 0.4.14 || 0.4.15 || 0.5.0 || 0.5.1 || 0.5.2 || 0.5.3 || 0.5.4 || 0.5.5 || 0.5.6 || 0.5.7 || 0.5.8 || 0.5.9 || 0.5.10 || 0.5.11 || 0.5.12 || 0.5.13 || 0.5.14 || 0.5.15 || 0.5.16 || 0.5.17 || 0.5.18 || 0.5.19 || 0.5.20 || 0.5.21
     peerDependenciesMeta:
       '@adam0white/lab-client':
         optional: true
@@ -1919,13 +1919,13 @@ snapshots:
 
   '@adam0white/human-framework@npmjs:4.17.0': {}
 
-  '@adam0white/lab-client@https://github.com/adam0white/human-framework/releases/download/lab-client-v0.5.20/adam0white-lab-client-0.5.20.tgz':
+  '@adam0white/lab-client@https://github.com/adam0white/human-framework/releases/download/lab-client-v0.5.21/adam0white-lab-client-0.5.21.tgz':
     dependencies:
       '@adam0white/human-framework': npmjs:4.17.0
 
-  '@adam0white/lab-kit@https://github.com/adam0white/human-framework/releases/download/lab-kit-v0.5.37/adam0white-lab-kit-0.5.37.tgz(@adam0white/lab-client@https://github.com/adam0white/human-framework/releases/download/lab-client-v0.5.20/adam0white-lab-client-0.5.20.tgz)':
+  '@adam0white/lab-kit@https://github.com/adam0white/human-framework/releases/download/lab-kit-v0.5.38/adam0white-lab-kit-0.5.38.tgz(@adam0white/lab-client@https://github.com/adam0white/human-framework/releases/download/lab-client-v0.5.21/adam0white-lab-client-0.5.21.tgz)':
     optionalDependencies:
-      '@adam0white/lab-client': https://github.com/adam0white/human-framework/releases/download/lab-client-v0.5.20/adam0white-lab-client-0.5.20.tgz
+      '@adam0white/lab-client': https://github.com/adam0white/human-framework/releases/download/lab-client-v0.5.21/adam0white-lab-client-0.5.21.tgz
 
   '@biomejs/biome@2.6.11':
     optionalDependencies:
