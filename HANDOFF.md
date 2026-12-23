@@ -1,3 +1,9 @@
+# HF 4.19.0 release candidate — 2026-12-23
+
+Remaining: green CI on the release commit, publication, a provenance check and the release receipt. The latest published release is 4.18.0.
+
+The [4.19.0 candidate](CHANGELOG.md#4190--2026-12-23) makes five recorded decisions hold in the engine: each spouse's own consent, the five-prayer waiver, a prayer begun inside its window, refused fasting and Eid calendar fields, and prompt recurrence off by default. The change had its hosted review in [PR 237](https://github.com/adam0white/human-framework/pull/237). The owner confirmed two of its choices on 2026-12-23: a daily prayer begun early and still under way when its window closes counts as missed, and the host attests both spouses' consent. Hosts must start fresh from 4.18.0 runs. The site and the six story games stay on 4.17.0.
+
 # HF 4.18.0 released — 2026-12-22
 
 Remaining: the site and the six story games stay on 4.17.0; moving them is a separate choice, because 4.17.0 runs and exports must start fresh on 4.18.0.
