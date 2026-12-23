@@ -23,7 +23,7 @@ allowBuilds:
   workerd@1.20261208.1: true
   fsevents: false
 overrides:
-  vite: 8.4.3
+  vite: 8.4.4
   miniflare>undici: 8.13.1
   # GHSA-37g9-w4hg-h9qr (pong DoS) is fixed in 8.23.0; wrangler and the Cloudflare vite plugin still pin older ws.
   "ws@>=8.0.0 <8.23.0": 8.23.1
