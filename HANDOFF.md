@@ -1,12 +1,10 @@
-# HF 4.19.0 release candidate — 2026-12-23
+# HF 4.19.0 released — 2026-12-23
 
-Remaining: green CI on the release commit, publication, a provenance check and the release receipt. The latest published release is 4.18.0.
+Remaining: the site and the six story games stay on 4.17.0; moving them is a separate choice, because older runs and exports must start fresh.
 
-The [4.19.0 candidate](CHANGELOG.md#4190--2026-12-23) makes five recorded decisions hold in the engine: each spouse's own consent, the five-prayer waiver, a prayer begun inside its window, refused fasting and Eid calendar fields, and prompt recurrence off by default. The change had its hosted review in [PR 237](https://github.com/adam0white/human-framework/pull/237). The owner confirmed two of its choices on 2026-12-23: a daily prayer begun early and still under way when its window closes counts as missed, and the host attests both spouses' consent. Hosts must start fresh from 4.18.0 runs. The site and the six story games stay on 4.17.0.
+[HF 4.19.0](https://github.com/adam0white/human-framework/releases/tag/v4.19.0) is published to npm from [13051569](https://github.com/adam0white/human-framework/commit/1305156977cb3770f2f2832501247300a9704c3b). It makes five recorded decisions hold in the engine: each spouse's own consent, the five-prayer waiver, a prayer begun inside its window, refused fasting and Eid calendar fields, and prompt recurrence off by default ([changelog](CHANGELOG.md#4190--2026-12-23), [receipt](docs/releases.md)). The owner confirmed two of its choices on 2026-12-23: a daily prayer begun early and still under way when its window closes counts as missed, and the host attests both spouses' consent.
 
 # HF 4.18.0 released — 2026-12-22
-
-Remaining: the site and the six story games stay on 4.17.0; moving them is a separate choice, because 4.17.0 runs and exports must start fresh on 4.18.0.
 
 [HF 4.18.0](https://github.com/adam0white/human-framework/releases/tag/v4.18.0) is published to npm from [c96a7278](https://github.com/adam0white/human-framework/commit/c96a7278997302a26ceb608550ec72347374a178). It adds host-owned run copies and optional history trimming, and fixes offers, orders, kin scopes, promises, prayer days, skills and action keys ([changelog](CHANGELOG.md#4180--2026-12-22), [receipt](docs/releases.md)).
 
