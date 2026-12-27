@@ -120,7 +120,9 @@ it('reproduces choices from seed and context, isolates people, and responds to c
       const event = wait(String(seed));
       selectEventWording(event, lex, seed, { wording: {} }, context);
       expect(event.wording?.context).toEqual(context);
-      return wordings['decision.wait'][event.wording?.index ?? 0]!.length;
+      const variant = wordings['decision.wait'][event.wording?.index ?? 0];
+      if (variant === undefined) throw new Error('Missing variant');
+      return variant.length;
     }).reduce((sum, length) => sum + length, 0);
   expect(lengths(terse)).toBeLessThan(lengths(expansive));
   const event = first.events[0];
@@ -596,6 +598,79 @@ it('refuses sentence wrappers with missing effective reply fragments, including 
       message: expect.stringContaining('verdict.cannot'),
     },
   });
-  spec.definitions.lexicon.voices.ada!['verdict.cannot'] = sentenceReplies['verdict.cannot'];
+  const voice = spec.definitions.lexicon.voices.ada;
+  if (!voice) throw new Error('Missing Ada’s voice');
+  voice['verdict.cannot'] = sentenceReplies['verdict.cannot'];
   expect(createRun(spec).ok).toBe(true);
+});
+
+it('uses a recorded promise as a noun phrase and can leave one observed cause to the host', () => {
+  const spec = exampleSpec();
+  const lexicon = spec.definitions.lexicon;
+  lexicon.wordings = {
+    ...sentenceReplies,
+    'suggestion.resolved': ['{verdict}{reason}'],
+    'verdict.deferred.promise': ['First I need to see to {promise}.'],
+    'reason.duty': [''],
+  };
+  need(createRun(spec));
+  const event = wait('actual');
+  const res = {
+    voiceId: 'v',
+    verdict: 'deferred' as const,
+    reason: 'duty:turn',
+    commitmentId: 'turn',
+    commitmentLabel: 'the morning crossing',
+    counterOffer: { label: 'wait at the door' },
+  };
+  event.data = { kind: 'suggestion-resolved', adviceId: 'a', decisionId: 'd', resolution: res };
+  selectEventWording(event, lexicon, 1, { wording: {} });
+  expect(event.wording?.fragments).toMatchObject({ 'verdict.deferred.promise': 0, 'reason.duty': 0 });
+  const rendered = describeWording(event.data, lexicon, 'ada', event.wording?.fragments);
+  expect(rendered?.slots).toMatchObject({
+    verdict: 'First I need to see to the morning crossing.',
+    reason: '',
+  });
+  const { commitmentLabel: _unused, ...unlabelled } = res;
+  expect(describeWording({ ...event.data, resolution: unlabelled }, lexicon)?.slots.verdict).toBe(
+    'Not yet. Ask me again later.',
+  );
+  const invalid: Record<string, readonly string[]>[] = [
+    { 'reason.duty': [' '] },
+    { 'reason.duty': ['', 'I must go.'] },
+    { 'verdict.deferred.later': [''] },
+    { 'verdict.deferred.promise': ['Let me {alternative}.'] },
+  ];
+  for (const bad of invalid) {
+    const badSpec = exampleSpec();
+    badSpec.definitions.lexicon.wordings = bad;
+    expect(createRun(badSpec).ok).toBe(false);
+  }
+});
+
+it('offline admission uses the shipped slots and rejects malformed input without reading getters', async () => {
+  const { wordingIssue, NARRATION_TEMPLATES } = await import('../src/index.ts');
+  const lex = { names: {}, roles: {}, prefer: 'name', actions: {} };
+  expect(
+    wordingIssue({ ...lex, wordings: { 'decision.act': NARRATION_TEMPLATES['decision.act'] } }),
+  ).toBeUndefined();
+  expect(wordingIssue({ ...lex, wordings: { 'decision.act': ['I will complete it.'] } })?.code).toBe(
+    'invalid-schema',
+  );
+  expect(wordingIssue({ ...lex, voices: { missing: {} } })).toMatchObject({
+    code: 'unknown-id',
+    path: '$.voices.missing',
+  });
+  let touched = false;
+  expect(
+    wordingIssue({
+      ...lex,
+      get wordings() {
+        touched = true;
+        return {};
+      },
+    })?.code,
+  ).toBe('invalid-schema');
+  expect(touched).toBe(false);
+  expect(wordingIssue({ ...lex, wordings: { 'decision.act': [null] } })?.code).toBe('invalid-schema');
 });

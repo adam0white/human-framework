@@ -2,15 +2,235 @@
 
 HF is a TypeScript library for simulated people in games and headless simulations. Your world offers
 possible actions. Each person weighs needs, habits, duties, goals and suggestions, then chooses.
-A player can suggest an action; the person can defer or refuse it.
+A player can suggest an action. The person can defer or refuse it.
 
-HF 4 uses utility scoring and seeded randomness, with no LLM in the actor loop and no runtime
-dependencies. Every faculty is always on: people differ through their state, never through switches.
-Run state is plain JSON. This is an authored simulation model, not a validated predictor of real people.
+HF 5 uses utility scoring and seeded randomness. The engine has no runtime dependencies.
+Each person has the same faculties and can have different premises. The simulation stores plain JSON.
+Its parameters describe game behaviour. They have no clinical or predictive validity for real people.
 
-HF 4 does not restore 3.x run saves or option selectors. Bounded portable-person projection is a separate contract; it preserves its original source archive. Hosts that need the 3.x API stay on 3.2.x; its
-README is at [v3.2.0](https://github.com/adam0white/human-framework/blob/v3.2.0/packages/human/README.md).
-The [CHANGELOG](https://github.com/adam0white/human-framework/blob/main/CHANGELOG.md) 4.0.0 section lists every removal.
+Start new runs in 5.0.0. Open an old archive with the build that wrote it. Use an explicit portable-person
+projection to carry bounded knowledge into a new world. Keep the original archive. A portable person
+cannot resume an old run or transport the host world. See the
+[migration notes](https://github.com/adam0white/human-framework/blob/main/CHANGELOG.md).
+
+## New in HF 5
+
+| When you need to                                                      | Use                                                                                                                             |
+| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Estimate how a resident might respond to work between visits          | The independent [experience projection](#experience-between-visits)                                                             |
+| Change a complete actor’s actual evidence and next choice             | A host `experience.received` input, then the usual offer and decision                                                           |
+| Weigh waiting against another job                                     | `Offer.expected.forgonePerHour` in the same units as the material forecast                                                      |
+| Gate a job by both skill and a current licence                        | `demands.skill` and `requiresCredential` on the offer                                                                           |
+| Check the effects of changing an opening or decision                  | [Compare two runs](#compare-two-runs)                                                                                           |
+| Read a public reserve, loss or reputation from the simulation         | `inspect` with the host perspective and the `community` selection                                                               |
+| Author commitments from a calendar or held norms                      | Pure functions under `@adam0white/human-framework/authoring`                                                                    |
+| Keep the world and receipts in a single checked turn                  | [Host loop](https://github.com/adam0white/human-framework/blob/main/docs/host-starter.md) in `@adam0white/human-framework/host` |
+| Forecast a partnership, exchange an offer, then release a shared duty | [Working together](#working-together)                                                                                           |
+| Learn a technique after seeing a real outcome                         | [Learning from work](#learning-from-work)                                                                                       |
+| Inspect private recollections or imagined scenes                      | [A life in retrospect](#a-life-in-retrospect)                                                                                   |
+
+## Experience between visits
+
+A browser, headless host or Worker can project one person directly. Store the returned state after a
+change. Reading a preview has no side effects. Time is an exact integer in milliseconds.
+
+```ts
+import {
+  experienceTerms,
+  newExperience,
+  readExperience,
+  rememberExperience,
+} from '@adam0white/human-framework/experience';
+
+const start = newExperience(0);
+const learnt = rememberExperience(start, 0, 'oath-1', {
+  kind: 'purpose',
+  purpose: 'keep-the-ferry',
+  actions: ['mend'],
+  conflicts: ['sell-ferry'],
+  importance: 0.8,
+});
+const tomorrow = readExperience(learnt, 86_400_000);
+const terms = experienceTerms(tomorrow, { actionId: 'mend', effort: 0.6, focus: 0.3 });
+// The purpose favours mending. The host still owns the boat and its condition.
+```
+
+For a complete run, submit the same evidence through `experience.received` with payload
+`{person, evidenceId, experience}` from a host source. Do not write a projection into the actor.
+Inspect `experience` as the host. Keep these readings private. Ordinary decisions see their own evidence.
+`comparePlans` returns alternatives for a supplied set of facts and steps. An incomplete search cannot
+establish that a goal is unreachable.
+
+| Evidence     | What changes                                                                                                                                                                                                                        |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `conditions` | A held state of thermal exposure, diet composition, sleep quality, workload, noise, danger, autonomy and companionship. Fast needs and injuries have separate owners.                                                               |
+| `practice`   | Confidence, calibration error, familiarity and aversion. A named incompatible technique can interfere with earlier practice.                                                                                                        |
+| `purpose`    | Up to eight active commitments. A purpose covers at most twelve distinct actions and conflicts together. Importance zero releases it. A complete run records time in completed work. Changing the action sets starts a new account. |
+| `resolution` | A rehearsed response tied to a specific place or tag. Its influence fades.                                                                                                                                                          |
+| `example`    | One revisable stance per named source and practice. `practiceConsensus` separates individual, contested and shared views. Credibility zero retracts a stance.                                                                       |
+| `credential` | A skill label, issuer and exclusive expiry. Issuing or withdrawing a licence leaves practical competence unchanged. The host validates work at settlement.                                                                          |
+| `encounter`  | Goodwill, pressure and unresolved harm toward one person. Repair applies to earlier harm.                                                                                                                                           |
+| `appraisal`  | A reported style of reframing setbacks or appreciating benefits. It cannot assign responsibility or turn an unknown benefactor into a known one.                                                                                    |
+
+A person can also notice `modelsPractice` on an external percept. The model must be identifiable.
+Repeated reports about a single person still represent one source. Witnesses and the observer do not
+supply additional votes. The observer's trust and attention affect credibility. A social precedent
+can change a preference without changing a held norm or bypassing a refusal.
+
+### What a person can conclude
+
+Give a carrier a written order and two reports about the river. One witness saw the gate open.
+Another reports a flood. The order can be genuine even when the carrier doubts the crossing.
+In [the control](https://github.com/adam0white/human-framework/blob/main/packages/human/test/inference.test.ts) this distinction changes the issued request.
+
+1. Record facts through observations, testimony or initial beliefs.
+2. Supply the person's held rules through `experience.received`. Give each rule a stable id, one to
+   eight distinct premises, one conclusion and a confidence greater than zero. A new version with
+   the same id replaces it. Use `forget-rule` to release it. The complete graph must be acyclic
+   and contain at most 32 rules.
+3. To inspect the reasoning, pass the observer's own `experience` and `beliefs` readings to
+   `inferBeliefs`. Keep the support links. Each row names its immediate premises. The first row
+   that supports a conclusion need not be the only one.
+4. Set `expected.contingent` on an offer to `{prop: 'paid', value: true, material: 24}` if this
+   person expects 24 extra units only when that proposition holds. Actual receipts still come
+   from the host. This forecast never posts a balance.
+
+A neutral reading yields no evidence. A conflicting conclusion has zero usable strength, even
+when one side looks more likely. Rules that depend on it cannot fire. Convergent paths keep
+the strongest support, so copies do not increase certainty. A reported `preference` can tilt
+a rule's weight within the strength of its weakest premise. Read the base and adjusted values
+separately. A preference cannot invent a missing premise. Releasing a rule leaves every original
+belief and witness receipt intact.
+
+### Spending time to find out
+
+An offer with `investigation: {prop: 'sluice-open', importance: 1}` can attract someone uncertain
+of the gate. Give them a positive duration and focus demand while awake. The host may supply a
+matching `investigated: 'sluice-open'` percept, including a claim on that proposition, to the
+investigator on a completed finish. The person must have spent the full interval. The host may
+also complete a search with no answer. Ordinary unlabelled incidental observations keep their
+own route. [Failed, premature and misdirected results](https://github.com/adam0white/human-framework/blob/main/packages/human/test/inquiry.test.ts) leave the request open.
+
+When a meeting needs a shared opportunity, supply a host-verified `contact: {from, until, evidenceId}`.
+Set the other person as `target` and include them in `participants`. The whole activity must fit.
+The start is inclusive. Finishing exactly at the end is allowed. For a single speech or retelling
+request the utterance must occur before the end. Omission leaves availability to the host.
+Only the resolved delivery names who heard what. A contact window conveys no joint consent.
+
+### Remembering, witnessing and correcting
+
+A `recollection` names a retained action episode and a cue (`action`, `place`, `person` or
+`record`). A strong later episode that matches the cue can displace a weak earlier one. The run
+reinforces the episode actually retrieved. A precise `record` cue requires the host to show the
+original. Sixteen revisable associations retain the requested and retrieved ids separately.
+Their influence on choices decays with a 21-day half-life and stays specific to action,
+place and target. Original descriptions, feelings, beliefs and practical competence stay intact.
+[Replay both jobs at the pier](https://github.com/adam0white/human-framework/blob/main/packages/human/test/recollection.test.ts).
+
+For reports about the same act, use distinct percept ids and one stable `deedId`. Match kind,
+occurrence time, actor and recipient. Each observer tracks the most recent 64 distinct deeds.
+Within that window a second report can be remembered but gives no second social credit or
+charge. Extra approval for similar repeated acts falls for one day. Actual help and harm keep
+their full amounts. Observing a change in fear or mood through `person.glimpsed` can affect
+the observer even if the cause stays private.
+
+To name a learned alarm, give a deed a `threat.cue`. Later, submit direct `threatOutcome`
+evidence with the same deed id and `safe`. Only safe resolutions of the matching cue,
+source and threatened person reduce alarm. The effect fades over fourteen days. A later
+harm clears that benefit. Warnings alone earn no reduction. [Witness controls](https://github.com/adam0white/human-framework/blob/main/packages/human/test/witness.test.ts).
+
+A living person has room for 80 active ties. Continuing bonds can use 32 further places and
+any unused active places. One frozen tie retains the roles, ledger, knowledge of loss and
+relationship needed for grief. A later, direct `saw` percept with `witnessedAlive: true` and
+the named actor can correct a report. The original report remains an experience. See
+[capacity](https://github.com/adam0white/human-framework/blob/main/packages/human/test/continuing-bonds.test.ts) and [correction](https://github.com/adam0white/human-framework/blob/main/packages/human/test/tell-death.test.ts).
+
+### What reaches someone
+
+Give each `saw`, `heard` or `told` percept a `signal` when the meaning depends on legibility.
+For a written warning a host might supply `{clarity: 0.9, minimum: 0.6, language: 'port'}`.
+The person's retained language skill and, for a sight, current sight capacity scale the clarity.
+Use a declared skill in the `language` domain. A product of zero or a value below the minimum
+hides the percept before it competes for attention. A sleeping person cannot see a new delivery.
+A knock can wake someone. Deliver the notice again after they wake.
+
+Omit `signal` for a coarse event the person could already understand. Distinguish hearing a voice
+from understanding its words with separate percepts if both matter. Send a testimony as a report.
+Seeing a written claim cannot establish the truth of its contents. Known scarcity, fatigue and current
+focus compete for the discretionary attention budget. Highly salient evidence retains priority.
+The [attention control](https://github.com/adam0white/human-framework/blob/main/packages/human/test/attention.test.ts) also checks that an ill-formed member rejects the
+complete delivery and that a corrected retry can use the original id.
+
+### Working together
+
+| Host question                     | Operation                                                                                                                                                                                                             |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Have all expected inputs arrived? | Call `canonicalTickInputs(tick, inputs, expected)` from `/authoring`. It returns `undefined` before the last declared arrival. It rejects extra, repeated or mistimed arrivals. Store pending inputs in the host.     |
+| Can these people meet?            | Use `matchAppointments` under `/experience` with two lists and a duration. Each person lists up to 32 acceptable partners in strict order. Up to 512 people on each side can obtain one overlapping appointment each. |
+| What did they agree?              | Keep one `Negotiation` per proposed deal. Append actual acts with `speak` and read `negotiationAt`. Give each participant only `heardSpeech` for their own id.                                                        |
+| Whose job is it?                  | Set `sharedDutyId` on matching end-completed duties. Preserve each member's own commitment id. Completing the work releases the others' open duties with `coveredBy`.                                                 |
+
+The tick barrier orders up to 256 arrivals by sender and sequence. Sender priority is a host choice.
+Payloads stay in the caller's custody. Matchmaking uses deferred acceptance. The proposer side gets
+its best stable assignment given those lists. Recheck reachability, availability and consent before
+starting work. The host owns settlement, reservations, cancellation and travel.
+
+A transcript holds two to eight participants and up to 64 entries. Anyone can ask, warn, praise or
+blame. A private confidence or lie reaches only its intended listener as a claim. Record `heard` only
+after actual delivery and attention. Each person must hear the current offer before promising or
+refusing. Replacing it clears earlier signatures. An agreement never moves goods by itself.
+[Try a negotiation](https://github.com/adam0white/human-framework/blob/main/packages/human/examples/host-projections.ts) or inspect the [receipt controls](https://github.com/adam0white/human-framework/blob/main/packages/human/test/negotiation.test.ts).
+
+Shared duties require the same window, ordered action ids, target and recipient. A failed attempt
+releases nobody. A recurrence starts a fresh occurrence. A person's own promise remains their own.
+A promisee's standing can change once on settlement. Give the commitment a short `reviewLabel` for
+evening reflection when its action label sounds wrong in a sentence.
+
+For a watch or shift, call `dutyOutlook(run, { observer, person, duty, spans, observed })`.
+The visible cues bound two fatigue scenarios. Supply only shifts the observer witnessed.
+At least three comparable starts in 30 days support a range of observed departure frequencies.
+Relief and a break in observation leave the outcome unknown. The range has no predictive calibration.
+
+A host can include actual observations with the start resolution of a job, even a refused start.
+Validate the recipients and event times before delivery. To examine a request later, give
+`traceRequest(archive, query)` the observer, person, time window and the advice or caution id.
+Use distinct percept ids for a reply, arrival, handover and departure. The result separates
+the private verdict, the activity's requests and receipts, and what the observer actually heard
+or saw. Agreement alone establishes none of those later events. See the
+[shift controls](https://github.com/adam0white/human-framework/blob/main/packages/human/test/duty-outlook.test.ts).
+
+### Learning from work
+
+Deliver `method.cues` for a visible context. Name the same `methodContext` on the job. After
+work the person can compare their last 32 attempts. `inferProcedure` tests one observed cue or
+one or two successful steps immediately before the job. Require two examples on each side
+and no counterexample. Silence about a condition cannot count as the opposite observation.
+Contradictory explanations with opposite implications cancel. Each reading retains the supporting
+work ids. One contrary firing can be enough to withdraw advice.
+
+Use `method.demonstrated` only after an identifiable teacher performed the named method and
+someone actually watched it. Match the action, conditions and context. Send the observed result
+and the attention it received. A failed attempt can discourage the method. A lesson does not award
+hours of practice. See [the two boatbuilders](https://github.com/adam0white/human-framework/blob/main/packages/human/examples/traditions.ts) and [the controls](https://github.com/adam0white/human-framework/blob/main/packages/human/test/teaching.test.ts).
+
+### A life in retrospect
+
+As host, `inspect` with `lifeStory` for retained days, folded years, up to twelve dated landmarks
+and time spent serving or opposing purposes. The count of routine days excludes unknown days.
+A person's `imagination` combines two retained episodes. While awake it offers up to four
+untried settings for successful work. After at least thirty minutes asleep it can report a dream
+drawn from the evidence available before sleep. Each scene names its sources. These readings
+neither advance time nor create memories of something that never happened.
+
+A `humour` reading needs a motif, surprise, understanding, welcome and safety. The listener's
+vigilance and strain reduce amusement. Repeating the same motif can wear out its welcome.
+An `accounting` review can rehearse an unsuccessful response to a prompting without claiming
+the response succeeded. A prompt can conflict with an open abstention commitment.
+
+The host-only `qalb` selection describes evidence, held norms, mood and separate kinds of trust.
+Every row links to its sources and the examined records. Missing memories establish only that
+nothing was retained. This reading assigns no spiritual score. All of these are private projections
+of fictional actors. Return to the person's own perspective for speech or player-facing information.
 
 ## Try the games
 
@@ -26,16 +246,20 @@ Admission failures return a `Result` with a typed `ContractError`. Operations on
 | `createRun(spec)`                         | Starts a run from a seed, a start time, the host's definitions (actions, norms, skills, methods, calendar), the lifecycle and the world.                                 |
 | `createPerson(run, authoring)`            | Adds authored state or a versioned portable person with explicit mappings before the first step.                                                                         |
 | `step(run, { until, fidelity?, inputs })` | Advances to `until`, applying the timestamped inputs. It stops early at a `world-required` boundary when people need the host to resolve their actions or communication. |
+| `step(run, { until, inputs, passage })`   | Accounts for a declared routine for all living people. Send no inputs. See [Whole days between scenes](#whole-days-between-scenes).                                      |
 | `inspect(run, query)`                     | Reads actual state, from the host's view or from one person's own view. It never changes the run.                                                                        |
 | `preview(run, query)`                     | Answers "what would happen if": the same step on a detached copy, with its own ids and wording. It never changes the run.                                                |
 | `exportRun(run)`                          | Returns the archive: spec, input log, current state and hashes. It is the save and the playtest export.                                                                  |
 | `forkRun(run)`                            | Copies an existing live run into an independent opaque branch, retaining its complete history without replaying it.                                                      |
 | `exportRunCopy(run, { recent? })`         | Copies a live run whole, as plain JSON with a version and a checksum, for the host to keep. With `recent: true`, only what the run needs to go on.                       |
 | `restoreRunCopy(copy)`                    | Returns a live run from that copy without replaying it. Trusted, not verified.                                                                                           |
+| `verifyRunCopy(copy)`                     | Replays a whole copy and checks its private journals. See [Verify a whole copy](#verify-a-whole-copy).                                                                   |
 | `trimRun(run)`                            | Drops the past of a live run in place, so that its memory stops growing with the time lived.                                                                             |
 | `hasFullHistory(run)`                     | Whether the run still holds its past since the first step.                                                                                                               |
 | `restoreRun(archive)`                     | Rebuilds a run from an archive after checking it.                                                                                                                        |
 | `replay(archive)`                         | Re-runs the input log from the spec and checks every hash.                                                                                                               |
+| `compareChoices(left, right)`             | Replays both complete sources and recovers every candidate and the random cursor at the first changed choice or time.                                                    |
+| `compareRuns(left, right)`                | Verifies both complete archives or journals. Finds the first changed opening, accepted batch and reached state field.                                                    |
 
 `projectChapterClock(clock, untilWallMs)` is a pure helper for hosts that pace a story by wall time.
 
@@ -77,7 +301,7 @@ const view = need(
 const save = exportRun(run); // JSON; restoreRun(save) continues it, replay(save) verifies it
 ```
 
-The [examples README](https://github.com/adam0white/human-framework/blob/main/packages/human/examples/README.md) describes the other five examples.
+The [examples README](https://github.com/adam0white/human-framework/blob/main/packages/human/examples/README.md) describes the other examples.
 
 ## One clock, two fidelities
 
@@ -86,6 +310,64 @@ A batch chooses its fidelity. `{ mode: 'fine' }`, the default, follows every dec
 requests keeps the paused fidelity): the same owners
 advance the person a day at a time, with bodily stores integrated in closed form. There is no separate
 simulation loop for long runs.
+
+### Whole days between scenes
+
+Use `StepBatch.passage` when the host knows how every living person spent a stable interval.
+Declare a positive number of whole days and a daily account for each living person. The clock
+must advance by exactly that many 86,400,000 ms days. Omit `fidelity` and send no other inputs.
+
+```ts
+import { step, type Run } from '@adam0white/human-framework';
+
+// A workshop with one person and an authored clay skill.
+function tenDaysAtWork(run: Run, at: number) {
+  const hour = 3_600_000;
+  return step(run, {
+    until: at + 10 * 24 * hour,
+    inputs: [],
+    passage: {
+      days: 10,
+      people: [
+        {
+          person: 'ada',
+          sleepMs: 8 * hour,
+          workMs: 7 * hour,
+          effort: 0.6,
+          practice: { skill: 'clay', durationMs: hour, difficulty: 0.5, quality: 0.7 },
+        },
+      ],
+    },
+  });
+}
+```
+
+Work and sleep must fit one day. Practice is optional and uses part of the work time. The balance
+is awake rest. Age, fitness, recovery, mortality, chronic risk, skill retention, memories,
+relationships and commitments advance. Daily stores and mood hold their opening phase.
+The declaration enters the accepted history and replays with the run.
+
+Finish open work and settle requests first. A queued choice, a delivery due during the interval
+or a physical emergency can require ordinary time. A refusal leaves the run unchanged.
+Retry with ordinary inputs and receipts. See [the host contract](https://github.com/adam0white/human-framework/blob/main/docs/time-passage.md)
+for the exact rules and the limits of this approximation.
+
+## Compare two runs
+
+A running task keeps its progress when the host refreshes a label or a forecast. Reusing its offer ID for a different action, duration, place, target, participant list, joint activity or method context makes it a different task. Choosing it issues an interruption for the current activity. Settle that interruption before starting new work.
+
+`compareChoices` aligns choices in execution order, independently of step boundaries. An unpaired row can mean the second host simply stopped earlier. For each side, `selection.vetoes` lists rejected options and their reasons before arbitration. `selection.ranked` holds the live scores, including inertia. A command that holds may clear a distrust veto from the final `decision.considered`. `selection.proposed` is the result before commands or insistent advice. `decision.chosenAffordanceId` is the actual outcome. A null draw means selection took no sample. Matching actions may still have different reasons. Use the [paired test](https://github.com/adam0white/human-framework/blob/main/docs/decision-evidence.md) before attributing a difference to a particular input.
+
+Use `probeChoice(archive, 0, { sources: ['suggestion:player'] })` to remove a recorded contribution
+from the first proposal. The probe holds the vetoes and the random draw fixed. It reports the
+terms it removed and whether the proposed action changed. A second execution with different inputs
+is necessary to test what the actor eventually did. Treat all these results as private host evidence.
+
+`compareRuns` accepts complete current archives, complete autosave journals, or one of each. The caller must have access to both private runs. Both histories must verify before a difference can be reported. Each answer includes the first difference in authoring, input and state, or null for each part that agrees. The opening is ordinal zero. The first step is ordinal one. Steps match by ordinal even if the host persisted different chunk sizes. One additional step compares to the shorter run’s last state.
+
+For example, if a market price diverges on step two and returns to normal on step three, the comparison shows step two and the exact price field. It compares the substantive world, actor and community snapshots first, then scheduler and receipt details. Host data can be private. Keep the report with the original archives.
+
+From the repository, run `npm run replay:diff -- old.json new.json`. The local tool prints ordinals and paths. Add `--choices` to compare decisions. Add `--values` only for private analysis of the full differences. Exit 0 means agreement, 1 means a difference, and 2 means an input failed to load or verify.
 
 ## Determinism and replay
 
@@ -97,7 +379,7 @@ simulation loop for long runs.
   and needs agree within 1e-9. Fields that count step calls (`counters.nextTransaction`, `cursor.frameOrdinal`,
   `history`), the order of `receipts.inputs` and `queue`, and hashed trajectory condition ids differ by chunking, so
   the archive hashes do too; `replay` of the same log is what is promised.
-- The archive is the save. Every game offers it as the playtest export: it carries the seed, the input log
+- The archive can serve as a save or playtest export. It carries the seed, the input log
   and the state, and `replay` reproduces the run. Each accepted step adds about 240 bytes of history.
 
 ## What it models
@@ -106,14 +388,17 @@ simulation loop for long runs.
 - Values, held moral norms, commitments, goals, review of the day, promptings and trust in outside voices.
 - Aging, family, upbringing and character change; curiosity, bounded planning, projects and pursuit.
 
-A `family.contact` input may report a factual span that ended before its admission time. Upbringing applies
-the uncovered duration when the input is admitted, using the child’s current age and current caregiver readings.
-It does not reconstruct historical state. Overlapping contact is counted once.
+A `family.contact` input may report a factual span that ended before its admission time. Value, norm and voice learning use
+the child's age at admission and current caregiver readings. Attachment integrates age over the reported
+span. Overlapping contact counts once. A caregiver can pass on vocabulary for unbidden thoughts only
+through reported discussion (`discussedPrompts`). The default rules require a child aged 4 to 17, a warm
+caregiver, agreement among simultaneous models and no prior held or explicitly sourced interpretation.
+The chronicle retains the person's interpretation when the thought occurred.
 
 The host supplies the available actions and their meaning. Projects and planning do not invent actions
 or solve arbitrary tasks.
 
-## The spine: Urge → Assent → Act
+## How a person chooses
 
 At each decision many pulls act on the person at once: bodily and psychological needs, understood duties,
 commitments, goals, habits, emotions, learned expectations, relationships, and suggestions from outside
@@ -218,6 +503,26 @@ HF 4.18.0 adds `exportRunCopy` and `restoreRunCopy` for trusted host storage. Us
 - Host-owned world state is not in the copy. Save it at the same instant, beside the copy.
 - The copy grows with the accepted history and the journals, which are packed. A run packs only what is new since its last copy, so copy the same live run each time. It carries no migration: a new engine release refuses copies made before it.
 
+### Verify a whole copy
+
+Call `verifyRunCopy(copy)` in a host worker while live play continues. This synchronous check
+replays the accepted history, compares the complete private journals and verifies the original
+offer revisions of open activities. It requires a whole copy. A recent copy cannot pass this check.
+
+On success the `RunCopyVerification` report contains `copyDigest`, `fullHash`, `transactions`,
+`hostEdition` and `verified`. Match `copyDigest` to the submitted checkpoint. The report covers
+only that checkpoint. Keep the last verified save on refusal, worker failure or a stale reply.
+The check establishes consistency. It cannot authenticate a file supplied by someone else.
+
+Use the same HF build in the host and the worker. Import `verifyRunCopy` from
+`@adam0white/human-framework`. The [Node worker](https://github.com/adam0white/human-framework/blob/main/packages/human/examples/verify-copy-worker.ts)
+and [browser worker helper](https://github.com/adam0white/human-framework/blob/main/packages/human/examples/verify-copy-browser.ts)
+are source examples in the repository. The npm tarball contains the compiled library and its declarations.
+Both examples accept an `AbortSignal`. [Cancel the audit](https://github.com/adam0white/human-framework/tree/main/packages/human/examples#checking-a-save-while-play-continues)
+when the player leaves the save. Check the active session again before retaining a verified checkpoint.
+See [the replay controls](https://github.com/adam0white/human-framework/blob/main/docs/performance-5.md#when-a-copy-is-appropriate)
+for the checks that distinguish a complete copy from a trimmed one.
+
 ### A run without its past
 
 `exportRunCopy(run, { recent: true })` writes a small copy whose size does not grow with the time lived. `trimRun(run)` makes the same cut in a live run. Every person's state, the world, the queue, pending requests and random numbers are kept whole. The run goes on exactly as it would have with its past.
@@ -292,13 +597,50 @@ This branch requires empty `inputs`, absent/empty `select`, no `fidelity`, 1–4
 
 Shared counters debit before each RHS call (8192/sample, 16384/request), interpolation fit (8192/sample, 16384/request) and actual body read (131072/sample, 262144/request), including retries and failed work. The shared kernel retains a 1 ms floor and 1e-12 local numerical tolerance. Neither is predictive accuracy. Boundary searches and materialization are outside these counters; no overall CPU bound is claimed.
 
-`DEFAULT_NORMS` supplies sourced authoring defaults for `definitions.norms` and calendar validation. Its research and interpretation references retain pending review status and modelling limitations. A held norm is a person's understanding, never a ruling. For daily prayer, supply `definitions.calendar.days[].prayers` and `nextFajrMs`, a `salah` definition with the default sourced provenance and source references, and a `pray` action. A person holding salah as obligatory or recommended receives the five worship duties whose windows have not closed at admission. Existing matching retained duties remain authoritative; earlier missed duties are not invented. Supplied times are offsets from midnight in milliseconds, and the host supplies one-shadow Asr and red-twilight Isha. The framework computes no astronomy or divine acceptance. A prayer keeps its window only when the activity begins inside it, so offer a walk to the mosque as its own activity rather than as part of the prayer. If the window closes without a prayer begun inside it, one begun too early does not excuse the miss: the duty closes `broken`, with a debt and a breach. The research record does not address an early start by mistake, so this is an engineering default, not a ruling. These rules and the five-prayer unconsciousness waiver apply to `worship` commitments under the norm id `salah`. Ramadan and Eid are not scheduled: a calendar day that carries `fasting` or `eid` is refused with `invalid-admission`. Author them as the person's commitments instead: an `abstain` commitment for the fast, and a `worship` commitment for the Eid prayer under a norm the person holds as `recommended`, the catalog's standing.
+`DEFAULT_NORMS` supplies sourced authoring defaults for `definitions.norms` and calendar validation. Its research and interpretation references retain pending review status and modelling limitations. A held norm is a person's understanding, never a ruling. For daily prayer, supply `definitions.calendar.days[].prayers` and `nextFajrMs`, a `salah` definition with the default sourced provenance and source references, and a `pray` action. A person holding salah as obligatory or recommended receives the five worship duties whose windows have not closed at admission. Existing matching retained duties remain authoritative; earlier missed duties are not invented. Supplied times are offsets from midnight in milliseconds, and the host supplies one-shadow Asr and red-twilight Isha. The framework computes no astronomy or divine acceptance. A prayer keeps its window only when the activity begins inside it, so offer a walk to the mosque as its own activity rather than as part of the prayer. If the window closes without a prayer begun inside it, one begun too early does not excuse the miss: the duty closes `broken`, with a debt and a breach. The research record does not address an early start by mistake, so this is an engineering default, not a ruling. These rules and the five-prayer unconsciousness waiver apply to `worship` commitments under the norm id `salah`.
 
-## Retained portable people (4.4)
+For host customs with `guardianForBride`, unknown evidence stays pending.
+Confirmed absence requires a host-recognized substitute who is neither partner.
+The existing exception for an unjust refusal remains separate. Each partner must consent
+personally, even with guardian evidence. The host supplies those attestations.
+See the [decision record](https://github.com/adam0white/human-framework/blob/main/research/decisions.md).
+
+For Ramadan or Eid, use separate days. Supply an interval in absolute milliseconds within that day. Match the sourced norm id, references and provenance. `fasting` uses `sawm-ramadan` and distinct declared `violatingActions`. `eid` uses `eid-prayer` and a declared `pray-eid` action. A matching held norm schedules the window. A missed recommended Eid gathering can disappoint someone in proportion to the plan's personal importance. It carries no religious breach or make-up debt. [Admission and missed-window controls](https://github.com/adam0white/human-framework/blob/main/packages/human/test/run-worship-calendar.test.ts).
+
+## Retained portable people
+
+HF 5 projections in version 2 require both `experience` and `skills`, even for a new person.
+Remap practice and purpose actions, credential issuers and contacts. The world clock offset shifts
+observation times, purpose history, last practice and expiry. It preserves durations and age.
+
+- In `entity` and `source` mappings, the original person id and `self` always refer to the arrival.
+  A different person who shares the arrival's new id needs a separate destination. A person recorded
+  as both a source and a contact needs the same destination in both roles. A remembered voice must
+  map to a declared voice or person.
+- Use an explicit `entity` mapping for a host place, method context, shared duty or work target outside
+  the cast, even if its name stays the same. For example, `{kind: 'entity', source: 'kiln', target: 'kiln'}`
+  carries the workshop context of a completed task. A work target can follow the worker's own outcome
+  into an expectation, a recollection or a matching duty. A place binding covers episodes, recollections
+  and matching resolution cues. Use `proposition` to rename a tag used as a resolution cue. If both
+  bindings apply to one cue, they must agree.
+- These bindings register no people. Contacts, role models, witnessed actors, personal recollection
+  cues, beneficiaries and colleagues covering a duty still need known counterparts.
+- Each referenced norm needs one source catalogue entry matching the receiving definition after
+  renaming. The person's interpretation and conviction travel separately from that definition.
+- Keep active courtships, marriages, pregnancy and mourning out of both the retained source and the
+  receiving opening. A transfer cannot establish consent. A native opening can still author local family
+  history. A version 1 arrival keeps the receiving chapter's authored routines.
+- Use `skill` to rename a declared skill. Match its learning domain. Admission carries the level at last
+  practice, practiced milliseconds and any aptitude. Leave the corresponding opening entries empty.
+  A credential can expire while the holder remains fluent. A credential or aptitude alone grants no
+  level. Purpose names and external certificate labels keep their names unless a skill binding explicitly
+  renames a certificate.
+- Host `inspect` supplies source skill definitions automatically. If calling `projectPortablePerson`
+  directly for a retained HF 5 actor, pass `skillDefinitions: spec.definitions.skills` with the calendar.
 
 `hf-portable-person/1` remains the approximate profile/body/mood passport. `hf-portable-person/2` additionally retains beliefs, source trust, episodes, gists, expectations, contradictions, held norm provenance, continuing commitments, owed duties, exemption evidence, age and the source calendar definition. Runtime clocks, scheduler continuations and RNG remain in the source archive. Unsupported active activities, clinical state, ongoing goals and other unsupported obligations refuse projection instead of disappearing.
 
-For a current run, call `inspect` with host perspective, one person, `select: ['persona', 'calendar']`, and `portable: {person, castId, castRevision}`. Keep cast registry validation and claim ownership in the host. For admission, pass an otherwise empty authored memory/agenda opening to `createPerson` with `portable: {person: passport, mapping: {offsetMs, references}}`. Each reference has `kind` (`action`, `entity`, `source`, `norm` or `proposition`), `source` and `target`. The offset must align the source instant with the receiving run. Time-bearing records and age shift together. The referenced receiving actions, people, sources and sourced norms must exist. Missing mappings, collisions, conflicting opening duties and incompatible norm claims refuse the complete admission. The original portable input is retained for exact run replay. Portable admission occurs before the first step; an arriving-person input cannot silently bypass it.
+For a current run, call `inspect` with host perspective, one person, `select: ['persona', 'calendar']`, and `portable: {person, castId, castRevision}`. Keep cast registry validation and claim ownership in the host. For admission, pass an otherwise empty authored memory/agenda opening to `createPerson` with `portable: {person: passport, mapping: {offsetMs, references}}`. Each reference has `kind` (`action`, `entity`, `source`, `norm`, `proposition` or `skill`), `source` and `target`. The offset must align the source instant with the receiving run. The referenced receiving actions, people, sources, skills and sourced norms must exist. Missing mappings, collisions, conflicting opening duties and incompatible norm claims refuse the complete admission. The original portable input is retained for exact run replay. An arrival during play undergoes the same checks. Its mapped source instant can precede the arrival.
 
 `projectPortablePerson` can project a restored native legacy person with an explicit source `calendar` expressed in milliseconds. Legacy engine 2.21/2.23 and 3.x actor clocks use minutes; the adapter converts their semantic times once. Legacy held norms without provenance require explicit `legacyNormProvenance` plus the actual `legacyNormCatalogue`; the claims must match the sourced receiving catalogue apart from the added provenance. A biography-only or calendar-only historical passport cannot recover memories that it never contained. Preserve the original source archive and use its verified historical replay boundary. This is a bounded retained-state transfer, not an old-save converter or a claim of arbitrary-world portability.
 
@@ -341,8 +683,8 @@ the same string; `RUN_ENGINE` in each archive adds a build hash and a schema has
 which engine wrote a save. The public API follows [semver](https://semver.org/). Each release is a tag `vX.Y.Z`
 and a GitHub release whose notes are that version's section of the root
 [CHANGELOG.md](https://github.com/adam0white/human-framework/blob/main/CHANGELOG.md), with the package tarball
-attached (`npm run release`, from a clean checkout of pushed `origin/main`). A 4.x minor can add faculties or change numerical policy; an
-archive from another 4.x version may be refused with a start-fresh message.
+attached (`npm run release`, from a clean checkout of pushed `origin/main`). A 5.x minor can add faculties or change numerical policy.
+A different engine build may require a fresh start.
 
 ## What it does not model
 
@@ -474,9 +816,11 @@ Verdict keys are `verdict.assented`, `verdict.complied`, `verdict.deferred`,
 Deferred and modified fragments require `{alternative}` when a winning action is
 recorded. It contains the action's counter-offer label. Author those labels as
 base verb phrases if using frames such as `after I {alternative}`. A deferral
-without a winning action, or behind a commitment, uses `verdict.deferred.later`
-with no slots. It never inserts a promise label or an invented action. Keep the
-promise's actual words in the host's recorded-promise explanation.
+without a winning action uses `verdict.deferred.later` with no slots. A deferral
+behind a commitment can use the optional ninth key `verdict.deferred.promise`.
+Author it with the noun phrase slot `{promise}`. Only the recorded
+`commitmentLabel` can fill that slot. Omit the wording or the label for
+the ordinary `later` response. A counteroffer cannot create a promise.
 
 Games can author complete sentences, including contractions and exclamations:
 
@@ -491,14 +835,17 @@ const replies = {
 
 The wrapper and fragments use the same existing phrasebook route, without a switch.
 A wrapper without literal `I {verdict}` must resolve all eight `verdict.*` keys
-to authored fragments through the effective voice/game tables. Admission names
+to authored fragments through the effective voice/game tables. The promise key stays optional. Admission names
 the first missing key; it never silently mixes complete sentences with built-in
 predicates. The example above is an excerpt: supply the other five verdict keys
 before admitting the run. Keep fragment grammar consistent across inherited tables.
 Other verdicts have no slots. Reason keys use `reason.` followed by a catalogued exact
 reason or family, such as `reason.need:rest`, `reason.distrust`, `reason.norm` or
 `reason.skill`. The exported `NARRATION_FRAGMENTS` catalog lists every admitted key and its slots.
-Reason variants are complete sentences without slots.
+Reason variants are complete sentences without slots. An exact reason entry of `['']`
+can suppress a redundant explanation after a complete answer. The outer template still
+needs both slots. Check your whole lexicon with `wordingIssue(lexicon)`. It returns
+`undefined` on success or a typed error with a path.
 
 The outer `suggestion.resolved` template must now retain both `{verdict}` and
 `{reason}`. The renderer adds a leading space to a nonempty reason; an unknown
@@ -512,7 +859,7 @@ Migration: add `{reason}` to existing `suggestion.resolved` templates. Move host
 verdict and reason tables into the lexicon and remove the host adapter. Keep the
 predicate grammar (`I {verdict}.`), including `{alternative}` where required.
 Current engine archives replay exactly; archives from older engine builds require
-a fresh run under the existing 4.x policy. Decision motives and aggregate daily
+a fresh run under the current engine policy. Decision motives and aggregate daily
 verdicts keep their built-in wording: a motive is not an objection, and an
 aggregate does not retain each reply’s alternative. Label expansions, other
 daily-summary fragments and inspection/chronicle-change projections remain

@@ -4,13 +4,14 @@ import type { PortableRetainedState } from './portable-person.ts';
  * references, current requests, counters, effective coefficients and owned bounds.
  * No repair, mutation, callback, actor patch or runtime handler registry.
  */
-import { canonicalJson } from './run-canonical.ts';
+import { canonicalCopy } from './run-canonical.ts';
 import type {
   AcceptedTransaction,
   CalendarProjection,
   ContractError,
   DeepReadonly,
   InspectQuery,
+  Lexicon,
   PersonAuthoring,
   PersonaProjection,
   PortablePersonEnvelope,
@@ -44,6 +45,7 @@ type RootData = {
   PortablePersonEnvelope: PortablePersonEnvelope;
   StepBatch: StepBatch;
   InspectQuery: InspectQuery;
+  Lexicon: Lexicon;
   PreviewQuery: PreviewQuery;
   RunArchive: RunArchive;
   RunJournalArchive: RunJournalArchive;
@@ -64,7 +66,7 @@ function concrete(schema: DataShape): DataShape {
   return current;
 }
 function scalar(name: string, value: unknown): boolean {
-  if (name === 'Json') return true; // canonicalJson already validated the entire inert JSON tree.
+  if (name === 'Json') return true; // canonicalCopy already validated the entire inert JSON tree.
   if (identifiers.has(name)) {
     return (
       typeof value === 'string' &&
@@ -76,6 +78,7 @@ function scalar(name: string, value: unknown): boolean {
   if (name === 'Hash') return typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
   if (name === 'Time' || name === 'TimeMs') return typeof value === 'number' && Number.isSafeInteger(value);
   if (name === 'DurationMs') return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+  if (name === 'HourlyCost') return typeof value === 'number' && value >= 0 && value <= 1_000_000;
   if (name === 'Unit') return typeof value === 'number' && value >= 0 && value <= 1;
   if (name === 'Signed') return typeof value === 'number' && value >= -1 && value <= 1;
   throw new TypeError('unsupported internal scalar schema');
@@ -193,17 +196,6 @@ function tuningRanges(tuning: RunTuning, path: string): ContractError | null {
   }
   return null;
 }
-function freeze(value: unknown): void {
-  const stack = [value];
-  while (stack.length) {
-    const item = stack.pop();
-    if (item !== null && typeof item === 'object') {
-      for (const child of Object.values(item)) stack.push(child);
-      Object.freeze(item);
-    }
-  }
-}
-
 /** Internal typed root admission. The selector is a fixed schema name, never an
  * external handler name. Returning ok proves structure only, not run applicability.
  */
@@ -213,7 +205,7 @@ export function validateData<K extends keyof RootData>(
 ): Result<DeepReadonly<RootData[K]>> {
   let value: unknown;
   try {
-    value = JSON.parse(canonicalJson(input));
+    value = canonicalCopy(input);
   } catch {
     return {
       ok: false,
@@ -232,6 +224,5 @@ export function validateData<K extends keyof RootData>(
     const error = tuning ? tuningRanges(tuning, '$.tuning') : null;
     if (error) return { ok: false, error };
   }
-  freeze(value);
   return { ok: true, value: value as DeepReadonly<RootData[K]> };
 }

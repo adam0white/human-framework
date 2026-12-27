@@ -48,6 +48,48 @@ test('practice and sparse transfer teach without charging related practice time'
   expect(learned.related?.practicedMs).toBe(0);
   expect(skillsOwner.validate(learned)).toEqual([]);
 });
+
+test('one recorded practice teaches as much as the same completed work, including transfer', () => {
+  const durationMs = 45 * 60_000;
+  const act = activity(
+    offer('work', {
+      durationMs,
+      demands: {
+        effort: 0.3,
+        focus: 0.2,
+        mode: 'awake',
+        requires: {},
+        skill: { id: 'craft', difficulty: 0.6, domain: 'motor' },
+      },
+    }),
+  );
+  const state = { craft: { level: 0.38, practicedMs: 3_600_000, lastPracticed: 0 } };
+  const context = { ...ctx(), at: 90 * 86400000, ageYears: 15, aptitude: { craft: 1.2 } };
+  for (const quality of [0, 0.4, 0.7, 1]) {
+    const completed = skillsOwner.learn(
+      state,
+      {
+        kind: 'practice',
+        activity: act,
+        outcome: outcome(act, {
+          actual: { exposures: [], observedProgress: [], practice: { quality } },
+        }),
+      },
+      context,
+    );
+    const recorded = skillsOwner.learn(
+      state,
+      {
+        kind: 'recorded-practice',
+        data: { skill: 'craft', durationMs, difficulty: 0.6, quality },
+      },
+      context,
+    );
+    expect(recorded).toStrictEqual(completed);
+    expect(recorded.state.related?.practicedMs).toBe(0);
+    expect(recorded.state.craft?.practicedMs).toBe(3_600_000 + durationMs);
+  }
+});
 test('watching retains its ceiling and adds no direct practice; interrupted practice retains actual elapsed failed-attempt learning', () => {
   const context = ctx(),
     state = { craft: { level: 0.2, practicedMs: 3600000, lastPracticed: 0 } };

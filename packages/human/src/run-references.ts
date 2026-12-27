@@ -1,48 +1,36 @@
-/** SCOPE: a readonly view over a committed reference index plus bounded new
- * allocations. Owners see an array without cloning the lifetime index per frame.
- * This transient internal view is never archived or accepted from a host.
+/** SCOPE: the private memory index certifies that neither counter has moved
+ * behind an allocated identity. Only its greatest ordinal of each kind can
+ * change that answer. The complete allocation journal remains authoritative
+ * for export and replay. An invalid identity always fails, even after eviction.
  */
 import type { Reference } from './run-schema.ts';
 
+const patterns = { e: /^e(0|[1-9][0-9]*)$/, g: /^g(0|[1-9][0-9]*)$/ };
+export function memoryOrdinal(id: string, prefix: 'e' | 'g'): number | null {
+  if (typeof id !== 'string' || !patterns[prefix].test(id)) return null;
+  const n = Number(id.slice(1));
+  return Number.isSafeInteger(n) ? n : null;
+}
+
+export function indexMemoryReference(index: Reference[], ref: Reference): void {
+  if (ref.kind !== 'episode' && ref.kind !== 'gist') return;
+  const i = index.findIndex((prior) => prior.kind === ref.kind);
+  const prior = index[i];
+  if (!prior) {
+    index.push(ref);
+    return;
+  }
+  const prefix = ref.kind === 'episode' ? 'e' : 'g';
+  const old = memoryOrdinal(prior.id, prefix);
+  if (old === null) return;
+  const next = memoryOrdinal(ref.id, prefix);
+  if (next === null || next > old) index[i] = ref;
+}
+
+/** A bounded, readonly snapshot for a single synchronous owner call. */
 export function joinedReferences(
-  base: readonly Reference[],
-  added: readonly Reference[],
+  base: readonly Reference[] = [],
+  added: readonly Reference[] = [],
 ): readonly Reference[] {
-  const length = () => base.length + added.length;
-  const index = (key: PropertyKey): number | null => {
-    if (typeof key !== 'string' || !/^(0|[1-9][0-9]*)$/.test(key)) return null;
-    const value = Number(key);
-    return Number.isSafeInteger(value) ? value : null;
-  };
-  const at = (offset: number) => (offset < base.length ? base[offset] : added[offset - base.length]);
-  return new Proxy<Reference[]>([], {
-    get(target, key, receiver) {
-      if (key === 'length') return length();
-      const offset = index(key);
-      return offset === null ? Reflect.get(target, key, receiver) : at(offset);
-    },
-    has(target, key) {
-      const offset = index(key);
-      return offset === null ? Reflect.has(target, key) : offset < length();
-    },
-    ownKeys() {
-      return [...Array.from({ length: length() }, (_, offset) => String(offset)), 'length'];
-    },
-    getOwnPropertyDescriptor(target, key) {
-      if (key === 'length') return { ...Reflect.getOwnPropertyDescriptor(target, key), value: length() };
-      const offset = index(key);
-      if (offset !== null && offset < length())
-        return { configurable: true, enumerable: true, writable: false, value: at(offset) };
-      return Reflect.getOwnPropertyDescriptor(target, key);
-    },
-    set() {
-      throw new TypeError('reference view is readonly');
-    },
-    deleteProperty() {
-      throw new TypeError('reference view is readonly');
-    },
-    defineProperty() {
-      throw new TypeError('reference view is readonly');
-    },
-  });
+  return Object.freeze([...base, ...added]);
 }

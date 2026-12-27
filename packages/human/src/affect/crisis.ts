@@ -5,6 +5,7 @@ import { numericalTolerance, numericalWidth } from '../body/daily-policy.ts';
 import {
   advanceHazard,
   arm,
+  boundaryReader,
   clip,
   clock,
   copy,
@@ -13,21 +14,22 @@ import {
   evaluateCell,
   freezeData,
   hazardIssues,
+  holdHazard,
   initialWidth,
   integrateCell,
   issue,
   LN2,
   newHazard,
-  nextPathBoundary,
   numericalIssues,
   output,
+  positiveInterval,
   rebaseHazard,
   required,
-  scalarAt,
+  scalarReader,
   spanBudgetExceeded,
   validateNumbers,
 } from '../body/span.ts';
-import { readCharacterTrajectory } from '../character/character.ts';
+import { readCharacterTrait } from '../character/character.ts';
 import { EngineLimitError } from '../core/limit.ts';
 import type * as T from '../run-schema.ts';
 export const CRISIS_DEFAULTS = freezeData({
@@ -89,8 +91,33 @@ export function trajectoryFeltValence(
   at: number,
   p: T.DeepReadonly<T.Effective_AFFECT_DEFAULTS>,
 ): number {
-  const v = mood.emotions.reduce((s, e) => s + p.valence[e.identity.kind] * scalarAt(e.intensity, at), 0);
-  return clip(scalarAt(mood.valence, at) + p.feltEmotionWeight * clip(v, -1, 1), -1, 1);
+  return feltValenceReader(mood, p)(at);
+}
+function feltValenceReader(
+  mood: T.DeepReadonly<T.AffectTrajectory>,
+  p: T.DeepReadonly<T.Effective_AFFECT_DEFAULTS>,
+) {
+  const valence = scalarReader(mood.valence);
+  const emotions = mood.emotions.map((e) => ({
+    weight: p.valence[e.identity.kind],
+    read: scalarReader(e.intensity),
+  }));
+  return (at: number) => {
+    let v = 0;
+    for (const e of emotions) v += e.weight * e.read(at);
+    return clip(valence(at) + p.feltEmotionWeight * clip(v, -1, 1), -1, 1);
+  };
+}
+/** Shared by the continuous path and the reached-clock precheck. */
+export function crisisPressure(
+  valence: number,
+  stress: number,
+  p: T.DeepReadonly<T.Effective_CRISIS_DEFAULTS>,
+): number {
+  return Math.max(
+    clip((p.breakMood - valence) / (1 + p.breakMood)),
+    clip((stress - p.breakStress) / (1 - p.breakStress)),
+  );
 }
 const initialize: T.CrisisOwner['initialize'] = (ctx) => {
   const repertoire = copy<T.BreakBehaviour[]>(ctx.effective.fixedPriors.crisisRepertoire);
@@ -102,6 +129,23 @@ const initialize: T.CrisisOwner['initialize'] = (ctx) => {
     continuation: anchor(state, ctx.at, `crisis:${ctx.person}:${ctx.at}`, ctx.effectiveParametersHash),
   };
 };
+export function passCrisis(
+  state: T.DeepReadonly<T.CrisisState>,
+  prior: T.DeepReadonly<T.CrisisContinuation>,
+  ctx: T.DeepReadonly<T.SpanContext>,
+) {
+  const id = `passage:crisis:${ctx.person}:${ctx.to}`;
+  const next = { ...copy<T.CrisisState>(state), checkedAt: ctx.to };
+  return {
+    ...output(next, ctx.to),
+    continuation: {
+      ...anchor(next, ctx.to, id, ctx.effectiveParametersHash),
+      refractoryUntilMs: prior.refractoryUntilMs,
+      hazard: holdHazard(prior.hazard, ctx.from, ctx.to, id, ctx.effectiveParametersHash),
+    },
+    randomBoundary: null,
+  };
+}
 const advance: T.CrisisOwner['advance'] = (state, ctx) => {
   const p = ctx.effective.builtins.CRISIS_DEFAULTS;
   if (!Number.isFinite(ctx.commandStrainRatePerMinute) || ctx.commandStrainRatePerMinute < 0)
@@ -165,6 +209,12 @@ const advance: T.CrisisOwner['advance'] = (state, ctx) => {
     ownCells = 0,
     forcedCells = 0;
   const stressCells: T.ScalarCell[] = [];
+  const moodBoundary = boundaryReader([
+    ctx.mood.valence,
+    ctx.mood.arousal,
+    ...ctx.mood.emotions.map((e) => e.intensity),
+  ]);
+  const felt = feltValenceReader(ctx.mood, ctx.effective.builtins.AFFECT_DEFAULTS);
   while (at < to) {
     let cell = c.stressCell,
       end = c.acceptedThroughMs;
@@ -172,14 +222,7 @@ const advance: T.CrisisOwner['advance'] = (state, ctx) => {
       const start = cell ? end : c.clock.conditionAnchorMs;
       const y = cell ? evaluateCell(cell, end) : c.stressAtAnchor;
       const trial = numericalWidth(c.nextTrialWidthMinutes * 60000, ctx.fidelity, !cell),
-        width = Math.min(
-          trial,
-          nextPathBoundary(start, [
-            ctx.mood.valence,
-            ctx.mood.arousal,
-            ...ctx.mood.emotions.map((e) => e.intensity),
-          ]) - start,
-        );
+        width = Math.min(trial, moodBoundary(start) - start);
       if (width < trial) forcedCells++;
       else ownCells++;
       if (start + width > ctx.mood.to) throw new RangeError('mood path must cover canonical stress cell');
@@ -190,9 +233,7 @@ const advance: T.CrisisOwner['advance'] = (state, ctx) => {
         (t, y) => {
           const q =
             (-LN2 * (y[0] ?? 0)) / p.stressHalfLife +
-            (p.stressMoodRate *
-              Math.max(0, -trajectoryFeltValence(ctx.mood, t, ctx.effective.builtins.AFFECT_DEFAULTS))) /
-              1440 +
+            (p.stressMoodRate * Math.max(0, -felt(t))) / 1440 +
             ctx.commandStrainRatePerMinute;
           return [(y[0] ?? 0) >= 1 && q > 0 ? 0 : q];
         },
@@ -216,22 +257,35 @@ const advance: T.CrisisOwner['advance'] = (state, ctx) => {
     at = Math.min(to, end);
     s.stress = clip(evaluateCell(cell, at));
   }
+  // A sample at a shared end reads the earlier cell. To choose the next
+  // integration width we need the cell strictly beyond that clock instead.
+  const endOf = (cell: T.ScalarCell) => cell.originMs + cell.rightOffsetMinutes * 60000;
+  const cellAt = (t: number, inclusive: boolean) => {
+    let lo = 0,
+      hi = stressCells.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      const end = endOf(required(stressCells[mid]));
+      if (inclusive ? end < t : end <= t) lo = mid + 1;
+      else hi = mid;
+    }
+    const cell = stressCells[lo];
+    return cell && cell.originMs <= t ? cell : undefined;
+  };
   const stressAt = (t: number) => {
-    const cell = stressCells.find((c) => t >= c.originMs && t <= c.originMs + c.rightOffsetMinutes * 60000);
+    const cell = cellAt(t, true);
     return cell ? clip(evaluateCell(cell, t)) : state.stress;
   };
   const lambda = (t: number) => {
     if (!ctx.alive || ctx.asleep || state.active || refractory) return 0;
-    const v = trajectoryFeltValence(ctx.mood, t, ctx.effective.builtins.AFFECT_DEFAULTS);
-    const pressure = Math.max(
-      clip((p.breakMood - v) / (1 + p.breakMood)),
-      clip((stressAt(t) - p.breakStress) / (1 - p.breakStress)),
-    );
+    const v = felt(t);
+    const pressure = crisisPressure(v, stressAt(t), p);
+    if (pressure === 0) return 0;
     return (
       (p.baseHazard *
         ctx.effective.crisis.hazardScale *
         pressure *
-        (0.5 + readCharacterTrajectory(ctx.character, t).traits.emotionality)) /
+        (0.5 + readCharacterTrait(ctx.character, t, 'emotionality'))) /
       60
     );
   };
@@ -241,18 +295,10 @@ const advance: T.CrisisOwner['advance'] = (state, ctx) => {
     to,
     lambda,
     Math.min(ctx.mood.to, c.acceptedThroughMs || ctx.mood.to, eligibilityEnd),
-    (t) =>
-      Math.min(
-        eligibilityEnd,
-        nextPathBoundary(t, [
-          ctx.mood.valence,
-          ctx.mood.arousal,
-          ...ctx.mood.emotions.map((e) => e.intensity),
-        ]),
-        ...stressCells
-          .filter((c) => c.originMs <= t && c.originMs + c.rightOffsetMinutes * 60000 > t)
-          .map((c) => c.originMs + c.rightOffsetMinutes * 60000),
-      ),
+    (t) => {
+      const cell = cellAt(t, false);
+      return Math.min(eligibilityEnd, moodBoundary(t), cell ? endOf(cell) : Infinity);
+    },
   );
   to = h.at;
   s.stress = stressAt(to);
@@ -307,18 +353,7 @@ const commitHazard: T.CrisisOwner['commitHazard'] = (state, boundary, ctx) => {
     throw new RangeError('ineligible crisis boundary');
   const p = ctx.effective.builtins.CRISIS_DEFAULTS;
   const felt = trajectoryFeltValence(ctx.mood, ctx.at, ctx.effective.builtins.AFFECT_DEFAULTS);
-  if (
-    Math.max(
-      clip((p.breakMood - felt) / (1 + p.breakMood)),
-      clip((s.stress - p.breakStress) / (1 - p.breakStress)),
-    ) <= 0 &&
-    !(
-      c.hazard.clock.conditionAnchorMs < ctx.at &&
-      (c.hazard.activeIntegralCell
-        ? evaluateCell(c.hazard.activeIntegralCell, ctx.at)
-        : c.hazard.acceptedIntegral) > c.hazard.anchorIntegral
-    )
-  )
+  if (crisisPressure(felt, s.stress, p) <= 0 && !positiveInterval(c.hazard, ctx.at))
     throw new RangeError('closed crisis pressure');
   if (boundary.operation === 'allocate') {
     if (c.hazard.threshold) throw new RangeError('duplicate crisis budget');

@@ -1,6 +1,6 @@
 /** Custom character words use the ordinary belief, relationship and speech owners. */
 import { expect, test } from 'vitest';
-import { createPerson, createRun, exportRun, replay, restoreRun, step } from '../src/index.ts';
+import { createPerson, createRun, exportRun, inspect, replay, restoreRun, step } from '../src/index.ts';
 import type { Input, Run } from '../src/run-schema.ts';
 import { actor, authoredPerson, exampleSpec, need, START } from './support.ts';
 
@@ -221,4 +221,31 @@ test('malformed reputation authoring refuses before run construction', () => {
     Object.assign(spec.definitions, { reputationTraits: rows });
     expect(createRun(spec).ok).toBe(false);
   }
+});
+
+test('community reads include authored hearsay without granting a person access to it', () => {
+  const run = residents(true);
+  const read = () => {
+    const result = need(
+      inspect(run, { people: ['bora'], perspective: { kind: 'host' }, select: ['community'] }),
+    );
+    const view = result.people[0];
+    if (view?.kind !== 'host') throw new Error('missing host read');
+    const part = view.parts[0];
+    if (part?.select !== 'community') throw new Error('missing community read');
+    return part.value;
+  };
+  const first = read();
+  expect(first.reputation).toMatchObject({ knownBy: 1, trust: 0.5, respect: 0.1, traits: {} });
+  need(step(run, { until: START, inputs: [testimony()] }));
+  const before = exportRun(run);
+  const after = read();
+  expect(after.reputation.traits.nosy).toBeGreaterThan(0.5);
+  expect(after.reputation.trust).toBeLessThan(first.reputation.trust);
+  expect(first.reputation.traits).toStrictEqual({});
+  for (const observer of ['ada', 'bora'])
+    expect(
+      inspect(run, { people: ['bora'], perspective: { kind: 'person', observer }, select: ['community'] }).ok,
+    ).toBe(false);
+  expect(exportRun(run)).toStrictEqual(before);
 });

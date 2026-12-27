@@ -3,7 +3,10 @@
  * Faculty/reference and lifecycle admission remains in the owning validators.
  */
 
+import { observanceIssue } from './agenda/calendar.ts';
 import { prayerWindows } from './agenda/prayer.ts';
+import { validRetellingLimit } from './conversation/conversation.ts';
+import { validMethodConditions } from './methods/methods.ts';
 import { wordingIssue } from './narrate/variants.ts';
 import { compareCodePoints } from './run-canonical.ts';
 import { PERSON_DEFAULTS } from './run-person-priors.ts';
@@ -17,6 +20,8 @@ import type {
   InputDisposition,
   KinScope,
   LearningDomain,
+  MethodDefinition,
+  Offer,
   PerceptData,
   Result,
   RoutineEntry,
@@ -37,6 +42,7 @@ export type BoundaryAdmission = {
   hostId: Id;
   sources: readonly Source[];
   skills?: readonly SkillDefinition[];
+  methods?: readonly MethodDefinition[];
   people: Readonly<Record<Id, Pick<ActorState, 'activity'>>>;
   acceptedInputIds: ReadonlySet<Id>;
   queued: readonly Input[];
@@ -59,10 +65,6 @@ export function compareInputs(a: DeepReadonly<Input>, b: DeepReadonly<Input>): n
  */
 export const PORTABLE_ADMISSION_REJECTED =
   'Archived persona admission and chapter projection are unsupported; use the versioned portable route through createPerson';
-
-/** No route schedules these fields yet, so accepting them would drop a fast or an Eid prayer in silence. */
-const FASTING_AND_EID_REJECTED =
-  'Ramadan and Eid calendar fields are not scheduled; author the fast or the Eid prayer as commitments';
 
 /** C0 constructor admission. Faculty validators still check their own retained
  * state. Known external identities permit forward cast ties without fake actors.
@@ -201,8 +203,62 @@ function learningChecks(definitions: DeepReadonly<readonly SkillDefinition[]>) {
     if (declared.domain !== ref.domain)
       return fail('invalid-admission', `${path}.domain`, 'learning domain differs from skill definition');
   }
-  function percepts(items: DeepReadonly<readonly PerceptData[]>, path: string) {
+  function checkOffer(offer: DeepReadonly<Offer>, path: string) {
+    if (
+      offer.contact &&
+      (offer.contact.from >= offer.contact.until ||
+        !offer.target ||
+        offer.target === offer.person ||
+        !offer.participants.includes(offer.target))
+    )
+      return fail(
+        'invalid-admission',
+        path,
+        'A meeting needs a nonempty shared window and a participating counterpart',
+      );
+    if (
+      offer.investigation &&
+      (offer.durationMs <= 0 || offer.demands.mode === 'sleep' || !(offer.demands.focus > 0))
+    )
+      return fail('invalid-admission', path, 'An investigation requires time and waking attention');
+    return skill(offer.demands.skill, `${path}.demands.skill`);
+  }
+  function percepts(items: DeepReadonly<readonly PerceptData[]>, path: string, settlement = false) {
     for (const [i, item] of items.entries()) {
+      if (item.signal) {
+        const signalPath = `${path}[${i}].signal`;
+        if (!['saw', 'told', 'heard'].includes(item.channel))
+          return fail(
+            'invalid-admission',
+            signalPath,
+            'Only a sight, sound or message has signal conditions',
+          );
+        if (item.signal.language !== undefined) {
+          const issue = skill({ id: item.signal.language, domain: 'language' }, signalPath);
+          if (issue) return issue;
+        }
+      }
+      if (item.investigated && !settlement)
+        return fail('invalid-admission', path, 'Deliver inspection evidence with the completed action');
+      if (item.threat?.cue && !item.deedId)
+        return fail('invalid-admission', path, 'A named threat cue needs a deed identity');
+      if (item.threatOutcome && (item.threat || !['felt', 'outcome', 'saw'].includes(item.channel)))
+        return fail('invalid-admission', path, 'Threat outcomes require a separate direct observation');
+      if (item.witnessedAlive && (!item.actorId || item.channel !== 'saw' || item.kind === 'death'))
+        return fail(
+          'invalid-admission',
+          `${path}[${i}].witnessedAlive`,
+          'A sighting requires direct observation of the living actor',
+        );
+      if (
+        item.modelsPractice &&
+        (!item.actorId || !['saw', 'heard', 'told', 'social'].includes(item.channel))
+      )
+        return fail(
+          'invalid-admission',
+          `${path}[${i}].modelsPractice`,
+          'A practice needs an identifiable model and external evidence',
+        );
       const issue = skill(item.demonstrates, `${path}[${i}].demonstrates`);
       if (issue) return issue;
     }
@@ -210,12 +266,12 @@ function learningChecks(definitions: DeepReadonly<readonly SkillDefinition[]>) {
   function routine(entries: DeepReadonly<readonly RoutineEntry[]>, path: string) {
     for (const [i, entry] of entries.entries()) {
       const issue =
-        skill(entry.offer.demands.skill, `${path}[${i}].offer.demands.skill`) ??
+        checkOffer(entry.offer, `${path}[${i}].offer`) ??
         (entry.received && percepts(entry.received.percepts, `${path}[${i}].received.percepts`));
       if (issue) return issue;
     }
   }
-  return { skill, percepts, routine };
+  return { checkOffer, skill, percepts, routine };
 }
 
 export function checkBatchEnvelope(
@@ -238,6 +294,11 @@ export function checkBatchEnvelope(
   const sorted = [...batch.inputs].sort(compareInputs);
   for (const [index, entry] of sorted.entries()) {
     const path = `$.inputs[${index}]`;
+    if (entry.kind === 'conversation.requested' || entry.kind === 'retelling.requested') {
+      const c = entry.payload.contact;
+      if (c && (entry.at < c.from || entry.at >= c.until))
+        return fail('invalid-admission', path, 'The conversation lies outside the supplied overlap');
+    }
     if (
       entry.kind === 'conversation.requested' &&
       entry.payload.confidentMin !== undefined &&
@@ -248,12 +309,35 @@ export function checkBatchEnvelope(
         `${path}.payload.confidentMin`,
         'confidence distance must be between 0 and 0.5',
       );
-    if (
-      entry.kind === 'retelling.requested' &&
-      entry.payload.limit !== undefined &&
-      (!Number.isInteger(entry.payload.limit) || entry.payload.limit < 0 || entry.payload.limit > 3)
-    )
+    if (entry.kind === 'retelling.requested' && !validRetellingLimit(entry.payload.limit))
       return fail('invalid-schema', `${path}.payload.limit`, 'limit must be an integer from 0 through 3');
+    if (entry.kind === 'experience.received') {
+      const event = entry.payload.experience;
+      if (event.kind === 'practice' && event.action === event.conflict)
+        return fail(
+          'invalid-admission',
+          `${path}.payload.experience.conflict`,
+          'A method cannot interfere with itself',
+        );
+      if (event.kind === 'credential' && event.status === 'issued' && event.until <= entry.at)
+        return fail(
+          'invalid-admission',
+          `${path}.payload.experience.until`,
+          'A credential must have a future expiry',
+        );
+      if (event.kind === 'example' && (event.model === entry.payload.person || event.model === 'self'))
+        return fail(
+          'invalid-admission',
+          `${path}.payload.experience.model`,
+          'A practice needs another model',
+        );
+      if (event.kind === 'encounter' && (event.other === entry.payload.person || event.other === 'self'))
+        return fail(
+          'invalid-admission',
+          `${path}.payload.experience.other`,
+          'An encounter needs another person',
+        );
+    }
     if (entry.kind === 'voice.evidence-received') {
       const { evidence, evidenceId, voiceId } = entry.payload;
       if (entry.id !== evidenceId || evidenceId !== evidence.id)
@@ -312,17 +396,59 @@ export function checkBatchEnvelope(
     const target = personTarget(entry);
     if (target !== undefined && !Object.hasOwn(state.people, target))
       return fail('unknown-id', `${path}.payload`, 'recipient is not an admitted person');
+    if (entry.kind === 'method.cues' && !validMethodConditions(entry.payload.cues, false))
+      return fail('invalid-schema', path, 'Invalid or repeated method observations');
+    if (entry.kind === 'method.demonstrated') {
+      const row = entry.payload;
+      const method = state.methods?.find((d) => d.id === row.methodId);
+      if (!method) return fail('unknown-id', path, 'Unknown teaching method');
+      if (
+        row.teacher === row.person ||
+        !(
+          Object.hasOwn(state.people, row.teacher) ||
+          participantIds?.has(row.teacher) ||
+          state.sources.some((s) => s.id === row.teacher)
+        ) ||
+        (entry.source.type !== 'host' && entry.source.id !== row.teacher)
+      )
+        return fail(
+          'invalid-admission',
+          path,
+          'A demonstration needs a known separate teacher and matching source',
+        );
+      if (
+        method.action !== row.action ||
+        !validMethodConditions(row.conditions, true) ||
+        row.conditions.length !== method.conditions.length ||
+        method.conditions.some((c) => !row.conditions.some((v) => v.cue === c.cue && v.value === c.value))
+      )
+        return fail('invalid-admission', path, 'Demonstration differs from the declared method');
+    }
     if (entry.kind === 'skill.witnessed') {
       const issue = learning.skill(entry.payload, `${path}.payload`);
       if (issue) return issue;
     }
     if (entry.kind === 'observation.received') {
+      if (entry.payload.percepts.some((p) => p.occurredAt > entry.at))
+        return fail('invalid-admission', `${path}.payload.percepts`, 'Cannot observe a future event');
       const issue = learning.percepts(entry.payload.percepts, `${path}.payload.percepts`);
       if (issue) return issue;
     }
     if (entry.kind === 'action.resolved')
       for (const [i, observation] of entry.payload.observations.entries()) {
-        const issue = learning.percepts(observation.percepts, `${path}.payload.observations[${i}].percepts`);
+        if (!Object.hasOwn(state.people, observation.person))
+          return fail('unknown-id', `${path}.payload.observations[${i}].person`, 'Unknown witness');
+        if (observation.percepts.some((p) => p.occurredAt > entry.at))
+          return fail(
+            'invalid-admission',
+            `${path}.payload.observations[${i}].percepts`,
+            'Cannot observe a future event',
+          );
+        const issue = learning.percepts(
+          observation.percepts,
+          `${path}.payload.observations[${i}].percepts`,
+          true,
+        );
         if (issue) return issue;
       }
     if (entry.kind === 'routine.authored') {
@@ -333,10 +459,14 @@ export function checkBatchEnvelope(
       if (!Number.isSafeInteger(entry.payload.revision) || entry.payload.revision < 0)
         return fail('invalid-admission', `${path}.payload.revision`, 'invalid offer revision');
       for (const [offerIndex, offer] of entry.payload.offers.entries()) {
-        const issue = learning.skill(
-          offer.demands.skill,
-          `${path}.payload.offers[${offerIndex}].demands.skill`,
-        );
+        const forecast = offer.expected.forecastAt;
+        if (forecast && forecast.spentAt <= forecast.comfortAt)
+          return fail(
+            'invalid-admission',
+            `${path}.payload.offers[${offerIndex}].expected.forecastAt`,
+            'Spent threshold must exceed the comfort threshold',
+          );
+        const issue = learning.checkOffer(offer, `${path}.payload.offers[${offerIndex}]`);
         if (issue) return issue;
         if (offer.participants.some((id) => !(participantIds?.has(id) ?? Object.hasOwn(state.people, id))))
           return fail(
@@ -349,6 +479,17 @@ export function checkBatchEnvelope(
     if (entry.source.type === 'person' && target !== entry.source.id)
       return fail('invalid-admission', `${path}.source`, 'person source may act only as itself');
     if (entry.source.type === 'voice') {
+      if (entry.kind === 'suggestion.received') {
+        const received = entry.payload.received;
+        const ordinary = received.kind === 'ordinary';
+        const voice = ordinary ? received.suggestion.voiceId : received.voiceId;
+        if (voice !== entry.source.id)
+          return fail(
+            'invalid-admission',
+            `${path}.payload.received.${ordinary ? 'suggestion.' : ''}voiceId`,
+            'voice source may name only itself',
+          );
+      }
       const p = entry.payload;
       for (const [key, value] of Object.entries(p))
         if (
@@ -397,6 +538,26 @@ export function checkBatchEnvelope(
         if (!allowed || (r.stage === 'start' ? r.outcome !== undefined : r.outcome === undefined))
           return fail('request-mismatch', path, 'invalid stage disposition or outcome presence');
         const activity = state.people[r.person]?.activity;
+        for (const observation of r.observations)
+          for (const pc of observation.percepts) {
+            if (!pc.investigated) continue;
+            if (
+              !activity ||
+              r.stage !== 'finish' ||
+              r.disposition !== 'completed' ||
+              observation.person !== r.person ||
+              activity.offer.investigation?.prop !== pc.investigated ||
+              pc.occurredAt < activity.startedAt ||
+              pc.occurredAt > entry.at ||
+              entry.at - activity.startedAt < activity.offer.durationMs ||
+              !pc.claims.some((c) => c.prop === pc.investigated)
+            )
+              return fail(
+                'request-mismatch',
+                path,
+                'Inspection evidence needs the addressed question, observer and full completed span',
+              );
+          }
         if (
           r.outcome &&
           (activity?.id !== request.activityId ||
@@ -605,9 +766,24 @@ export function checkRunSpec(input: unknown): Result<DeepReadonly<import('./run-
     const issue = learning.skill(action.demands.skill, `$.definitions.actions[${index}].demands.skill`);
     if (issue) return issue;
   }
-  for (const method of spec.definitions.methods)
+  const combinations = new Set<string>();
+  for (const method of spec.definitions.methods) {
     if (!actions.has(method.action))
       return fail('unknown-id', '$.definitions.methods', 'method names an undeclared action');
+    if (method.id.length > 96 || method.action.length > 96 || !validMethodConditions(method.conditions, true))
+      return fail(
+        'invalid-schema',
+        '$.definitions.methods',
+        'Invalid teaching method or ambiguous conditions',
+      );
+    const signature = JSON.stringify([
+      method.action,
+      [...method.conditions].sort((a, b) => compareCodePoints(a.cue, b.cue)),
+    ]);
+    if (combinations.has(signature))
+      return fail('duplicate-id', '$.definitions.methods', 'Multiple names for one teaching method');
+    combinations.add(signature);
+  }
   for (const fact of spec.world.facts)
     if (fact.at > spec.start)
       return fail('invalid-admission', '$.world.facts', 'initial fact is future evidence');
@@ -626,8 +802,8 @@ export function checkRunSpec(input: unknown): Result<DeepReadonly<import('./run-
     );
   const days = new Map<number, (typeof calendar.days)[number]>();
   for (const day of calendar.days) {
-    if (day.fasting !== undefined || day.eid !== undefined)
-      return fail('invalid-admission', '$.definitions.calendar.days', FASTING_AND_EID_REJECTED);
+    const issue = observanceIssue(day, spec.definitions);
+    if (issue) return fail('invalid-admission', '$.definitions.calendar.days', issue);
     const elapsed = day.start - calendar.epoch.simulationAt;
     if (
       !Number.isSafeInteger(day.dayIndex) ||

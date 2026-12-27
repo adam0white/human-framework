@@ -4,7 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 vi.mock('node:fs', () => ({
-  readFileSync: vi.fn(() => '{"version":"2.10.0"}'),
+  readFileSync: vi.fn((path: string) =>
+    path.endsWith('.node-version') ? process.versions.node : '{"version":"2.10.0"}',
+  ),
   writeFileSync: vi.fn(),
   mkdtempSync: vi.fn(() => '/tmp/hf-deploy-mock'),
   rmSync: vi.fn(),
@@ -59,6 +61,7 @@ beforeEach(() => {
   vi.stubGlobal(
     'fetch',
     vi.fn().mockResolvedValue({
+      ok: true,
       headers: new Headers({ 'x-frame-options': 'DENY' }),
       json: async () => ({ commit }),
     }),
@@ -102,6 +105,7 @@ describe('deploy CI gate', () => {
     expect(calls()).toContainEqual(['pnpm', ['exec', 'cf', 'deploy', '--prebuilt', '--mode', 'production']]);
     expect(writeFileSync).toHaveBeenCalled();
     expect(fetch).toHaveBeenCalledWith('https://human.adamwhite.work/release.json', {
+      signal: expect.any(AbortSignal),
       cache: 'no-store',
     });
   });
@@ -125,7 +129,7 @@ describe('deploy CI gate', () => {
   it('fails when the live site lost its header policy', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn().mockResolvedValue({ headers: new Headers(), json: async () => ({ commit }) }),
+      vi.fn().mockResolvedValue({ ok: true, headers: new Headers(), json: async () => ({ commit }) }),
     );
     await expect(run()).rejects.toThrow('_headers policy');
   });
@@ -200,7 +204,7 @@ describe('deploy CI gate', () => {
     workflows = [[workflow({ status: 'in_progress', conclusion: null })]];
     responses = [[check({ status: 'in_progress', conclusion: null })]];
     const result = run('--full-check', '--dry-run');
-    await vi.advanceTimersByTimeAsync(15 * 60_000);
+    await vi.advanceTimersByTimeAsync(30 * 60_000);
     await result;
     expect(calls()).toContainEqual(['npm', ['run', 'check']]);
   });
@@ -237,3 +241,18 @@ describe('deploy CI gate', () => {
     expect(mkdtempSync).not.toHaveBeenCalled();
   });
 });
+
+it.each(['failure', 'cancelled', 'absent', 'offline'])(
+  'never uploads with --full-check after %s CI',
+  async (result) => {
+    workflows =
+      result === 'absent'
+        ? [[]]
+        : result === 'offline'
+          ? [new Error('offline')]
+          : [[workflow({ conclusion: result })]];
+    await expect(run('--full-check')).rejects.toThrow('Cannot deploy without successful CI');
+    expect(mkdtempSync).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+  },
+);

@@ -1,3 +1,5 @@
+import { readExperience } from './experience/experience.ts';
+import { imagineScenes, lifeStory } from './experience/reflection.ts';
 /** SCOPE: detached current reads. Subjective views use only the observer's own
  * stores. Unknown other-person facts stay unknown. Host-only current reuses the
  * exported duplicate-journal window, without accepted-history packing or hashes.
@@ -10,6 +12,7 @@ import { sigmoid } from './core/index.ts';
 import { outwardSigns, selfReport } from './impression.ts';
 import { projectPortablePerson } from './portable-person.ts';
 import { practiceAt } from './promptings/promptings.ts';
+import { qalbReading } from './qalb.ts';
 import { exportRun } from './run.ts';
 import { PORTABLE_ADMISSION_REJECTED } from './run-admission.ts';
 import { archiveSnapshot, CUT_HISTORY } from './run-archive.ts';
@@ -24,6 +27,8 @@ import { personEntry } from './run-state.ts';
 import { validateData } from './run-validation.ts';
 import { projectEvents } from './run-view.ts';
 import { skillLevel } from './skills/skills.ts';
+import { reserveOf } from './social/impressions.ts';
+import { deceasedIds, reputation, reputationVocabulary } from './social/social.ts';
 import { adviceWeight, standingAdvice } from './will/will.ts';
 
 function fail(
@@ -42,6 +47,14 @@ export function inspectCurrentRun(
   const q = admitted.value;
   if (q.select.includes('current') && q.perspective.kind !== 'host')
     return fail('$.select', 'current requires privileged host perspective');
+  if (q.select.includes('qalb') && q.perspective.kind !== 'host')
+    return fail('$.select', 'qalb requires privileged host perspective');
+  if (q.select.includes('community') && q.perspective.kind !== 'host')
+    return fail('$.select', 'community requires privileged host perspective');
+  if ((q.select.includes('lifeStory') || q.select.includes('imagination')) && q.perspective.kind !== 'host')
+    return fail('$.select', 'Reflection requires privileged host perspective');
+  if (q.select.includes('experience') && q.perspective.kind !== 'host')
+    return fail('$.select', 'experience requires privileged host perspective');
   if (q.select.includes('control') && q.perspective.kind !== 'host')
     return fail('$.select', 'control requires privileged host perspective');
   const record = readKernel(run),
@@ -97,6 +110,7 @@ export function inspectCurrentRun(
         record.spec.definitions.lexicon,
         record.spec.seed,
         state.receipts.communications,
+        state.events,
       )
     : [];
   let eventPeople: Map<T.Id, T.PersonId | undefined> | undefined;
@@ -161,6 +175,12 @@ export function inspectCurrentRun(
       ...item,
       effectiveWeight: adviceWeight(item, state.at),
     }));
+  const community = q.select.includes('community')
+    ? {
+        actors: Object.values(state.people),
+        traits: reputationVocabulary(record.spec.definitions.reputationTraits),
+      }
+    : undefined;
   const people: T.DeepReadonly<T.PersonView>[] = [];
   for (const id of q.people) {
     const actor = state.people[id];
@@ -169,6 +189,37 @@ export function inspectCurrentRun(
       const parts: T.DeepReadonly<T.SelectedPart<T.HostParts>>[] = [];
       for (const select of q.select)
         switch (select) {
+          case 'community':
+            if (community)
+              parts.push({
+                select,
+                value: {
+                  reputation: reputation(community.actors, id, community.traits),
+                  losses: deceasedIds(actor),
+                  reserve: {
+                    fatigue: reserveOf(actor, 'fatigue'),
+                    pain: reserveOf(actor, 'pain'),
+                    fear: reserveOf(actor, 'fear'),
+                    mood: reserveOf(actor, 'mood'),
+                  },
+                },
+              });
+            break;
+          case 'qalb':
+            parts.push({
+              select,
+              value: qalbReading(actor, record.spec.definitions.norms, record.spec.definitions.lexicon),
+            });
+            break;
+          case 'lifeStory':
+            parts.push({ select, value: lifeStory(actor) });
+            break;
+          case 'imagination':
+            parts.push({ select, value: imagineScenes(actor, state.at) });
+            break;
+          case 'experience':
+            parts.push({ select, value: readExperience(actor.experience, state.at) });
+            break;
           case 'control':
             parts.push({
               select,
@@ -274,6 +325,7 @@ export function inspectCurrentRun(
                   game: record.spec.host.id,
                   engine: RUN_ENGINE.package.split('@').at(-1) ?? '',
                   person: actor,
+                  skillDefinitions: record.spec.definitions.skills,
                   previous: initial?.portable?.person,
                   history: [],
                   calendar: {

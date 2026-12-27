@@ -6,6 +6,8 @@ Tiers as in [prayer-times-sources.md](prayer-times-sources.md): revealed / trans
 
 **Quote caveats.** sunnah.com returned HTTP 403 to every fetch, so no hadith was checked on sunnah.com. Hadith numbers come from sunnah.com search-result titles and from substitute sites (ihadis.com, tohed.com, hadithunlocked.com), named as such. The fetch tool runs pages through a summarizer, so "quotes" are mostly close paraphrases; long or Turkish quotations are the tool's extraction, not checked against the page. Ibn Abidin page numbers come from secondary pages, not from Radd al-Muhtar itself. The 2026 fitre announcement was re-fetched on 2026-10-04 (also through a summarising fetch).
 
+<a id="eid-prayer"></a>
+
 ## 1. The Eid al-Fitr prayer
 
 | Claim | Tier | Source | Wording / notes |
@@ -31,6 +33,8 @@ Tiers as in [prayer-times-sources.md](prayer-times-sources.md): revealed / trans
 **Where the window's start comes from.** TDV says the Eid prayer begins once the sunrise kerahat has passed, but gives no minutes. The Diyanet Board's mekruh-times page (re-checked 2026-10-04; [prayer-times-sources.md](prayer-times-sources.md) §3) sets the sunrise kerahat at 40-50 minutes; other fatwa sites give about 20. The researcher of the prayer-times pass found no source on "kerahat before the Eid prayer" as such; the two halves above come from two different pages, and joining them is this note's step, not a source's. The 2026 Diyanet times in the press (about 07:23-07:45 on 20 March) are consistent with sunrise plus a kerahat margin, but sunrise was not retrieved, so that is not checked.
 
 Not found: a Diyanet İlmihal passage or Kurul page on bayram namazı that could be read directly. A Diyanet statement at diyanet.gov.tr/es-es/Institucional/Detalle/29560 failed with a parse error.
+
+<a id="2"></a>
 
 ## 2. Zakat al-fitr (fitre, fıtır sadakası)
 

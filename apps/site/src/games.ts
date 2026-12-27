@@ -24,6 +24,7 @@ export type Game = {
   /** A note shown on the public game list. Lab-only status stays in labNote. */
   publicNote?: string;
   labNote?: string;
+  tryThis?: string;
 };
 
 /** Names of the HF faculties, with one line each. Games cite these names. */
@@ -48,6 +49,7 @@ export const FACULTIES: [string, string][] = [
 export const GAMES: Game[] = [
   {
     id: 'murmur',
+    tryThis: 'Try giving the same advice twice. Listen for what Dilan remembers that evening.',
     rank: 1,
     status: 'active',
     name: 'The Two Voices',
@@ -57,6 +59,7 @@ export const GAMES: Game[] = [
   },
   {
     id: 'stairwell',
+    tryThis: 'Tell one neighbour something you heard upstairs. Who else hears it by tomorrow?',
     rank: 2,
     status: 'active',
     name: 'The Stairwell',
@@ -66,6 +69,7 @@ export const GAMES: Game[] = [
   },
   {
     id: 'pass',
+    tryThis: 'Give the same job to two cooks. Compare their reasons for taking it or refusing.',
     rank: 3,
     status: 'active',
     name: 'The Pass',

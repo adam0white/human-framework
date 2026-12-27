@@ -4,7 +4,8 @@
  * Unsupported active work refuses admission; no recovery or settlement is implied.
  */
 
-import { canonicalJson } from './run-canonical.ts';
+import { type ExperienceState, experienceIssue } from './experience/experience.ts';
+import { canonicalJson, compareCodePoints } from './run-canonical.ts';
 import type * as T from './run-schema.ts';
 import { validateData } from './run-validation.ts';
 
@@ -13,6 +14,10 @@ export type PortableCalendar = {
   norms: T.DeepReadonly<readonly T.SourcedNorm[]>;
 };
 export type PortableRetainedState = {
+  /** Required for HF5 sources. Older sources did not record this evidence. */
+  experience?: ExperienceState;
+  /** An aptitude or a certificate can precede the first lesson. Only learned carries a level. */
+  skills?: readonly { id: T.Id; domain: T.LearningDomain; learned?: T.Skill; aptitude?: number }[];
   at: T.Time;
   bornAt: T.Time;
   sex: T.LifeCourse['sex'];
@@ -26,7 +31,7 @@ export type PortableAdmission = {
   mapping: {
     offsetMs: number;
     references: readonly {
-      kind: 'action' | 'entity' | 'source' | 'norm' | 'proposition';
+      kind: 'action' | 'entity' | 'source' | 'norm' | 'proposition' | 'skill';
       source: string;
       target: string;
     }[];
@@ -119,7 +124,7 @@ function token(v: unknown): string {
   return v;
 }
 function engine(v: unknown): string {
-  if (typeof v !== 'string' || !/^(?:2\.(?:21|23)\.0|[34]\.\d+\.\d+)$/.test(v)) fail();
+  if (typeof v !== 'string' || !/^(?:2\.(?:21|23)\.0|[345]\.\d+\.\d+)$/.test(v)) fail();
   return v;
 }
 export function validatePortablePerson(input: unknown): PortablePerson {
@@ -142,8 +147,27 @@ export function validatePortablePerson(input: unknown): PortablePerson {
   const source = object(p.source);
   keys(source, ['game', 'engine', 'personId']);
   token(source.game);
-  token(source.personId);
-  engine(source.engine);
+  const personId = token(source.personId);
+  const edition = engine(source.engine);
+  if (p.version === 2) {
+    const retained = p.retained as PortableRetainedState;
+    if (edition.startsWith('5.') !== (retained.experience !== undefined)) fail();
+    if (edition.startsWith('5.') !== (retained.skills !== undefined)) fail();
+    if (retained.experience && experienceIssue(retained.experience, retained.at, personId, retained.memory))
+      fail();
+    const seen = new Set<string>();
+    const credentials = new Set(retained.experience?.credentials.map((q) => q.skill));
+    for (const { id, learned, aptitude } of retained.skills ?? []) {
+      if (seen.has(id) || (!learned && aptitude === undefined && !credentials.has(id))) fail();
+      seen.add(id);
+      if (aptitude !== undefined) number(aptitude, 0.25, 4);
+      if (
+        learned &&
+        (learned.lastPracticed > retained.at || !Number.isSafeInteger(retained.at - learned.lastPracticed))
+      )
+        fail();
+    }
+  }
   const state = object(p.state);
   keys(state, ['traits', 'values', 'body', 'mood']);
   units(state.traits, TRAITS);
@@ -246,6 +270,29 @@ function quiet(person: Data, modern: boolean, retained = false): void {
 function bodyDepletion(b: Data): number {
   return b.depletion === undefined ? 0 : number(b.depletion);
 }
+/** Preserve the stored practice anchors. The source host supplies domains
+ * because they live in the definitions outside the actor. */
+function retainedSkills(person: Data, definitions: T.DeepReadonly<readonly T.SkillDefinition[]>) {
+  const levels = object(person.skills);
+  const aptitudes = object(object(person.family).aptitudes);
+  const domains = new Map(definitions.map((q) => [q.id, q.domain]));
+  if (domains.size !== definitions.length) fail();
+  const ids = new Set([...Object.keys(levels), ...Object.keys(aptitudes)]);
+  for (const row of array(object(person.experience).credentials)) {
+    const id = object(row).skill;
+    if (typeof id === 'string' && domains.has(id)) ids.add(id);
+  }
+  return [...ids].sort(compareCodePoints).map((id) => {
+    const domain = domains.get(id);
+    if (!domain) fail();
+    return {
+      id,
+      domain,
+      ...(Object.hasOwn(levels, id) ? { learned: levels[id] } : {}),
+      ...(Object.hasOwn(aptitudes, id) ? { aptitude: aptitudes[id] } : {}),
+    };
+  });
+}
 /** Legacy 2.21/2.23/3.x source clocks are minutes. This explicit projection
  * converts semantic times, never scheduler continuations or RNG. Missing optional
  * legacy stores mean empty stores; missing held-norm provenance requires a caller
@@ -257,8 +304,9 @@ function retainedState(
   sourceEngine: string,
   normProvenance?: Record<string, T.NormProvenance>,
   legacyCatalogue?: readonly unknown[],
+  skillDefinitions: T.DeepReadonly<readonly T.SkillDefinition[]> = [],
 ): PortableRetainedState {
-  const modern = sourceEngine.startsWith('4.');
+  const modern = /^[45]\./.test(sourceEngine);
   const memory = structuredClone(object(person.memory));
   const agenda = object(person.agenda);
   if (!modern) {
@@ -268,6 +316,12 @@ function retainedState(
   }
   const heldNorms = structuredClone(array(object(person.conscience).norms));
   const retained = {
+    ...(sourceEngine.startsWith('5.')
+      ? {
+          experience: structuredClone(person.experience),
+          skills: retainedSkills(person, skillDefinitions),
+        }
+      : {}),
     at: person.now,
     bornAt: object(person.life).bornAt,
     sex: object(person.life).sex,
@@ -363,12 +417,14 @@ export function projectPortablePerson(input: {
   history: string[];
   previous?: T.DeepReadonly<PortablePerson>;
   calendar?: PortableCalendar;
+  /** HF5 retained projections need the source definitions of every held skill and aptitude. */
+  skillDefinitions?: T.DeepReadonly<readonly T.SkillDefinition[]>;
   legacyNormProvenance?: Record<string, T.NormProvenance>;
   legacyNormCatalogue?: readonly unknown[];
 }): PortablePerson {
   const p = object(input.person);
   if (p.engine !== undefined && p.engine !== input.engine) fail();
-  quiet(p, engine(input.engine).startsWith('4.'), input.calendar !== undefined);
+  quiet(p, /^[45]\./.test(engine(input.engine)), input.calendar !== undefined);
   const b = object(p.body),
     affect = object(p.affect);
   const prior = input.previous === undefined ? undefined : validatePortablePerson(input.previous);
@@ -377,7 +433,14 @@ export function projectPortablePerson(input: {
   const retained =
     input.calendar === undefined
       ? undefined
-      : retainedState(p, input.calendar, input.engine, input.legacyNormProvenance, input.legacyNormCatalogue);
+      : retainedState(
+          p,
+          input.calendar,
+          input.engine,
+          input.legacyNormProvenance,
+          input.legacyNormCatalogue,
+          input.skillDefinitions,
+        );
   const entries = [
     ...(prior?.history ?? []),
     ...input.history.map((summary) => ({ game: input.game, summary })),
@@ -397,7 +460,7 @@ export function projectPortablePerson(input: {
         BODY.map((k) => [
           k,
           k === 'sleepDebtHours'
-            ? input.engine.startsWith('4.')
+            ? /^[45]\./.test(input.engine)
               ? b.sleepDebtHours
               : (b.sleepDebt ?? 0)
             : k === 'sleepPressure'
@@ -411,7 +474,7 @@ export function projectPortablePerson(input: {
     omittedHistory: (prior?.omittedHistory ?? 0) + Math.max(0, entries.length - 16),
   });
 }
-/** One admission into an authored HF4 opening or a fresh HF3 person. The host
+/** One admission into an authored HF4 or HF5 opening or a fresh HF3 person. The host
  * keeps the complete validated passport in its replay input, including history.
  * The receiving host owns local roles, biographies and clock/RNG construction.
  */

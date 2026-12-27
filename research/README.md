@@ -4,6 +4,8 @@ Source records behind HF's norms, formulas and decisions. Code doc comments, `No
 
 ## Decisions
 
+[Provenance index](provenance.md) connects the scheduling decisions, source records, engine functions and controls.
+
 - [decisions.md](decisions.md): contested religious points, decided on the user's direction (most common position overall, post-sectarian, pragmatic). Code cites it.
 
 ## Faith and norm sources

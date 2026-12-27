@@ -2,10 +2,10 @@
  * Portable admission and two-parent construction prepare distinct validated owner
  * inputs upstream. This helper does not infer genetics, norms, kin or memories.
  */
-import { prayerWindows } from './agenda/prayer.ts';
-import { DEFAULT_NORMS } from './conscience/catalog.ts';
+import { usesSources, worshipWindows } from './agenda/calendar.ts';
 import { cloneData } from './core/clone.ts';
-import { canonicalJson, hashCanonical } from './run-canonical.ts';
+import { newExperience } from './experience/experience.ts';
+import { hashCanonical } from './run-canonical.ts';
 import type * as T from './run-schema.ts';
 import { actorStream } from './run-state.ts';
 
@@ -119,6 +119,7 @@ export function constructAuthoredActor(
   const ambient = owners.environment.initialize(context);
   const random = actorStream(runSeed, spec.id);
   const actor: T.ActorState = {
+    experience: newExperience(context.at),
     id: spec.id,
     name: spec.identity.name,
     now: context.at,
@@ -286,31 +287,26 @@ export function installPrayerCalendar(
   at: T.Time,
 ): void {
   const actor = built.actor;
-  if (
-    !actor.conscience.norms.some(
-      (norm) => norm.normId === 'salah' && ['obligatory', 'recommended'].includes(norm.standing),
-    ) ||
-    !definitions.calendar.days.some((day) => day.prayers)
-  )
-    return;
-  const sourced = DEFAULT_NORMS.find((norm) => norm.id === 'salah');
-  const norm = definitions.norms.find((item) => item.id === 'salah');
-  if (
-    !sourced ||
-    !norm ||
-    canonicalJson(norm.provenance) !== canonicalJson(sourced.provenance) ||
-    !sourced.sources.every((source) =>
-      norm.sources.some((item) => canonicalJson(item) === canonicalJson(source)),
-    )
-  )
-    throw new RangeError('Daily prayer calendar requires the sourced salah definition');
-  if (!definitions.actions.some((action) => action.id === 'pray'))
-    throw new RangeError('Daily prayer calendar requires the pray action');
-  for (const day of definitions.calendar.days)
-    for (const duty of prayerWindows(day)) {
+  const held = new Set(
+    actor.conscience.norms
+      .filter((n) => n.standing === 'obligatory' || n.standing === 'recommended')
+      .map((n) => n.normId),
+  );
+  const days = definitions.calendar.days;
+  const daily = held.has('salah') && days.some((d) => d.prayers);
+  if (!daily && !held.has('eid-prayer') && !held.has('sawm-ramadan')) return;
+  if (daily) {
+    if (!usesSources(definitions, 'salah'))
+      throw new RangeError('Daily prayer calendar requires the sourced salah definition');
+    if (!definitions.actions.some((action) => action.id === 'pray'))
+      throw new RangeError('Daily prayer calendar requires the pray action');
+  }
+  for (const day of days)
+    for (const duty of worshipWindows(day)) {
+      if (!duty.normId || !held.has(duty.normId)) continue;
       if (duty.until <= at || actor.agenda.owed.some((owed) => owed.ofId === duty.id)) continue;
       const named = actor.agenda.commitments.find((existing) => existing.id === duty.id);
-      if (named && (named.kind !== 'worship' || named.normId !== duty.normId))
+      if (named && (named.kind !== duty.kind || named.normId !== duty.normId))
         throw new RangeError('Prayer calendar commitment ID conflicts with an existing commitment');
       // Portable admission already mapped a retained duty's clock. Keep that
       // window authoritative even when the receiving calendar uses other times.
@@ -318,7 +314,7 @@ export function installPrayerCalendar(
         named ||
         actor.agenda.commitments.some(
           (existing) =>
-            existing.kind === 'worship' &&
+            existing.kind === duty.kind &&
             existing.normId === duty.normId &&
             existing.from === duty.from &&
             existing.until === duty.until,

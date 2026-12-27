@@ -1,16 +1,20 @@
 import { cloneData } from '../core/clone.ts';
+import { sameTask } from '../core/task.ts';
 import type {
   ActorState,
   BodyReadout,
+  ChoiceBoundary,
   Command,
   Commitment,
   Considered,
+  DeepReadonly,
   EffectiveParameters,
   EntityId,
   EventData,
   Offer,
   Payloads,
   PerceptData,
+  RankedChoice,
   RefusalKind,
   Signed,
   StandingAdvice,
@@ -186,6 +190,7 @@ export const WILL_DEFAULTS = {
   commandTrustPerHour: 0.02,
 };
 interface WillContext {
+  recorder?: import('../run-schema.ts').ChoiceRecorder;
   frame: import('../run-schema.ts').FrameContext;
   now: Time;
   affordances: readonly Offer[];
@@ -327,7 +332,7 @@ const finite = (x: number | undefined): boolean => x === undefined || Number.isF
 function wellFormed(aff: Offer): boolean {
   if (!Number.isFinite(aff.demands.effort) || !Number.isFinite(aff.durationMs) || !finite(aff.demands.focus))
     return false;
-  if (!finite(aff.expected.material)) return false;
+  if (!finite(aff.expected.material) || !finite(aff.expected.forgonePerHour)) return false;
   for (const v of Object.values(aff.expected.needs)) if (!finite(v)) return false;
   if (
     aff.expected.risk &&
@@ -381,10 +386,10 @@ const stretchStart = (c: Commitment): Time => c.from + WILL_DEFAULTS.omissionFra
  */
 function keepsDuty(p: WillActor, c: Commitment, aff: Offer, now: Time): boolean {
   if (now <= c.until) {
-    const start = p.activity?.offer.id === aff.id ? p.activity.startedAt : now;
+    const start = p.activity !== null && sameTask(p.activity.offer, aff) ? p.activity.startedAt : now;
     return spanMeetsWindow(c, start, now + Math.max(0, aff.durationMs)) && servesCommitment(c, aff);
   }
-  return p.activity?.offer.id === aff.id && isUnderWay(p, c, now);
+  return p.activity !== null && sameTask(p.activity.offer, aff) && isUnderWay(p, c, now);
 }
 /**
  * Pending commitments protected by the omission rule right now: linked to a held obligatory norm with conviction
@@ -432,7 +437,7 @@ function dutyReviewAt(
   now: Time,
   endsAt: Time,
 ): Time | undefined {
-  const start = p.activity?.offer.id === aff.id ? p.activity.startedAt : now;
+  const start = p.activity !== null && sameTask(p.activity.offer, aff) ? p.activity.startedAt : now;
   let best: Time | undefined;
   for (const c of p.agenda.commitments) {
     if (c.kind === 'abstain' || c.exempt !== undefined || !protectedDuty(p, c)) continue;
@@ -502,6 +507,25 @@ function vetoFor(
     for (const [c, need] of Object.entries(aff.demands.requires) as [keyof typeof caps, number][])
       if (caps[c] < need) return { kind: 'cannot', reason: `capacity:${c}` };
   }
+  if (aff.contact) {
+    const start = p.activity !== null && sameTask(p.activity.offer, aff) ? p.activity.startedAt : ctx.now;
+    const end = start + aff.durationMs;
+    if (
+      start < aff.contact.from ||
+      start >= aff.contact.until ||
+      !Number.isSafeInteger(end) ||
+      end > aff.contact.until
+    )
+      return { kind: 'cannot', reason: 'contact' };
+  }
+  const permit = aff.requiresCredential;
+  if (
+    permit &&
+    !p.experience.credentials.some(
+      (q) => q.skill === permit.skill && q.issuer === permit.issuer && q.until > ctx.now,
+    )
+  )
+    return { kind: 'cannot', reason: 'credential' };
   // A joint activity lends the partner's support, so the skill veto allows a wider gap.
   const support =
     aff.tags?.includes('joint') && (aff.participants?.length ?? 0) > 0 ? W.jointSkillSupport : 0;
@@ -648,12 +672,20 @@ function evaluate(
   const suggestions = cmd ? given.filter((s) => s.voiceId !== cmd.voiceId) : given;
   const prepared = prepareVetoes(p, input, ctx, suggestions);
   const { considered, affById } = prepared;
-  const selection = selectOption(
-    p,
-    considered,
-    ctx,
-    considered.some((c) => !c.vetoed) ? draw?.() : undefined,
-  );
+  const uniform = considered.some((c) => !c.vetoed) ? draw?.() : undefined;
+  const selection = selectOption(p, considered, ctx, uniform);
+  if (ctx.recorder)
+    ctx.recorder.selection = {
+      vetoes: considered.flatMap((c) => (c.vetoed ? [{ id: c.affordanceId, ...c.vetoed }] : [])),
+      temperature: p.will.temperature,
+      draw: uniform ?? null,
+      ranked: selection.ranked.map((c) => ({
+        id: c.affordanceId,
+        score: selection.score(c),
+        inertia: selection.inertia(c),
+      })),
+      proposed: selection.winner?.affordanceId ?? null,
+    };
   const ev: Evaluation = {
     chosenId: selection.winner?.affordanceId ?? null,
     considered,
@@ -749,6 +781,7 @@ interface Selection {
   ranked: readonly Considered[];
   /** Inertia-adjusted score; target ranking still uses raw utility. */
   score: (c: Considered) => number;
+  inertia: (c: Considered) => number;
 }
 /** Select once using the supplied draw; prediction passes no draw and stays deterministic. */
 function selectOption(
@@ -761,17 +794,31 @@ function selectOption(
   // Selection: inertia for the current activity, then argmax or softmax.
   const live = considered.filter((c) => !c.vetoed);
   const current = p.activity;
-  const score = (c: Considered): number => {
-    if (!current || c.affordanceId !== current.offer.id || ctx.reconsider) return safeUtility(c.utility);
+  let bonus = 0;
+  if (current && !ctx.reconsider && ctx.affordances.some((offer) => sameTask(current.offer, offer))) {
     const span = Math.max(1, current.endsAt - current.startedAt);
     const remaining = clamp01((current.endsAt - ctx.now) / span);
-    return c.utility + p.will.switchMargin * (W.inertiaFloor + (1 - W.inertiaFloor) * remaining);
-  };
+    bonus = p.will.switchMargin * (W.inertiaFloor + (1 - W.inertiaFloor) * remaining);
+  }
+  return selectLive(live, p.will.temperature, draw, (c) =>
+    current && c.affordanceId === current.offer.id ? bonus : 0,
+  );
+}
+
+// Both the live choice and private scoring experiments keep the same
+// tie-break, softmax order, arithmetic and optional activity bonus.
+function selectLive(
+  live: readonly Considered[],
+  temperature: number,
+  draw: number | undefined,
+  inertia: (c: Considered) => number,
+): Selection {
+  const score = (c: Considered): number => safeUtility(c.utility) + inertia(c);
   const ranked = [...live].sort((a, b) => score(b) - score(a) || byUtilityThenId(a, b));
   let winner = ranked[0];
-  if (winner && p.will.temperature > 0 && draw !== undefined && ranked.length > 1) {
+  if (winner && temperature > 0 && draw !== undefined && ranked.length > 1) {
     const top = score(winner);
-    const weights = ranked.map((c) => dexp((score(c) - top) / p.will.temperature));
+    const weights = ranked.map((c) => dexp((score(c) - top) / temperature));
     let total = 0;
     for (const w of weights) total += w;
     let r = draw * total;
@@ -783,7 +830,45 @@ function selectOption(
       }
     }
   }
-  return { winner, ranked, score };
+  return { winner, ranked, score, inertia };
+}
+/**
+ * Scope: a paired score calculation before arbitration. Freeze eligibility,
+ * appraisal, other inputs and the actual draw. Strip a named contribution
+ * from all options, including repeated terms. No RNG or state mutation.
+ */
+export function scoreWithout(
+  boundary: DeepReadonly<ChoiceBoundary>,
+  sources: ReadonlySet<string>,
+  removeInertia: boolean,
+): RankedChoice {
+  const { selection } = boundary;
+  const bonuses = new Map(selection.ranked.map((r) => [r.id, r.inertia]));
+  const candidates: Considered[] = [];
+  for (const c of boundary.decision.considered) {
+    if (!bonuses.has(c.affordanceId)) continue;
+    const terms = c.terms.filter((t) => !sources.has(t.source)).map((t) => ({ ...t }));
+    candidates.push({
+      action: c.action,
+      affordanceId: c.affordanceId,
+      terms,
+      utility: round(terms.reduce((total, t) => total + t.value, 0)),
+    });
+  }
+  const result = selectLive(candidates, selection.temperature, selection.draw ?? undefined, (c) =>
+    removeInertia ? 0 : (bonuses.get(c.affordanceId) ?? 0),
+  );
+  return {
+    temperature: selection.temperature,
+    draw: selection.draw,
+    vetoes: selection.vetoes,
+    proposed: result.winner?.affordanceId ?? null,
+    ranked: result.ranked.map((c) => ({
+      id: c.affordanceId,
+      score: result.score(c),
+      inertia: result.inertia(c),
+    })),
+  };
 }
 /** Return true when a command holds and completes the evaluation ahead of all suggestions. */
 function arbitrateCommand(
@@ -954,6 +1039,7 @@ function judgeVoices(
             resolution('deferred', v.reason, {
               kind: 'notNow',
               commitmentId: v.omission,
+              ...(duty?.label?.trim() ? { commitmentLabel: duty.label } : {}),
               ...(winnerAff ? { insteadAffordanceId: winnerAff.id } : {}),
               counterOffer: {
                 affordanceId: suggested[0]?.affordanceId,
@@ -1269,7 +1355,15 @@ function resolveChoice(
   const list = asList(suggestion);
   const draw = p.will.temperature > 0 ? () => random(p.rng) : undefined;
   const ev = evaluate(p, considered, ctx, list, draw);
-  if (opts.quiet && (ev.chosenId === null || ev.chosenId === p.activity?.offer.id)) {
+  if (
+    opts.quiet &&
+    (ev.chosenId === null ||
+      (p.activity &&
+        sameTask(
+          p.activity.offer,
+          ctx.affordances.find((offer) => offer.id === ev.chosenId),
+        )))
+  ) {
     // A review that continues the running activity answers each received suggestion as 3.x answerNow did:
     // a refusal books that voice's side (counters, pressure, trust cost); anything else books nothing, and
     // there is no autonomy cost. A review that switches activity is a new choice and counts in full.
@@ -1596,7 +1690,7 @@ export const willOwner: import('../run-schema.ts').WillOwner = {
       advice: [],
     };
   },
-  decide(previous, context) {
+  decide(previous, context, recorder) {
     const state = cloneData(previous) as WillState;
     const cursor = {
       words: { ...context.rng.words },
@@ -1625,6 +1719,7 @@ export const willOwner: import('../run-schema.ts').WillOwner = {
         .map((n) => n.urgency),
     );
     const ctx: WillContext = {
+      recorder,
       frame: context as import('../run-schema.ts').FrameContext,
       now: context.at,
       affordances: context.offers.map((o) => cloneData(o)) as Offer[],

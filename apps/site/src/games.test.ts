@@ -72,6 +72,11 @@ describe('ranked games', () => {
     expect(html).toContain('<ol class="games" role="list">');
     expect(html.match(/<li value="\d+">/g)).toHaveLength(GAMES.length);
     expect(html).not.toContain('Frozen experiment');
-    for (const g of GAMES) expect(html).toContain(`href="${g.href}"`);
+    for (const g of GAMES) {
+      expect(html).toContain(`href="${g.href}"`);
+      expect(html).toContain(`<summary>About ${g.name}</summary>`);
+    }
+    expect(html).not.toContain('/games/?game=');
+    expect(html.match(/>Release record<\/a>/g)).toHaveLength(GAMES.length);
   });
 });

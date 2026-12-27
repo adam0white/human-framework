@@ -12,7 +12,7 @@ const priority: Record<Lane, number> = { prose: 0, fast: 1, delivery: 2, gated: 
 function fileLane(path: string): Lane {
   if (
     /^(packages\/human\/|\.github\/)/.test(path) ||
-    /^(package-lock\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.nvmrc|scripts\/(deploy|release|suite-lock|lane|lockfile-sync)\.ts|wrangler\.jsonc|cloudflare\.config\.ts|vite\.config\.ts|apps\/site\/public\/_headers|biome\.json)$/.test(
+    /^(package-lock\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.nvmrc|scripts\/(deploy|delivery|release|suite-lock|lane|lockfile-sync)\.ts|wrangler\.jsonc|cloudflare\.config\.ts|vite\.config\.ts|apps\/site\/public\/_headers|biome\.json)$/.test(
       path,
     ) ||
     /(?:^|\/)(package\.json|tsconfig[^/]*\.json|vitest[^/]*\.config\.ts|AGENTS\.md|CLAUDE\.md)$/.test(path) ||

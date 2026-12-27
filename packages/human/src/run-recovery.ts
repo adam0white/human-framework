@@ -8,14 +8,13 @@ import { cloneData } from './core/clone.ts';
 import { selectEventWording, wordingIssue } from './narrate/variants.ts';
 import { compareInputs, validKinScope } from './run-admission.ts';
 import {
-  archiveHashes,
   archiveSnapshot,
   checkArchiveEnvelope,
   checkReconstructedJournals,
   type ExpandedRunArchive,
   expandedArchive,
 } from './run-archive.ts';
-import { canonicalJson, hashCanonical } from './run-canonical.ts';
+import { canonicalJson, hashCanonical, equalData as same } from './run-canonical.ts';
 import { RUN_ENGINE } from './run-engine.ts';
 import { validateActor, validateRequestHash } from './run-integrity.ts';
 import * as kernel from './run-kernel.ts';
@@ -26,8 +25,6 @@ import type * as T from './run-schema.ts';
 import { constructionStream } from './run-state.ts';
 
 export type RecoveryOperations = Pick<T.RunOperations, 'createRun' | 'createPerson' | 'step' | 'exportRun'>;
-const same = (a: unknown, b: unknown): boolean =>
-  a === undefined || b === undefined ? a === b : canonicalJson(a) === canonicalJson(b);
 function reject(path: string, message: string): T.Result<never> {
   return { ok: false, error: { code: 'invalid-admission', path, message } };
 }
@@ -652,10 +649,12 @@ function admit(
 }> {
   const checked = checkArchiveEnvelope(input, RUN_ENGINE);
   if (!checked.ok) return checked;
-  const archive = cloneData(checked.value);
+  // Admission has already detached the carrier. Replay keeps it read-only
+  // and gives the constructors independent copies of their inputs.
+  const archive = checked.value;
   const parameters = buildParameters(archive.initial.spec.tuning);
   if (!parameters.ok) return parameters;
-  const spec: T.RunSpec = JSON.parse(canonicalJson(archive.initial.spec));
+  const spec = cloneData(archive.initial.spec) as T.RunSpec;
   const created = operations.createRun(spec);
   if (!created.ok) return created;
   const run = created.value;
@@ -665,8 +664,6 @@ function admit(
     if (admitted.value !== person.id)
       return reject('$.initial.people', 'constructor returned a different identity');
   }
-  if (archive.history.length === 0 && !same(expandedArchive(operations.exportRun(run)), archive))
-    return reject('$.current', 'unstarted current differs from admitted initial authoring');
   return { ok: true, value: { archive, opening: run, parameters: parameters.value } };
 }
 
@@ -683,6 +680,7 @@ export function executeAcceptedTransaction(
     until: transaction.until,
     inputs: cloneData(transaction.inputs),
     fidelity: cloneData(transaction.fidelity),
+    ...(transaction.passage ? { passage: cloneData(transaction.passage) } : {}),
   });
   if (!reached.ok) return reached;
   const current = readKernel(run).current;
@@ -732,50 +730,46 @@ export function validateReconstructedState(
   return validateCurrent(archive, parametersHash);
 }
 
-function reconstruct(input: unknown, operations: RecoveryOperations): T.Result<T.Run> {
-  const admitted = admit(input, operations);
-  if (!admitted.ok) return admitted;
-  const { archive, opening: run } = admitted.value;
-  const verifiedHistory: T.DeepReadonly<T.AcceptedTransaction>[] = [];
-  for (const [index, transaction] of archive.history.entries()) {
-    const path = `$.history[${index}]`;
-    const verified = executeAcceptedTransaction(run, transaction, operations, path);
-    if (!verified.ok) return verified;
-    verifiedHistory.push(verified.value);
-  }
-  const reached = expandedArchive(operations.exportRun(run));
-  const verifiedBody = { ...reached, history: verifiedHistory };
-  const verified = { ...verifiedBody, hashes: archiveHashes(verifiedBody) };
-  if (!same(verified, archive))
-    return reject('$.current', 'executed initial state, history or current archive differs');
-  // Validate complete executed journals before retaining only their archive window.
-  const expanded = { ...verified, current: readKernel(run).current };
-  const valid = validateReconstructedState(expanded, admitted.value.parameters.hash);
-  if (!valid.ok) return valid;
-  return {
-    ok: true,
-    value: same(reached, verified) ? run : kernel.restoreKernel(expanded, admitted.value.parameters),
-  };
-}
-
-export function restoreCurrentRun(input: unknown, operations: RecoveryOperations): T.Result<T.Run> {
-  return reconstruct(input, operations);
-}
 export function replayCurrentRun(
   input: unknown,
   operations: RecoveryOperations,
 ): T.Result<T.DeepReadonly<T.ReplayResult>> {
-  const restored = reconstruct(input, operations);
-  if (!restored.ok) return restored;
-  const archive = operations.exportRun(restored.value);
+  const admitted = admit(input, operations);
+  if (!admitted.ok) return admitted;
+  const { archive, opening: run } = admitted.value;
+  for (const [index, transaction] of archive.history.entries()) {
+    const path = `$.history[${index}]`;
+    const verified = executeAcceptedTransaction(run, transaction, operations, path);
+    if (!verified.ok) return verified;
+  }
+  // executeAcceptedTransaction retains each verified checkpoint on its
+  // executed history node. One export checks the full result, including
+  // unstarted runs, without rehashing a second copy of the same history.
+  const reached = expandedArchive(operations.exportRun(run));
+  if (!same(reached, archive))
+    return reject(
+      '$.current',
+      archive.history.length === 0
+        ? 'unstarted current differs from admitted initial authoring'
+        : 'executed initial state, history or current archive differs',
+    );
+  // Validate complete executed journals before retaining only their archive window.
+  const expanded = { ...reached, current: readKernel(run).current };
+  const valid = validateReconstructedState(expanded, admitted.value.parameters.hash);
+  if (!valid.ok) return valid;
   return {
     ok: true,
     value: Object.freeze({
-      run: restored.value,
+      run,
       verified: true,
-      fullHash: archive.hashes.full,
-      transactions: readKernel(restored.value).current.counters.nextTransaction - 1,
-      hostEdition: archive.host.edition,
+      fullHash: reached.hashes.full,
+      transactions: expanded.current.counters.nextTransaction - 1,
+      hostEdition: reached.host.edition,
     }),
   };
+}
+
+export function restoreCurrentRun(input: unknown, operations: RecoveryOperations): T.Result<T.Run> {
+  const replayed = replayCurrentRun(input, operations);
+  return replayed.ok ? { ok: true, value: replayed.value.run } : replayed;
 }

@@ -1,6 +1,7 @@
 /** SCOPE: one reached-frame scheduler for all run calls. Proposals never consume
  * randomness. Only a reached hazard commits its owning stream. */
 
+import { DAY } from './body/span.ts';
 import { cloneData } from './core/clone.ts';
 import { EngineLimitError } from './core/limit.ts';
 import { checkBatchEnvelope } from './run-admission.ts';
@@ -11,6 +12,7 @@ import {
   physiologyView,
   probePhysiology,
   probeRetained,
+  reachedHazardsQuiet,
 } from './run-advance.ts';
 import {
   canonicalJson,
@@ -23,6 +25,7 @@ import { Frame } from './run-dispatch.ts';
 import { validateActor } from './run-integrity.ts';
 import { commitTransaction, freezeData, RunLimitError, readKernel, stageTransaction } from './run-kernel.ts';
 import { OWNERS } from './run-owners.ts';
+import { checkPassage } from './run-passage.ts';
 import { compareScheduled, frameEntries, nextDailyAt, queuedInputs } from './run-scheduler.ts';
 import type * as T from './run-schema.ts';
 
@@ -37,6 +40,7 @@ export function stepWithParticipantIds(
   run: T.Run,
   participantIds: ReadonlySet<T.PersonId> | undefined,
   input: T.DeepReadonly<T.StepBatch>,
+  recorder?: T.ChoiceRecorder,
 ): T.Result<T.DeepReadonly<T.StepResult>> {
   const record = readKernel(run),
     initial = record.current;
@@ -49,6 +53,7 @@ export function stepWithParticipantIds(
       hostId: record.spec.host.id,
       sources: record.spec.definitions.sources,
       skills: record.spec.definitions.skills,
+      methods: record.spec.definitions.methods,
       people: initial.people,
       acceptedInputIds: record.inputIds,
       queued: initial.queue.flatMap((event) => (event.data.kind === 'input' ? [event.data.input] : [])),
@@ -58,9 +63,12 @@ export function stepWithParticipantIds(
     participantIds,
   );
   if (!admitted.ok) return admitted;
-  const batch = admitted.value,
-    stage = stageTransaction(run),
-    frame = new Frame(record, stage);
+  const batch = admitted.value;
+  const checked = checkPassage(initial, batch, record.spec.definitions.skills);
+  if (!checked.ok) return checked;
+  const passage = checked.value;
+  const stage = stageTransaction(run),
+    frame = new Frame(record, stage, recorder);
   // A batch that resolves pending requests continues the paused frame at its fidelity; a different one is refused.
   if (
     initial.pending.length &&
@@ -76,7 +84,11 @@ export function stepWithParticipantIds(
           'a batch that resolves pending requests keeps the paused fidelity; omit fidelity or repeat it',
       },
     };
-  const fidelity = initial.pending.length ? initial.cursor.fidelity : (batch.fidelity ?? { mode: 'fine' });
+  const fidelity: T.Fidelity = passage
+    ? { mode: 'daily', dayMs: DAY, anchor: passage.anchor }
+    : initial.pending.length
+      ? initial.cursor.fidelity
+      : (batch.fidelity ?? { mode: 'fine' });
   stage.current.cursor = { ...initial.cursor, fidelity };
   try {
     const texts = new Map<T.Id, string>();
@@ -110,9 +122,11 @@ export function stepWithParticipantIds(
           const actor = state.people[person];
           const continuation = state.continuations.find((item) => item.person === person);
           if (!actor || !continuation) throw new TypeError('Missing reached actor continuation');
+          if (reachedHazardsQuiet(actor, continuation, state.at, record.parameters.effective)) continue;
           const fidelity = state.cursor.fidelity;
           const key = [
             state.at,
+            passage !== undefined,
             fidelity.mode,
             fidelity.mode === 'daily' ? fidelity.anchor : null,
             ...Object.values(physiologyView(actor)),
@@ -129,6 +143,7 @@ export function stepWithParticipantIds(
             { [person]: frame.references(person) },
             { [person]: [hashCanonical('hf-run4/reached-hazard', person, state.at)] },
             OWNERS,
+            passage,
           );
           const reached = probe.boundaries.find(
             (boundary) => boundary.kind === 'hazard' && boundary.at === state.at,
@@ -185,14 +200,14 @@ export function stepWithParticipantIds(
             } else if (data.kind === 'owner-boundary' && data.owner === 'review')
               frame.review(data.person, frame.context(data.person, phase, [event.causalId]));
             else if (data.kind === 'owner-boundary' && data.owner === 'chronicle')
-              frame.closeDay(data.person, event.causalId);
+              frame.closeDay(data.person, event.causalId, !!passage);
             else if (data.kind === 'owner-boundary' && data.owner === 'will')
               frame.requestDecision(data.person, 'ordinary', event.causalId);
             else if (data.kind === 'hazard-boundary') {
               /* Revalidated from actual phase-two conditions below. */
             } else if (data.kind === 'calendar') {
               for (const id of Object.keys(stage.current.people).sort()) {
-                if (data.commitmentIds.length === 0) frame.closeDay(id, event.causalId);
+                if (data.commitmentIds.length === 0) frame.closeDay(id, event.causalId, !!passage);
                 frame.requestDecision(id, 'ordinary', event.causalId);
               }
             } else if (data.kind === 'routine-opportunity') {
@@ -243,7 +258,10 @@ export function stepWithParticipantIds(
           resolutionLane: stage.current.pending.map((request) => request.id),
         };
       }
-      if (stage.current.pending.length) break;
+      if (stage.current.pending.length) {
+        if (passage) throw new RangeError('World requests require ordinary time');
+        break;
+      }
       if (stage.current.queue.some((event) => event.at === stage.current.at)) continue;
       if (stage.current.at === batch.until) break;
       const allocations = Object.fromEntries(
@@ -274,6 +292,7 @@ export function stepWithParticipantIds(
           allocations,
           causes,
           OWNERS,
+          passage,
         );
       const retained = (until: T.Time) =>
         probeRetained(
@@ -301,18 +320,29 @@ export function stepWithParticipantIds(
       }
       // The retained owners' boundaries do not depend on how far a probe asks, so ask no further than
       // physiology reaches. When they reach as far, this is already the proposal to commit.
-      const asked = Math.min(to, physical.through);
+      let asked = Math.min(to, physical.through);
       let mental = retained(asked);
-      const reached = Math.min(asked, mental.through);
+      let reached = Math.min(asked, mental.through);
       // Keep the crossing from the original proposal: restaging to the crossing
       // can fit the final readout cell differently at its endpoint.
-      const bodyReviews = physical.boundaries.filter(
+      let bodyReviews = physical.boundaries.filter(
         (boundary) => boundary.kind === 'body-review' && boundary.at === reached,
       );
-      if (reached !== to) {
+      // Each shorter proposal may reveal an earlier boundary. Commit only a
+      // common endpoint. Exhaustion refuses the batch before the journal append.
+      for (let attempts = 0; reached < to; attempts++) {
+        if (attempts >= 64) throw new EngineLimitError('Owner span did not converge');
         to = reached;
         physical = physics(to);
-        if (reached !== asked) mental = retained(to);
+        const next = Math.min(to, physical.through);
+        if (next !== asked) mental = retained(next);
+        asked = next;
+        reached = Math.min(asked, mental.through);
+        if (reached < to) {
+          bodyReviews = physical.boundaries.filter(
+            (boundary) => boundary.kind === 'body-review' && boundary.at === reached,
+          );
+        }
       }
       const boundary = physical.boundaries.find(
         (boundary) => boundary.at === stage.current.at && boundary.kind === 'hazard',
@@ -379,6 +409,15 @@ export function stepWithParticipantIds(
           receipt.receipts,
           frame.context(receipt.person, 1, reachedCauses(receipt.person)),
         );
+      if (passage && (to - initial.at) % DAY === 0)
+        for (const [person, account] of passage.people) {
+          if (!account.practice || !stage.current.people[person]?.body.alive) continue;
+          frame.skills(
+            person,
+            { kind: 'recorded-practice', data: account.practice },
+            frame.context(person, 1, [hashCanonical('hf-run5/recorded-practice', person, to)]),
+          );
+        }
       for (const boundary of physical.boundaries)
         if (boundary.kind === 'hazard' && boundary.at === to)
           stage.current.queue = [
@@ -459,6 +498,7 @@ export function stepWithParticipantIds(
       until: batch.until,
       inputs: batch.inputs,
       fidelity,
+      ...(batch.passage ? { passage: batch.passage } : {}),
       reachedAt: state.at,
       cursor: state.cursor,
       boundary,

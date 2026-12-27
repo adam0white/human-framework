@@ -161,3 +161,41 @@ it('integrates live ambient mood with exact retained cells across extra read tar
   expect(split.continuation).toEqual(one.continuation);
   expect(one.continuation.moodOffsetConditionId).toBe(environment.id);
 });
+
+it('reappraisal leaves fear, loss and personal responsibility intact', () => {
+  const start = affectOwner.initialize(
+    { mood: { valence: 0, arousal: 0.3 }, regulation: 0.1, emotions: [] },
+    frame(),
+  ).state;
+  const style = { reframe: 1, appreciate: 1, evidence: 'self-report' };
+  const app = (event: Parameters<typeof appraiseWithTraits>[1], strategy?: typeof style) =>
+    appraiseWithTraits(start, event, traits, 'a', effective.builtins.AFFECT_DEFAULTS, strategy);
+  for (const event of [
+    { at: 0, kind: 'prospect' as const, desirability: -0.7, likelihood: 1, cause: 'prospect:fire' },
+    { at: 0, kind: 'event' as const, loss: true, desirability: -0.8, cause: 'event:bereavement' },
+    {
+      at: 0,
+      kind: 'deed' as const,
+      agentId: 'a',
+      targetId: 'b',
+      praiseworthiness: -0.6,
+      desirability: -0.5,
+      cause: 'deed:harm',
+    },
+  ]) {
+    expect(app(event).emotions.length).toBeGreaterThan(0);
+    expect(app(event, style)).toEqual(app(event));
+  }
+  const aid = {
+    at: 0,
+    kind: 'deed' as const,
+    agentId: 'b',
+    targetId: 'a',
+    praiseworthiness: 0.6,
+    desirability: 0.5,
+    cause: 'deed:help',
+  };
+  const grateful = app(aid, style).emotions[0];
+  expect(grateful).toMatchObject({ id: 'gratitude', targetId: 'b' });
+  expect(grateful?.intensity).toBeGreaterThan(app(aid).emotions[0]?.intensity ?? 1);
+});

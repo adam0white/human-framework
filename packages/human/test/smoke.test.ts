@@ -26,6 +26,27 @@ test('the public run contract has nine operations and archive identity matches t
       'restoreRunJournal',
       'exportRunCopy',
       'restoreRunCopy',
+      'verifyRunCopy',
+      'compareChoices',
+      'comparePlans',
+      'matchAppointments',
+      'compareRuns',
+      'dutyOutlook',
+      'probeChoice',
+      'traceRequest',
+      'inferBeliefs',
+      'inferProcedure',
+      'practiceConsensus',
+      'recollect',
+      'lifeStory',
+      'imagineScenes',
+      'speak',
+      'heardSpeech',
+      'negotiationAt',
+      'newExperience',
+      'readExperience',
+      'rememberExperience',
+      'experienceTerms',
       'trimRun',
       'hasFullHistory',
       'RUN_WIRE_VERSION',
@@ -35,6 +56,7 @@ test('the public run contract has nine operations and archive identity matches t
       'validatePortablePerson',
       'NARRATION_TEMPLATES',
       'NARRATION_FRAGMENTS',
+      'wordingIssue',
       'DEFAULT_NORMS',
     ].sort(),
   );
@@ -46,7 +68,7 @@ test('the public run contract has nine operations and archive identity matches t
   const run = need(api.createRun(exampleSpec()));
   const archive = api.exportRun(run);
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
-  expect(pkg.version).toMatch(/^4\./);
+  expect(pkg.version).toMatch(/^5\./);
   expect(archive.version).toBe(7);
   expect(archive.engine.package).toBe(`${pkg.name}@${pkg.version}`);
   expect(archive.engine.build).toMatch(/^[a-f0-9]{64}$/);

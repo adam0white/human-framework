@@ -13,6 +13,8 @@ How to read the tiers below (see [source-method.md](source-method.md)):
 
 **Quote caveat.** The pages reached the researcher through a summarising fetch tool. English "quotes" are close paraphrases of the page unless shown in quotation marks; Turkish in quotation marks is literal as the tool returned it. Check anything load-bearing against the page. Three Diyanet pages were re-fetched on 2026-10-04 during the write-up (marked "re-checked"); that re-check also went through a summarising fetch, so it confirms consistency, not verbatim text.
 
+<a id="five-windows"></a>
+
 ## 1. The five windows (Hanafi)
 
 | Window | Position | Tier | Source | Wording / notes |
@@ -29,6 +31,8 @@ How to read the tiers below (see [source-method.md](source-method.md)):
 
 **Other schools on Isha** (via [islamweb 357307](https://www.islamweb.net/en/fatwa/357307/ending-time-of-%E2%80%98ishaa%E2%80%99-prayer), not a Hanafi site, no texts named): Shafi'i preferred time ends at one third of the night, then a time of necessity to the second dawn; Maliki to the end of the first third, or until dawn (both forms from the tool's summary); Hanbali permissible to midnight, then necessity to the second dawn.
 
+<a id="twilight"></a>
+
 ## 2. Conflict: where Maghrib ends (red or white shafaq)
 
 Hanafi sources disagree. **No source read says which position is dominant.** Record this as disputed.
@@ -37,6 +41,8 @@ Hanafi sources disagree. **No source read says which position is dominant.** Rec
 - **Red (the Sahibayn, Abu Yusuf and Muhammad).** [islamqa fatwa-tt 134062](https://islamqa.org/hanafi/fatwa-tt/134062/salaah-timings-according-to-the-hanafi-madhab/) has Maghrib "until Ash Shafaq Al Ahmar" and calls this the preferred position for rulings (citing Durr al-Mukhtar with Ibn Abidin). The 43601 fatwa (Darul Uloom Karachi, per the tool) says Isha "can be performed after the disappearance of redness".
 
 **Engineering consequence:** the framework takes Maghrib-to-Isha boundaries from the host calendar. Neither position is encoded; a host that tabulates Isha has chosen one, and should say which.
+
+<a id="disliked-intervals"></a>
 
 ## 3. Disliked (makruh) times
 
@@ -72,6 +78,8 @@ Not found: TDV entries "Kerahat Vakitleri", "İşrâk" and "Temkin" (only "Vakit
 - Earlier observation (superseded): the framework's `prayerWindow` (packages/human/src/agenda/prayer.ts) runs each window to the next prayer, so Fajr runs to Dhuhr. The sources above (TDV, the Hanafi fatwa sites, and Diyanet's 7-minute sunrise temkin) put the end of Fajr at sunrise. Ending Fajr at Dhuhr is therefore a simplification that the sources contradict, and the window as coded also covers the sunrise kerahat.
 - Isha running to the next day's Fajr matches the Hanafi validity bound; the makruh-after-midnight distinction is not modelled.
 - Which kerahat length (Diyanet 40-50 min, or about 20 min elsewhere), which Asr (Diyanet's asr-ı evvel or Abu Hanifa's two lengths) and which shafaq a host uses are host choices to be labelled as such. The town scenario is set in Turkey, which makes Diyanet's conventions the natural default for it; that is an engineering choice, not a finding.
+
+<a id="begun-in-time"></a>
 
 ## 6. A prayer begun in its time (added 2026-10-04, Game 2 twelfth pass)
 

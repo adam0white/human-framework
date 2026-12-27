@@ -1,3 +1,4 @@
+import { sameTask } from '../core/task.ts';
 /** SCOPE: one always-present agenda; commitments, sourced make-up debt and temporal goals. */
 
 import { cloneData } from '../core/clone.ts';
@@ -169,10 +170,13 @@ const samePrayer = (a: Commitment, b: Commitment): boolean =>
     : a.from === b.from && a.until === b.until;
 /** Compare recurrence identity without changing agenda state. @internal */
 export const sameChain = (a: Commitment, b: Commitment): boolean =>
-  a.chain !== undefined && b.chain !== undefined ? a.kind === b.kind && a.chain === b.chain : sameShape(a, b);
+  a.chain !== undefined && b.chain !== undefined
+    ? a.kind === b.kind && a.chain === b.chain && a.sharedDutyId === b.sharedDutyId
+    : sameShape(a, b);
 const sameShape = (a: Commitment, b: Commitment): boolean =>
   a.kind === b.kind &&
   (a.violatedBy ?? []).join('|') === (b.violatedBy ?? []).join('|') &&
+  a.sharedDutyId === b.sharedDutyId &&
   a.normId === b.normId &&
   a.completion === b.completion &&
   a.targetId === b.targetId &&
@@ -184,9 +188,11 @@ const sameShape = (a: Commitment, b: Commitment): boolean =>
   a.actions.join('|') === b.actions.join('|');
 const hasSuccessor = (state: AgendaState, c: Commitment): boolean =>
   state.commitments.some((x) => x !== c && x.from > c.from && sameChain(x, c));
-/** Closed instances that carry their chain on: kept, broken, or released by an exemption (not by the other party). */
+/** Members still owe the next shift after coverage. A host release ends the chain. */
 const chainLink = (c: Commitment): boolean =>
-  c.status === 'kept' || c.status === 'broken' || (c.status === 'released' && c.exempt !== undefined);
+  c.status === 'kept' ||
+  c.status === 'broken' ||
+  (c.status === 'released' && (c.exempt !== undefined || c.coveredBy !== undefined));
 /**
  * Whether an activity that would keep `c` is under way at `now`: begun in time for it
  * (`beganInTime`), not yet ended, not sleep, and serving `c` (listed in `fulfills` or matching its action and
@@ -295,7 +301,41 @@ export const CARE_DEFAULTS = {
   /** Needs that a dependent cannot meet alone by default. */
   needs: ['food', 'water', 'sleep', 'relief', 'safety'] as NeedId[],
 };
-/** HF4 agenda owns every commitment/goal update and allocation. */
+// A shared window closes for everyone at the same instant. An in-flight act
+// finishing later cannot repair one party's already broken duty. Norms, debts,
+// promises and recurring private obligations keep their separate semantics.
+function validSharedDuty(c: import('../run-schema.ts').DeepReadonly<Commitment>): boolean {
+  if (c.coveredBy !== undefined && (c.status !== 'released' || c.sharedDutyId === undefined)) return false;
+  return (
+    c.sharedDutyId === undefined ||
+    (c.kind === 'duty' &&
+      c.completion === 'end' &&
+      c.actions.length > 0 &&
+      c.normId === undefined &&
+      c.makeUpOf === undefined &&
+      c.violatedBy === undefined &&
+      c.exemptWhen === undefined &&
+      c.exempt === undefined)
+  );
+}
+export function sameDuty(
+  a: import('../run-schema.ts').DeepReadonly<Commitment>,
+  b: import('../run-schema.ts').DeepReadonly<Commitment>,
+): boolean {
+  return (
+    a.sharedDutyId !== undefined &&
+    a.sharedDutyId === b.sharedDutyId &&
+    validSharedDuty(a) &&
+    validSharedDuty(b) &&
+    a.from === b.from &&
+    a.until === b.until &&
+    a.targetId === b.targetId &&
+    a.toId === b.toId &&
+    a.actions.length === b.actions.length &&
+    a.actions.every((action, i) => b.actions[i] === action)
+  );
+}
+/** Agenda owns every commitment/goal update and allocation. */
 export const agendaOwner: import('../run-schema.ts').AgendaOwner = {
   initialize(input, context) {
     const commitments = input.commitments.map((c) => ({
@@ -461,13 +501,24 @@ export const agendaOwner: import('../run-schema.ts').AgendaOwner = {
             state.goals.some((g) => g.id === c.id)
           )
             throw new RangeError('Duplicate commitment');
+          if (
+            !validSharedDuty(c) ||
+            (c.sharedDutyId !== undefined && state.commitments.some((x) => sameDuty(c, x)))
+          )
+            throw new RangeError('Invalid or duplicate shared duty');
           state.commitments.push(c);
           changedCommitment(c, null);
           break;
         }
+        case 'covered':
         case 'release': {
           const c = state.commitments.find((c) => c.id === input.commitmentId && c.status === 'pending');
           if (c) {
+            if (input.type === 'covered') {
+              if (input.by === context.person || c.sharedDutyId === undefined)
+                throw new RangeError('Missing peer duty');
+              c.coveredBy = input.by;
+            }
             c.status = 'released';
             changedCommitment(c, 'pending');
           }
@@ -635,12 +686,15 @@ export const agendaOwner: import('../run-schema.ts').AgendaOwner = {
       if (
         c.makeUpOf ||
         !c.normId ||
+        // research/decisions.md, Eid al-Fitr. The person's own standing still
+        // determines the breach. There is no individual make-up for this prayer.
+        (c.kind === 'worship' && c.normId === 'eid-prayer') ||
         !['worship', 'abstain'].includes(c.kind) ||
         !context.norms.some((n) => n.normId === c.normId && n.standing === 'obligatory')
       )
         return;
       let lapseSince: number | undefined;
-      // The sources state the lapse for the daily prayers only; any other worship keeps its debt.
+      // The sources state the lapse for the daily prayers only.
       if (reason === 'unconscious' && isDailyPrayer(c)) {
         const since = context.body.downed?.since ?? context.body.lastDowned?.from ?? c.until;
         const lapse = state.lapse?.since === since ? state.lapse : { since, missed: 0 };
@@ -735,7 +789,7 @@ export const agendaOwner: import('../run-schema.ts').AgendaOwner = {
         const r = c.recurEveryMs;
         let k = Math.max(1, Math.ceil((context.to - c.until) / r) - d.maxCatchUp);
         if (c.recurUntil !== undefined) k = Math.max(1, Math.min(k, Math.floor((c.recurUntil - c.from) / r)));
-        const { id: _id, status: _status, exempt: _exempt, ...rest } = c;
+        const { id: _id, status: _status, exempt: _exempt, coveredBy: _covered, ...rest } = c;
         const next = {
           ...cloneData(rest),
           id: allocateAgendaId(state, 'c'),
@@ -859,6 +913,9 @@ export const agendaOwner: import('../run-schema.ts').AgendaOwner = {
     for (const c of state.commitments)
       if (
         !c.id ||
+        (c.reviewLabel !== undefined && (!c.reviewLabel.trim() || c.reviewLabel.length > 160)) ||
+        !validSharedDuty(c) ||
+        (c.sharedDutyId !== undefined && state.commitments.some((x) => x !== c && sameDuty(c, x))) ||
         !Number.isSafeInteger(c.from) ||
         !Number.isSafeInteger(c.until) ||
         c.until <= c.from ||
@@ -1049,7 +1106,7 @@ export function agendaTermsWithGoalEstimates(
       continue;
     }
     if (!offer.fulfills.includes(c.id) && !matchesCommitment(c, offer.actionId, offer.target)) continue;
-    const running = p.activity !== null && p.activity.offer.id === offer.id ? p.activity : null,
+    const running = p.activity !== null && sameTask(p.activity.offer, offer) ? p.activity : null,
       finishing =
         c.completion !== 'end' &&
         running !== null &&

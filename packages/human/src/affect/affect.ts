@@ -8,6 +8,7 @@ import {
   numericalWidth,
 } from '../body/daily-policy.ts';
 import {
+  boundaryReader,
   clip,
   clock,
   copy,
@@ -18,11 +19,10 @@ import {
   integrateCell,
   issue,
   LN2,
-  nextPathBoundary,
   numericalIssues,
   output,
   required,
-  scalarAt,
+  scalarReader,
   spanBudgetExceeded,
   validateNumbers,
 } from '../body/span.ts';
@@ -112,6 +112,9 @@ export const AFFECT_DEFAULTS = freezeData({
   /** Max fractional half-life shortening at regulation 1. */
   regulationShortening: 0.35,
   /** Intensity gain = base + slope * emotionality. */
+  // Design bounds on a reported style. See research/reconciliation.md §7.
+  reframeGain: 0.18,
+  appreciateGain: 0.1,
   gainBase: 0.6,
   gainSlope: 0.8,
   fearGainBase: 0.4,
@@ -209,6 +212,34 @@ const initialize: T.AffectOwner['initialize'] = (input, ctx) => {
     ),
   };
 };
+/** A host can describe the same daily mood at both ends of a routine.
+ * Specific emotions still lose intensity over the elapsed time. */
+export function passAffect(state: T.DeepReadonly<State>, ctx: T.DeepReadonly<T.SpanContext>) {
+  const p = ctx.effective.builtins.AFFECT_DEFAULTS;
+  const id = `passage:affect:${ctx.person}:${ctx.to}`;
+  const prior = reanchor(state, ctx.from, id, p, ctx.effectiveParametersHash);
+  const next: State = {
+    ...copy<State>(state),
+    lastUpdated: ctx.to,
+    emotions: copy<T.Emotion[]>(emotionsAt(state, prior, ctx.to).filter((e) => e.intensity >= p.dropBelow)),
+  };
+  return {
+    ...output(next, ctx.to),
+    continuation: reanchor(next, ctx.to, id, p, ctx.effectiveParametersHash),
+  };
+}
+function emotionsAt(state: T.DeepReadonly<State>, c: T.DeepReadonly<T.AffectContinuation>, t: number) {
+  return state.emotions.map((e) => {
+    const anchor = c.emotions.find((x) => x.id === key(e));
+    if (!anchor) throw new RangeError('missing retained emotion anchor');
+    return {
+      ...e,
+      intensity:
+        anchor.intensityAtAnchor *
+        dexp((-LN2 * (t - c.clock.conditionAnchorMs)) / 60000 / anchor.effectiveHalfLifeMinutes),
+    };
+  });
+}
 const advance: T.AffectOwner['advance'] = (state, ctx) => {
   const p = ctx.effective.builtins.AFFECT_DEFAULTS;
   let c = copyContinuation<T.AffectContinuation>(ctx.continuation);
@@ -226,17 +257,7 @@ const advance: T.AffectOwner['advance'] = (state, ctx) => {
       moodOffsetConditionId: offsetId,
     };
   }
-  const emotionAt = (t: number) =>
-    state.emotions.map((e) => {
-      const anchor = c.emotions.find((x) => x.id === key(e));
-      if (!anchor) throw new RangeError('missing retained emotion anchor');
-      return {
-        ...e,
-        intensity:
-          anchor.intensityAtAnchor *
-          dexp((-LN2 * (t - c.clock.conditionAnchorMs)) / 60000 / anchor.effectiveHalfLifeMinutes),
-      };
-    });
+  const emotionAt = (t: number) => emotionsAt(state, c, t);
   let to = c.emotions.some((e) => e.intensityAtAnchor < p.dropBelow) ? ctx.from : ctx.to;
   for (const e of c.emotions) {
     if (e.intensityAtAnchor >= p.dropBelow) {
@@ -249,6 +270,8 @@ const advance: T.AffectOwner['advance'] = (state, ctx) => {
   }
   const pathsV: T.ScalarTrajectory['segments'][number][] = [],
     pathsA: T.ScalarTrajectory['segments'][number][] = [];
+  const satisfaction = scalarReader(ctx.needs.satisfaction);
+  let forcing: ReturnType<typeof boundaryReader> | undefined;
   let at = ctx.from,
     calls = 0,
     ownCells = 0,
@@ -262,11 +285,9 @@ const advance: T.AffectOwner['advance'] = (state, ctx) => {
         c.valenceCell && c.arousalCell
           ? [evaluateCell(c.valenceCell, end), evaluateCell(c.arousalCell, end)]
           : [c.anchorMood.valence, c.anchorMood.arousal];
+      forcing ??= boundaryReader([ctx.needs.satisfaction, ...ctx.body.fields.map((f) => f.path)]);
       const trial = numericalWidth(c.nextTrialWidthMinutes * 60000, ctx.fidelity, !c.valenceCell),
-        width = Math.min(
-          trial,
-          nextPathBoundary(start, [ctx.needs.satisfaction, ...ctx.body.fields.map((f) => f.path)]) - start,
-        );
+        width = Math.min(trial, forcing(start) - start);
       if (width < trial) forcedCells++;
       else ownCells++;
       if (start + width > ctx.needs.to) throw new RangeError('NeedTrajectory must cover canonical mood cell');
@@ -285,7 +306,7 @@ const advance: T.AffectOwner['advance'] = (state, ctx) => {
             d += e.intensity;
           }
           const vt = clip(
-            (clip(scalarAt(ctx.needs.satisfaction, t)) - 0.5) * p.moodNeedGain +
+            (clip(satisfaction(t)) - 0.5) * p.moodNeedGain +
               readEnvironmentTrajectory(ctx.environment, t, ctx.effective).moodOffset +
               p.moodEmotionGain * clip(v, -1, 1),
             -1,
@@ -386,13 +407,23 @@ export function appraiseWithTraits(
   traits: T.DeepReadonly<T.Traits>,
   person: string,
   p: T.DeepReadonly<T.Effective_AFFECT_DEFAULTS>,
+  style?: T.DeepReadonly<T.ActorState['experience']['appraisal']>,
 ): State {
   const s = copy<State>(state);
   const gain = p.gainBase + p.gainSlope * clip(traits.emotionality),
     fearGain = p.fearGainBase + p.fearGainSlope * clip(traits.emotionality),
     des = clip(ev.desirability, -1, 1),
     mag = Math.abs(des);
-  const add = (id: T.EmotionId, intensity: number, targetId?: string) => {
+  const add = (id: T.EmotionId, magnitude: number, targetId?: string) => {
+    // Change the new appraisal once, before merging. Keep danger, loss,
+    // responsibility, directly reported feelings and earlier memories intact.
+    let intensity = magnitude;
+    if (style && !ev.loss && ev.kind !== 'prospect') {
+      if (des < 0 && (id === 'distress' || id === 'disappointment'))
+        intensity *= 1 - clip(p.reframeGain) * style.reframe;
+      if (des > 0 && (id === 'joy' || id === 'gratitude' || id === 'relief'))
+        intensity *= 1 + clip(p.appreciateGain) * style.appreciate;
+    }
     if (intensity < p.dropBelow) return;
     const old = s.emotions.find((e) => e.id === id && e.targetId === targetId);
     if (old) {
@@ -468,6 +499,7 @@ const appraise: T.AffectOwner['appraise'] = (state, input, ctx) => {
     traits,
     ctx.person,
     ctx.effective.builtins.AFFECT_DEFAULTS,
+    ctx.style,
   );
   return {
     ...output(s, ctx.at),

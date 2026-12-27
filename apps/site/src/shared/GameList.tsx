@@ -50,8 +50,11 @@ export function GameList({ games }: { games: Game[] }) {
                 <span className="game-shows">{g.faculties.join(' · ')}</span>
               </span>
             </a>
-            <GameVersion id={g.id as Parameters<typeof GameVersion>[0]['id']} />
-            <a href={`/games/?game=${encodeURIComponent(g.id)}`}>About {g.name}</a>
+            <details className="about">
+              <summary>About {g.name}</summary>
+              {g.tryThis && <p>{g.tryThis}</p>}
+              <GameVersion id={g.id as Parameters<typeof GameVersion>[0]['id']} />
+            </details>
           </li>
         ))}
       </ol>

@@ -14,6 +14,9 @@ import type {
   ToldClaimData,
 } from '../run-schema.ts';
 import { isUnfavourableTrait, parseTraitProp, reputationVocabulary } from '../social/social.ts';
+export function validRetellingLimit(limit: number | undefined) {
+  return limit === undefined || (Number.isInteger(limit) && limit >= 0 && limit <= 3);
+}
 export const CONVERSATION_DEFAULTS = {
   /** A belief is told only when |credence − 0.5| ≥ this (credence ≥ 0.7 or ≤ 0.3). */
   confidentMin: 0.2,
@@ -291,6 +294,7 @@ export const conversationOwner: ConversationOwner = {
     });
   },
   prepareRetelling(input, context) {
+    if (!validRetellingLimit(input.limit)) throw new RangeError('Invalid retelling limit');
     if (input.teller !== context.speaker.id || context.person !== input.teller)
       throw new RangeError('Retelling speaker mismatch');
     if (input.teller === input.listener) return [];

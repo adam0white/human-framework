@@ -79,3 +79,28 @@ test('an actual death widows the living spouse without inventing death knowledge
   const archive = exportRun(run);
   expect(need(replay(archive)).fullHash).toBe(archive.hashes.full);
 });
+
+test('death ends further daily reviews and chronicle closes, including a report on the day boundary', () => {
+  for (const at of [START + MINUTE, 86400000]) {
+    const run = setup([authoredPerson('ada', 'Ada'), authoredPerson('bora', 'Bora')]);
+    const death: Input<'lifecycle.received'> = {
+      id: 'news',
+      at,
+      kind: 'lifecycle.received',
+      source: { type: 'host', id: 'world' },
+      payload: {
+        type: 'death',
+        person: { kind: 'actor', id: 'ada' },
+        basis: { worldRevision: 0, evidence: { kind: 'evidence', id: 'died' } },
+      },
+    };
+    const result = need(step(run, { until: 2 * 86400000 + 1, inputs: [death] }));
+    const later = result.events.filter(
+      (e) => e.at >= at && (e.data.kind === 'day-closed' || e.data.kind === 'review'),
+    );
+    expect(later.filter((e) => e.person === 'ada').map((e) => e.data.kind)).toEqual([]);
+    expect(later.some((e) => e.person === 'bora' && e.data.kind === 'day-closed')).toBe(true);
+    const archive = exportRun(run);
+    expect(need(replay(archive)).fullHash).toBe(archive.hashes.full);
+  }
+});

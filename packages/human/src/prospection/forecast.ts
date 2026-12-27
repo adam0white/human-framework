@@ -4,6 +4,7 @@
 import * as bodyModule from '../body/body.ts';
 import { clamp01, round } from '../core/index.ts';
 import type {
+  BodyForecastLoad,
   BodyForecastSpan,
   BodyProjectionContext,
   BodyState,
@@ -39,7 +40,7 @@ export function bodyForecastFor(
     },
   ];
   let total = first;
-  for (const follow of offer.expected.followedBy.slice(0, d.maxSpans)) {
+  for (const follow of offer.expected.followedBy.slice(0, Math.max(0, d.maxSpans - 1))) {
     if (total + follow.durationMs > d.maxMinutes * 60000) break;
     total += follow.durationMs;
     spans.push({
@@ -59,10 +60,66 @@ export function bodyForecastTerm(
 ): TermData | undefined {
   const spans = bodyForecastFor(state, offer, context).slice(1);
   if (spans.length === 0) return undefined;
+  const value = forecastPenalty(offer, context, spans);
+  return value < 0 ? { source: 'forecast:body', value } : undefined;
+}
+
+type Projection = DeepReadonly<FrameContext & BodyProjectionContext>;
+function forecastPenalty(
+  offer: DeepReadonly<Offer>,
+  context: Projection,
+  spans: readonly BodyForecastSpan[],
+) {
   const d = context.effective.builtins.FORECAST_DEFAULTS,
     at = offer.expected.forecastAt ?? d;
-  const worst = Math.max(...spans.map((s) => s.worst)),
-    t = clamp01((worst - at.comfortAt) / (at.spentAt - at.comfortAt));
-  const value = round(-d.forecastScale * t * t * (3 - 2 * t));
-  return value < 0 ? { source: 'forecast:body', value } : undefined;
+  let worst = 0;
+  for (const span of spans) worst = Math.max(worst, span.worst);
+  const t = clamp01((worst - at.comfortAt) / (at.spentAt - at.comfortAt));
+  return round(-d.forecastScale * t * t * (3 - 2 * t));
+}
+
+/** Extra cost of this successor conditional on reaching it. Account for
+ * occupied waiting as awake time. A declared follow-on schedule takes
+ * precedence over inferred loads. Earlier extrema are already priced.
+ * The owner caps one query at four spans over one day. Outside its verified
+ * horizon the planner still prices effort, time and material, without claiming
+ * a bodily forecast. This projection never spends the person's RNG. */
+export function receivedBodyCost(
+  state: DeepReadonly<BodyState>,
+  offer: DeepReadonly<Offer>,
+  steps: readonly import('./prospection.ts').PlanStep[],
+  context: Projection,
+): number {
+  if (!state.alive || offer.expected.followedBy.length || !steps.length) return 0;
+  const d = context.effective.builtins.FORECAST_DEFAULTS;
+  const { effort, focus, mode } = offer.demands;
+  const spans: BodyForecastLoad[] = [
+    { label: offer.label, durationMs: offer.durationMs, load: { effort, focus, mode } },
+  ];
+  let time = context.at + offer.durationMs;
+  let prior = 1;
+  for (const step of steps) {
+    if (step.end - context.at > d.maxMinutes * 60000 || step.start < time) return 0;
+    prior = spans.length;
+    if (step.start > time)
+      spans.push({
+        label: 'wait',
+        durationMs: step.start - time,
+        load: { mode: 'awake', effort: 0, focus: 0 },
+      });
+    const next = step.successor;
+    spans.push({
+      label: next.action,
+      durationMs: next.durationMs,
+      load: { mode: 'awake', effort: next.effort, focus: next.focus ?? 0 },
+    });
+    if (spans.length > d.maxSpans) return 0;
+    time = step.end;
+  }
+  const result = bodyModule.bodyOwner.forecast(state, spans, context);
+  if (!result.ok) return 0;
+  return (
+    forecastPenalty(offer, context, result.value.slice(1)) -
+    forecastPenalty(offer, context, result.value.slice(1, prior))
+  );
 }

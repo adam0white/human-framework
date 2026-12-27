@@ -4,10 +4,15 @@
  * Caller targets do not create decisions, semantic events or random draws.
  */
 
-import { thresholdTimes } from './body/span.ts';
+import { passAffect } from './affect/affect.ts';
+import { crisisPressure, passCrisis } from './affect/crisis.ts';
+import { passBody } from './body/body.ts';
+import { dozeIntensity } from './body/doze.ts';
+import { hazardIntegralAt, positiveInterval, thresholdTimes } from './body/span.ts';
 import { projectCharacterTrajectory } from './character/character.ts';
-import { readNeedScalar } from './needs/needs.ts';
+import { passNeeds, readNeedScalar } from './needs/needs.ts';
 import { compareCodePoints } from './run-canonical.ts';
+import type { PassagePlan } from './run-passage.ts';
 import { bodyPerception } from './run-person.ts';
 import type * as T from './run-schema.ts';
 
@@ -184,9 +189,11 @@ export type SpanBoundary =
   | { kind: 'owner'; at: T.Time; person: T.PersonId; owner: T.FacultyId };
 export type PhysicsProposal = {
   person: T.PersonId;
-  body: ReturnType<T.BodyOwner['advance']>;
-  needs: ReturnType<T.NeedsOwner['advance']> | null;
-  affect: ReturnType<T.AffectOwner['advance']> | null;
+  body: Omit<ReturnType<T.BodyOwner['advance']>, 'trajectory'>;
+  needs: Omit<ReturnType<T.NeedsOwner['advance']>, 'trajectory'> | null;
+  affect:
+    | (Omit<ReturnType<T.AffectOwner['advance']>, 'trajectory'> & { trajectory?: T.AffectTrajectory })
+    | null;
   crisis: ReturnType<T.CrisisOwner['advance']> | null;
   life: ReturnType<T.LifecycleOwner['advance']> | null;
 };
@@ -307,6 +314,43 @@ export function physiologyContinuation(c: T.DeepReadonly<T.ActorContinuation>) {
     character: c.narrative.character,
   };
 }
+
+/** A zero-duration probe can only allocate a first positive rate or fire a
+ * threshold already reached. Rebasing preserves the integral at this clock.
+ * Check the actual prefix, never the cell's (possibly future) end value.
+ * Retain a full probe for unarmed life channels, changing sleep mode, and
+ * any mood to which a named emotion contributes. */
+export function reachedHazardsQuiet(
+  actor: T.DeepReadonly<T.ActorState>,
+  c: T.DeepReadonly<T.ActorContinuation>,
+  at: T.Time,
+  effective: T.EffectiveParameters,
+): boolean {
+  const below = (h: T.DeepReadonly<T.HazardContinuation>) =>
+    h.threshold !== null && hazardIntegralAt(h, at) < h.threshold.exponentialBudget;
+  if (!c.life.hazards.every(below)) return false;
+  const { body, affect } = actor;
+  if (actor.activity?.offer.demands.mode === 'sleep' && !body.asleep) return false;
+  if (c.doze.hazard.threshold) {
+    if (!below(c.doze.hazard)) return false;
+  } else if (
+    positiveInterval(c.doze.hazard, at) ||
+    dozeIntensity(
+      1,
+      body.doze.context,
+      true,
+      effective.builtins.DOZE_DEFAULTS,
+      effective.doze.hazardScale,
+    ) !== 0
+  )
+    return false;
+  if (c.crisis.hazard.threshold) return below(c.crisis.hazard);
+  return (
+    !positiveInterval(c.crisis.hazard, at) &&
+    affect.emotions.length === 0 &&
+    crisisPressure(affect.mood.valence, affect.crisis.stress, effective.builtins.CRISIS_DEFAULTS) === 0
+  );
+}
 export function probePhysiology(
   state: T.DeepReadonly<Pick<T.RunState, 'at' | 'people' | 'continuations' | 'world'>>,
   to: T.Time,
@@ -316,6 +360,7 @@ export function probePhysiology(
   allocations: T.DeepReadonly<Record<T.PersonId, readonly T.Reference[]>>,
   conditionCauses: T.DeepReadonly<Record<T.PersonId, readonly T.Id[]>>,
   owners: PhysiologyOwners,
+  passage?: PassagePlan,
 ): PhysicsProbe {
   if (to < state.at || !Number.isSafeInteger(to - state.at))
     throw new RangeError('invalid exact proposal span');
@@ -364,6 +409,47 @@ export function probePhysiology(
       priorWorldRevision: state.world.revision,
       causes,
     };
+    const bodyContext = {
+      ...span,
+      continuation: continuation.body,
+      dozeContinuation: continuation.doze,
+      load: loadFor(actor, effective),
+      life: { birthAt: actor.life.bornAt },
+      environment: actor.ambient.percept,
+      ...(actor.pregnancy ? { pregnancy: actor.pregnancy } : {}),
+      perception: bodyPerception(
+        { agenda: { commitments: actor.commitments }, chronicle: actor.chronicle },
+        state.at,
+      ),
+    };
+    const advanceLife = (body: Pick<T.BodyTrajectory, 'id' | 'fields' | 'to'>, through: number) =>
+      owners.life.advance(actor.life, {
+        ...span,
+        to: through,
+        continuation: continuation.life,
+        body,
+        alive: actor.body.alive,
+        heldConditionKinds: actor.body.illnesses.map((illness) => illness.kind),
+        bonds: actor.bonds,
+        smoking: actor.smoking,
+        conditions: effective.fixedPriors.chronicConditions,
+      });
+    if (passage) {
+      const body = passBody(actor.body, bodyContext, passage.people.get(person));
+      const { crisis: priorCrisis, ...priorAffect } = actor.affect;
+      const needs = passNeeds(actor.needs, person, to);
+      const affect = passAffect(priorAffect, span);
+      const crisis = passCrisis(priorCrisis, continuation.crisis, span);
+      const life = advanceLife(body.trajectory, to);
+      note(person, 'body', body, to);
+      note(person, 'needs', needs, to);
+      note(person, 'affect', affect, to);
+      note(person, 'crisis', crisis, to);
+      note(person, 'lifecourse', life, to);
+      hazard(person, life.randomBoundary);
+      proposals.push({ person, body, needs, affect, crisis, life });
+      continue;
+    }
     const frame: T.FrameContext = {
       effective,
       effectiveParametersHash,
@@ -393,19 +479,7 @@ export function probePhysiology(
       asleep: actor.body.asleep,
     });
     const command = owners.will.commandForcing(actor.will, frame);
-    const body = owners.body.advance(actor.body, {
-      ...span,
-      continuation: continuation.body,
-      dozeContinuation: continuation.doze,
-      load: loadFor(actor, effective),
-      life: { birthAt: actor.life.bornAt },
-      environment: actor.ambient.percept,
-      ...(actor.pregnancy ? { pregnancy: actor.pregnancy } : {}),
-      perception: bodyPerception(
-        { agenda: { commitments: actor.commitments }, chronicle: actor.chronicle },
-        state.at,
-      ),
-    });
+    const body = owners.body.advance(actor.body, bodyContext);
     note(person, 'body', body, to);
     hazard(person, body.randomBoundary);
     if (actor.activity && !actor.activity.interrupt && actor.activity.dozedAt === undefined) {
@@ -466,17 +540,7 @@ export function probePhysiology(
     note(person, 'crisis', crisis, crisisTo);
     hazard(person, crisis.randomBoundary);
     if (crisis.randomBoundary?.at === state.at) continue;
-    const life = owners.life.advance(actor.life, {
-      ...span,
-      to: bodyTo,
-      continuation: continuation.life,
-      body: body.trajectory,
-      alive: actor.body.alive,
-      heldConditionKinds: actor.body.illnesses.map((illness) => illness.kind),
-      bonds: actor.bonds,
-      smoking: actor.smoking,
-      conditions: effective.fixedPriors.chronicConditions,
-    });
+    const life = advanceLife(body.trajectory, bodyTo);
     proposal.life = life;
     note(person, 'lifecourse', life, bodyTo);
     hazard(person, life.randomBoundary);
@@ -500,6 +564,17 @@ export type ReachedPhysics = {
   }[];
 };
 
+/** Validation and clock updates apply to every owner. Only a nonempty delivery
+ * needs a reached-frame context and a causal ID. */
+function hasDelivery(output: T.OwnerOutput<unknown>): boolean {
+  return (
+    output.events.length > 0 ||
+    output.effects.terms.length > 0 ||
+    output.effects.modifiers.length > 0 ||
+    output.effects.appraisals.length > 0
+  );
+}
+
 /** Materialize only a common reached endpoint. Earlier speculative proposals are
  * discarded and reprobed first. Hazard arming/commits remain reached frame work;
  * this function never draws RNG or applies an appraisal on another owner's behalf.
@@ -519,7 +594,7 @@ export function materializePhysiology(state: T.RunState, probe: PhysicsProbe): R
     if (!actor || !prior || delivered.has(proposal.person) || !needs || !affect || !crisis || !life)
       throw new TypeError('physiology requires one complete reached proposal per actor');
     delivered.add(proposal.person);
-    lifeReceipts.push({ person: proposal.person, receipts: life.bodyReceipts });
+    if (life.bodyReceipts.length) lifeReceipts.push({ person: proposal.person, receipts: life.bodyReceipts });
     const outputs = [
       ['body', body],
       ['needs', needs],
@@ -530,6 +605,7 @@ export function materializePhysiology(state: T.RunState, probe: PhysicsProbe): R
     for (const [owner, output] of outputs) {
       if (output.advancedThrough !== probe.through)
         throw new TypeError('physiology owners do not share the reached endpoint');
+      if (!hasDelivery(output)) continue;
       deliveries.push({
         person: proposal.person,
         owner,
@@ -616,6 +692,7 @@ export function materializeRetained(
     for (const [owner, output] of outputs) {
       if (output.advancedThrough !== probe.through)
         throw new TypeError('retained owners do not share the reached endpoint');
+      if (!hasDelivery(output)) continue;
       deliveries.push({
         person: proposal.person,
         owner,
@@ -641,8 +718,10 @@ export function materializeRetained(
         reference: { kind: 'gist', id: `g${ordinal}` },
         allocatedAt: probe.through,
       });
-    upbringing.push({ person: proposal.person, receipts: proposal.family.upbringing });
-    willReceipts.push({ person: proposal.person, output: proposal.will });
+    if (proposal.family.upbringing.length)
+      upbringing.push({ person: proposal.person, receipts: proposal.family.upbringing });
+    if (proposal.will.needReceipts.length || proposal.will.crisisReceipts.length)
+      willReceipts.push({ person: proposal.person, output: proposal.will });
     people[proposal.person] = {
       ...actor,
       family: proposal.family.state,

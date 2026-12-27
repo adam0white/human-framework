@@ -3,7 +3,7 @@
  * starve to death at any step size instead of wedging the run. */
 import { expect, test } from 'vitest';
 import { authoredPerson, DAY, exampleSpec, need, START } from '../examples/minimal.ts';
-import { createPerson, createRun, exportRun, step } from '../src/index.ts';
+import { createPerson, createRun, exportRun, restoreRun, step } from '../src/index.ts';
 import { accepted, HOUR, numericalPerson, numericalSpec, PERSON } from './run-numerical-fixture.ts';
 
 test('a person below full health drains through the fed threshold without stalling', () => {
@@ -26,6 +26,43 @@ test('an acute illness whose trend falls to its floor keeps the run advancing', 
   for (let h = 1; h <= 24; h++) accepted(step(run, { until: h * HOUR, inputs: [] }));
   expect(exportRun(run).current.people[PERSON]?.body.illnesses[0]?.trendPerDay).toBeGreaterThanOrEqual(-0.3);
 }, 60_000);
+
+test('an observed illness preserves an omitted or supplied list through an ordinary save', () => {
+  const run = need(createRun(exampleSpec()));
+  need(createPerson(run, authoredPerson('ada', 'Ada')));
+  const agents = ['dust'];
+  need(
+    step(run, {
+      until: START + 1,
+      inputs: ['cold', 'cough'].map((kind, i) => ({
+        id: kind,
+        at: START,
+        kind: 'body.received' as const,
+        source: { type: 'host' as const, id: 'world' },
+        payload: {
+          person: 'ada',
+          evidenceId: kind,
+          receipt: {
+            type: 'illness' as const,
+            illness: {
+              kind,
+              severity: 0.2,
+              trendPerDay: -0.1,
+              contagious: false,
+              ...(i ? { aggravatedBy: agents } : {}),
+            },
+          },
+        },
+      })),
+    }),
+  );
+  agents.push('later');
+  const archive = exportRun(run);
+  const illnesses = archive.current.people.ada?.body.illnesses;
+  expect(illnesses?.find((i) => i.kind === 'cold')).not.toHaveProperty('aggravatedBy');
+  expect(illnesses?.find((i) => i.kind === 'cough')?.aggravatedBy).toStrictEqual(['dust']);
+  expect(exportRun(need(restoreRun(JSON.parse(JSON.stringify(archive)))))).toStrictEqual(archive);
+});
 
 test('an injured person keeps the run advancing', () => {
   const run = accepted(createRun(numericalSpec(1)));

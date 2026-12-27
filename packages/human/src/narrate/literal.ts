@@ -56,7 +56,9 @@ export const REASONS: Readonly<Record<string, string>> = {
   asleep: 'I am asleep.',
   'not-sleepy': 'I am not sleepy enough.',
   capacity: 'I cannot manage that physically.',
-  unavailable: 'That option is not available.',
+  contact: 'We do not have enough time together for this.',
+  credential: 'This requires a current credential from the specified issuer.',
+  unavailable: 'I cannot do that here.',
   distrust: 'I do not trust this advice.',
   commanded: 'I am following an order.',
   command: 'I am following an order.',
@@ -114,6 +116,7 @@ export const NARRATION_FRAGMENTS: Readonly<Record<string, Readonly<{ slots: read
       ]),
       ['verdict.cannot', Object.freeze({ slots: Object.freeze([]) })],
       ['verdict.deferred.later', Object.freeze({ slots: Object.freeze([]) })],
+      ['verdict.deferred.promise', Object.freeze({ slots: Object.freeze(['promise']) })],
       ...[
         ...Object.keys(REASONS),
         ...EXTRA_REASON_KEYS,
@@ -250,6 +253,23 @@ export function describeWording(
     }
     case 'prompting': {
       const action = actionForms(d.record.action, lex).base;
+      const reading = d.record.reading;
+      if (reading && reading !== 'none') {
+        const view = {
+          whisper: 'I took it for a whisper.',
+          inclination: 'I saw it as an inclination of my own.',
+          intrusion: 'It felt like an intrusive thought.',
+          fault: 'I blamed myself for the thought.',
+        }[reading];
+        return describe(
+          d.record.outcome === 'assented'
+            ? 'prompting.reading.assented'
+            : d.record.outcome === 'turned'
+              ? 'prompting.reading.turned'
+              : 'prompting.reading.passed',
+          { action, view },
+        );
+      }
       return describe(
         d.record.outcome === 'assented'
           ? 'prompting.assented'
@@ -289,13 +309,22 @@ export function describeWording(
       const r = d.resolution;
       // A commitment label is a promise, not an action's base verb phrase.
       // No winning action means no alternative slot: never invent an action.
+      const promised =
+        r.verdict === 'deferred' &&
+        r.commitmentId &&
+        r.commitmentLabel?.trim() &&
+        authoredWordings(lex, person, 'verdict.deferred.promise')
+          ? labelLine(r.commitmentLabel)
+          : null;
       const hasAlternative = !!r.insteadAffordanceId && !r.commitmentId && !!r.counterOffer?.label;
       const key =
         r.verdict === 'refused' && r.kind === 'cannot'
           ? 'verdict.cannot'
-          : r.verdict === 'deferred' && !hasAlternative
-            ? 'verdict.deferred.later'
-            : `verdict.${r.verdict}`;
+          : promised
+            ? 'verdict.deferred.promise'
+            : r.verdict === 'deferred' && !hasAlternative
+              ? 'verdict.deferred.later'
+              : `verdict.${r.verdict}`;
       const predicate = fragment(
         key,
         key === 'verdict.cannot' ? 'could not follow the advice' : SUGGESTION_VERDICTS[r.verdict],
@@ -303,6 +332,7 @@ export function describeWording(
       const explanation = reason(r.reason);
       return describe('suggestion.resolved', {
         verdict: fillTemplate(predicate, {
+          promise: promised ?? '',
           alternative:
             hasAlternative && r.counterOffer?.label ? labelLine(r.counterOffer.label) : 'do something else',
         }),

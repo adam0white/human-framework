@@ -1,3 +1,40 @@
+# HF 5 candidate · 2026-12-27
+
+The remaining release gates are in [the roadmap](docs/roadmap.md). The local candidate identifies
+itself as `@adam0white/human-framework@5.0.0`, build `4fd1d49864aafbe106ff4a06c5bf2db98d4efb2e811d98c65eccc09c6ca9c313`.
+See [performance](docs/performance-5.md), [the time experiment](docs/time-passage.md) and
+[the decision control](docs/decision-evidence.md). Keep Watch on ordinary time. The local
+replay comparator returned 0 for a cold copy, 1 for changed advice and 2 for a damaged archive.
+
+On Node 26.12.0 the [paired performance run](docs/performance-5-results.json)
+reduced median and p95 in all 25 cases. Three years of ordinary receipts still took
+23.911 s. The [workshop](docs/population-5.md) ran 365 provisioned days for 200
+people in 30.81 s and verified by replay in 33.78 s. Those are different workloads.
+The [paired social test](docs/population-5.md#paired-result) also shows the
+opportunity cost of ranking work partners by existing relationships.
+
+The 5.0.0 review added a [private record of vetoes](packages/human/test/choice-comparison.test.ts)
+before command arbitration. Reusing an active offer ID for another job, duration, participant
+list or destination now asks the host to interrupt the old job. A changed label alone can
+continue the job. [Listener cursors](packages/human/test/run-recent.test.ts) keep later claims
+from the same exchange. [Reversing offers](packages/human/test/experience.test.ts) preserves
+the result of a bounded plan search. Landmark ages use the same 365.25-day year as the body.
+
+The local [suite lock](scripts/suite-lock.ts) now admits new contenders in arrival order
+across HF, the Lab and Glance. A waiter previously spent over 30 minutes waiting as newer
+requests took the lock. [The wake-order control](scripts/suite-lock.test.ts) woke the younger
+waiter first and reproduced that inversion. The lock directory, owner record and child process
+group still determine exclusion. An older launcher keeps its earlier polling behaviour until
+it exits. An interrupted ticket leaves no right to a later slot.
+
+Adam chose **The crossing** as the opening demonstration at 16:59 UTC after comparing it with
+**The kiln**. Both keep their state when switching. The browser executes the same public functions
+as the package. Chromium and WebKit exercised both demonstrations, all six links to game release
+manifests, narrow and wide viewports and the site's content security policy. See the
+[desktop](docs/screenshots/home.webp) and [phone](docs/screenshots/home-phone.webp) captures.
+The [guardian and Eid decisions](research/decisions.md) came from Adam on December 27.
+The separate Well reading-speed control stays local. The games repository holds its checks.
+
 # HF 4.19.0 released — 2026-12-23
 
 Remaining: the site and the six story games stay on 4.17.0; moving them is a separate choice, because older runs and exports must start fresh.

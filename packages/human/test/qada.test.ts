@@ -155,3 +155,26 @@ test('paid debt retirement emits detached evidence and preserves unpaid debt', (
   expect(event.receipts[0]?.commitment.status).toBe('kept');
   expect(p.actor.agenda.owed).toHaveLength(2);
 });
+
+test('a missed Eid prayer has no individual make-up even when held as obligatory', () => {
+  const p = person();
+  const agenda = {
+    ...p.actor.agenda,
+    commitments: ['eid-prayer', 'salah'].map((normId) =>
+      commitment(normId, { kind: 'worship', normId, actions: ['pray'], until: 60_000 }),
+    ),
+  };
+  const close = (asleep: boolean) =>
+    agendaOwner.advance(agenda, {
+      ...span(0, 60_001, p.frame.effective),
+      body: { ...p.actor.body, asleep, since: 0 },
+      activity: null,
+      norms: [held('eid-prayer'), held('salah')],
+      catalog: [],
+    }).state;
+  for (const asleep of [false, true]) {
+    const result = close(asleep);
+    expect(result.commitments[0]?.status).toBe(asleep ? 'released' : 'broken');
+    expect(result.owed.map((debt) => debt.ofId)).toEqual(['salah']);
+  }
+});

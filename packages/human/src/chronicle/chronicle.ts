@@ -98,6 +98,7 @@ export function openDay(day: number, baseline: DeepReadonly<ChronicleState>): Ch
 function noteOf(c: DeepReadonly<Commitment>): ChronicleCommitmentNote {
   const out: ChronicleCommitmentNote = { id: c.id, kind: c.kind };
   if (c.label !== undefined) out.label = c.label;
+  if (c.reviewLabel !== undefined) out.reviewLabel = c.reviewLabel;
   if (c.actions[0] !== undefined) out.action = c.actions[0];
   if (c.toId !== undefined) out.toId = c.toId;
   return out;
@@ -255,6 +256,7 @@ function foldDay(
   }
   y.mood = (y.mood * y.days + d.mood) / (y.days + 1);
   y.days++;
+  if (d.routine) y.routineDays++;
   y.moodLow = Math.min(y.moodLow, d.mood);
   y.moodHigh = Math.max(y.moodHigh, d.mood);
   y.kept += d.kept.length;
@@ -350,6 +352,7 @@ function validate(s: DeepReadonly<State>): ValidationIssue[] {
             'decisions',
             'alive',
             'state',
+            'routine',
           ],
           [
             'day',
@@ -388,6 +391,7 @@ function validate(s: DeepReadonly<State>): ValidationIssue[] {
           d.repairs,
           d.verdicts,
         ].every(Array.isArray) ||
+        (d.routine !== undefined && d.routine !== true) ||
         typeof d.alive !== 'boolean'
       )
         bad('days', 'Invalid day containers');
@@ -428,6 +432,10 @@ function validate(s: DeepReadonly<State>): ValidationIssue[] {
       y.year <= previous ||
       !Number.isSafeInteger(y.days) ||
       y.days < 1 ||
+      y.days > 365 ||
+      !Number.isSafeInteger(y.routineDays) ||
+      y.routineDays < 0 ||
+      y.routineDays > y.days ||
       y.actions.length > 32 ||
       y.episodes.length > 4 ||
       y.illness.length > 6
@@ -515,8 +523,10 @@ function checked(s: DeepReadonly<State>): State {
   const [issue] = issues;
   if (issue) throw new RangeError(issue.message);
   return {
+    // JSON restore and a live fork detach closed days. Freeze those copies
+    // once so later receipts can reuse validated days like newly closed ones.
     days: s.days.map((day) =>
-      isValidatedFrozenNarrativeJson(day) ? (day as DayRecord) : (cloneData(day) as DayRecord),
+      isValidatedFrozenNarrativeJson(day) ? (day as DayRecord) : (freezeData(cloneData(day)) as DayRecord),
     ),
     years: cloneData(s.years) as YearRecord[],
     open: cloneData(s.open) as ChronicleDay,
@@ -533,12 +543,15 @@ const result = (state: State, at: number): ReturnType<ChronicleOwner['receive']>
 export function closeChronicleDay(
   state: DeepReadonly<State>,
   actor: DeepReadonly<ChronicleSnapshot>,
-  context: DeepReadonly<FrameContext>,
+  context: DeepReadonly<FrameContext & { routine?: boolean }>,
 ): ReturnType<ChronicleOwner['close']> {
   const s = checked(state);
   const socialMs = s.open.socialMs;
   if (context.at !== (s.open.day + 1) * DAY) throw new RangeError('Day closure clock mismatch');
   const record = consolidateDay(actor, s.open.day, s.open, context.effective.builtins.CHRONICLE_DEFAULTS);
+  // Count the midnight inside an attested daily routine. Only a completed
+  // practice interval at the host's anchor can separately award skill time.
+  if (context.routine) record.routine = true;
   append(s, record, context.effective.builtins.CHRONICLE_DEFAULTS, actor.retention.chronicleDays);
   return {
     ...result(s, context.at),
@@ -553,8 +566,17 @@ export function noteChronicleOutcome(
   suggestions: readonly DeepReadonly<SuggestionResolution>[],
 ): State {
   const s = checked(state);
+  recordOutcome(s, outcome, suggestions);
+  return s;
+}
+/** Both callers already hold a checked, detached chronicle for this receipt. */
+function recordOutcome(
+  s: State,
+  outcome: DeepReadonly<ObservedOutcome>,
+  suggestions: readonly DeepReadonly<SuggestionResolution>[],
+): void {
   s.open.material += outcome.actual.material ?? 0;
-  if (outcome.status !== 'completed') return s;
+  if (outcome.status !== 'completed') return;
   let t = s.open.actions.find((a) => a.action === outcome.actionId);
   if (!t && s.open.actions.length < 32) {
     t = { action: outcome.actionId, done: 0, prompted: 0, by: {} };
@@ -572,7 +594,6 @@ export function noteChronicleOutcome(
     if (voices.length) t.prompted++;
     for (const voice of voices) t.by[voice] = (t.by[voice] ?? 0) + 1;
   }
-  return s;
 }
 export const chronicleOwner: ChronicleOwner = {
   initialize(context) {
@@ -587,14 +608,14 @@ export const chronicleOwner: ChronicleOwner = {
     return closeChronicleDay(state, context.snapshot, context);
   },
   receive(state, input, context) {
-    let s = checked(state);
+    const s = checked(state);
     if (context.settlement && input.kind === 'action-settled') {
       if (
         input.activityId !== context.settlement.activity.id ||
         context.settlement.outcome.activityId !== input.activityId
       )
         throw new RangeError('Chronicle settlement mismatch');
-      s = noteChronicleOutcome(s, context.settlement.outcome, context.settlement.activity.suggestions);
+      recordOutcome(s, context.settlement.outcome, context.settlement.activity.suggestions);
       if (
         context.settlement.outcome.status === 'completed' &&
         context.settlement.activity.offer.participants.some((id) => id !== context.person)

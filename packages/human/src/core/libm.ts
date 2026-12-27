@@ -249,6 +249,7 @@ export function dcos(x: number): number {
 /** x^y, identical on every platform. Exact repeated multiplication for integer |y| <= 64, else exp(y ln x). */
 export function dpow(x: number, y: number): number {
   if (y === 0) return 1;
+  if (y === 2) return x * x;
   if (Number.isNaN(x) || Number.isNaN(y)) return Number.NaN;
   if (Number.isInteger(y) && Math.abs(y) <= 64) {
     let e = Math.abs(y);

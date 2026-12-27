@@ -19,12 +19,26 @@ import {
   numericalWidth,
 } from '../body/daily-policy.ts';
 
-import { evaluateCell, initialWidth, integrateCell, quarticCoefficients, required } from '../body/span.ts';
-import { characterTraitSegments, readCharacterTrajectory } from '../character/character.ts';
+import {
+  evaluateCell,
+  initialWidth,
+  integrateCell,
+  LN2,
+  output,
+  quarticCoefficients,
+  required,
+  scalarAt,
+  scalarReader,
+} from '../body/span.ts';
+import {
+  characterTraitSegments,
+  readCharacterTrait,
+  readCharacterTrajectory,
+} from '../character/character.ts';
 import { cloneData } from '../core/clone.ts';
-import { clamp, clamp01, dexp, dlog, dpow } from '../core/index.ts';
+import { clamp, clamp01, dexp, dpow } from '../core/index.ts';
 import { EngineLimitError } from '../core/limit.ts';
-import { keyOf, Memo } from '../core/memo.ts';
+import { keyOf, Memo, serial } from '../core/memo.ts';
 import { readEnvironmentTrajectory } from '../environment/environment.ts';
 import { hashCanonical } from '../run-canonical.ts';
 import type {
@@ -33,6 +47,7 @@ import type {
   NeedReading,
   NeedReservoirs,
   PsychologicalNeed,
+  ScalarCell,
   Unit,
 } from '../run-schema.ts';
 
@@ -187,31 +202,7 @@ const hasAny = (tags: readonly string[], set: readonly string[]): boolean =>
   tags.some((t) => set.includes(t));
 
 /** Internal ms trajectory projection. Missing body evidence is a contract error. */
-export function readNeedScalar(
-  path: import('../run-schema.ts').DeepReadonly<import('../run-schema.ts').ScalarTrajectory>,
-  at: number,
-): number {
-  const segment = path.segments.find((s) => s.from <= at && at <= s.to);
-  if (!segment) throw new RangeError('Need trajectory lacks body coverage');
-  const minutes = (at - segment.from) / 60000;
-  switch (segment.kind) {
-    case 'constant':
-      return segment.value;
-    case 'linear':
-      return segment.initial + segment.ratePerMinute * minutes;
-    case 'exponential':
-      return segment.target + (segment.initial - segment.target) * dexp(-segment.ratePerMinute * minutes);
-    case 'quartic': {
-      const c = segment.cell;
-      const theta =
-        ((at - c.originMs) / 60000 - c.leftOffsetMinutes) / (c.rightOffsetMinutes - c.leftOffsetMinutes);
-      const [a0, a1, a2, a3, a4] = c.coefficients;
-      if (a0 === undefined || a1 === undefined || a2 === undefined || a3 === undefined || a4 === undefined)
-        throw new RangeError('Invalid scalar coefficients');
-      return (((a4 * theta + a3) * theta + a2) * theta + a1) * theta + a0;
-    }
-  }
-}
+export const readNeedScalar = scalarAt;
 
 type NeedSpan = Parameters<import('../run-schema.ts').NeedsOwner['advance']>[1];
 type NeedKernelContext = Pick<
@@ -239,7 +230,7 @@ type NeedKernelContext = Pick<
 function belongingExposure(context: NeedKernelContext, at: number): number {
   const d = context.effective.builtins.NEEDS_DEFAULTS;
   const path = characterTraitSegments(context.character, 'extraversion', context.continuation.anchor.at, at);
-  const scale = dlog(2) * (context.asleep ? d.asleepRate : 1);
+  const scale = LN2 * (context.asleep ? d.asleepRate : 1);
   let integral = 0;
   for (const segment of path.segments) {
     if (segment.kind !== 'linear' && segment.kind !== 'constant')
@@ -262,19 +253,14 @@ function belongingExposure(context: NeedKernelContext, at: number): number {
   }
   return scale * integral;
 }
-/** Retained-anchor source relaxation with live trait rates and ambient forcing. */
-export function materializeNeeds(context: NeedKernelContext, at: number): NeedReservoirs {
+/** Every interpolation sample in a proposal uses the same semantic anchor.
+ * Keep the canonical cells already integrated for varying forcing. A read
+ * inside a cell never resets its endpoint, width, or work budget. This reader
+ * lives for one proposal and cannot carry premises into another one. */
+function reservoirReader(context: NeedKernelContext) {
   const d = context.effective.builtins.NEEDS_DEFAULTS;
-  if (
-    !Number.isFinite(at) ||
-    !Number.isSafeInteger(Math.floor(at)) ||
-    !Number.isSafeInteger(context.continuation.anchor.at)
-  )
-    throw new RangeError('Invalid need clock');
-  const elapsed = BigInt(Math.floor(at)) - BigInt(context.continuation.anchor.at);
-  const elapsedMinutes = (Number(elapsed) + (at - Math.floor(at))) / 60000;
-  if (elapsed < 0n || elapsed > BigInt(Number.MAX_SAFE_INTEGER))
-    throw new RangeError('Invalid need duration');
+  const from = context.continuation.anchor.at;
+  if (!Number.isSafeInteger(from)) throw new RangeError('Invalid need clock');
   const tags = context.activity?.offer.tags ?? [];
   const social = hasAny(tags, d.socialTags);
   const together = context.activity?.offer.participants.some((id) => id !== context.person) ?? false;
@@ -301,38 +287,46 @@ export function materializeNeeds(context: NeedKernelContext, at: number): NeedRe
     competence: [d.competenceHalfLife, d.competenceTarget],
     esteem: [d.esteemHalfLife, d.esteemTarget],
   };
-  const state = { ...context.continuation.state };
-  const environment = readEnvironmentTrajectory(
-    context.environment,
-    context.continuation.anchor.at,
-    context.effective,
-  );
-  for (const id of PSYCHOLOGICAL_NEEDS) {
+  const environment = readEnvironmentTrajectory(context.environment, from, context.effective);
+  const laws = PSYCHOLOGICAL_NEEDS.map((id) => {
     const [halfLife, target] = settings[id];
-    const rate = (dlog(2) / Math.max(d.minHalfLife, halfLife)) * (context.asleep ? d.asleepRate : 1);
+    const rate = (LN2 / Math.max(d.minHalfLife, halfLife)) * (context.asleep ? d.asleepRate : 1);
     const force = (environment.needsPerMinute[id] ?? 0) + (context.forcingPerMinute.command[id] ?? 0);
     const varyingRate = id === 'belonging' && !together && !social;
     const varyingForce = id === 'autonomy' && (context.environment.percept.crowding ?? 0) > 0;
-    if (varyingRate && force === 0) {
-      state[id] = clamp01(target + (state[id] - target) * dexp(-belongingExposure(context, at)));
-    } else if (varyingRate || varyingForce) {
-      // Recompute from the retained semantic anchor with target-independent canonical cells.
-      // Only the reached evaluation is returned. No actor/RNG work runs at these samples.
-      let left = context.continuation.anchor.at,
-        y = state[id],
-        width = context.fidelity
-          ? numericalWidth(initialWidth(halfLife), context.fidelity, true)
-          : initialWidth(halfLife),
-        calls = 0;
+    const initial = context.continuation.state[id];
+    if (varyingRate && force === 0)
+      return {
+        id,
+        read: (at: number) => target + (initial - target) * dexp(-belongingExposure(context, at)),
+      };
+    if (!varyingRate && !varyingForce) {
+      const equilibrium = target + force / rate;
+      return {
+        id,
+        read: (_: number, minutes: number) => equilibrium + (initial - equilibrium) * dexp(-rate * minutes),
+      };
+    }
+    const cells: { to: number; cell: ScalarCell }[] = [];
+    let left = from,
+      y = initial,
+      calls = 0;
+    let width = context.fidelity
+      ? numericalWidth(initialWidth(halfLife), context.fidelity, true)
+      : initialWidth(halfLife);
+    const read = (at: number) => {
+      if (at === from) return initial;
       while (left < at) {
-        const cell = integrateCell(
+        const next = integrateCell(
           left,
           [y],
           width,
           (t, values) => {
-            const trait = readCharacterTrajectory(context.character, t).traits.extraversion;
-            const h = varyingRate ? d.belongingAloneHalfLife / (0.5 + clamp01(trait)) : halfLife;
-            const k = (dlog(2) / Math.max(d.minHalfLife, h)) * (context.asleep ? d.asleepRate : 1);
+            const h = varyingRate
+              ? d.belongingAloneHalfLife /
+                (0.5 + clamp01(readCharacterTrait(context.character, t, 'extraversion')))
+              : halfLife;
+            const k = (LN2 / Math.max(d.minHalfLife, h)) * (context.asleep ? d.asleepRate : 1);
             const forcing =
               (readEnvironmentTrajectory(context.environment, t, context.effective).needsPerMinute[id] ?? 0) +
               (context.forcingPerMinute.command[id] ?? 0);
@@ -340,72 +334,116 @@ export function materializeNeeds(context: NeedKernelContext, at: number): NeedRe
           },
           numericalTolerance(context.fidelity),
         );
-        calls += cell.calls;
+        calls += next.calls;
         if (calls > 8192) throw new EngineLimitError('Need forced relaxation work limit exceeded');
-        y = evaluateCell(required(cell.cells[0]), Math.min(at, cell.to));
-        left = cell.to;
-        width = cell.nextWidth;
+        cells.push({ to: next.to, cell: required(next.cells[0]) });
+        y = required(next.values[0]);
+        left = next.to;
+        width = next.nextWidth;
       }
-      state[id] = clamp01(y);
-    } else {
-      const equilibrium = target + force / rate;
-      state[id] = clamp01(equilibrium + (state[id] - equilibrium) * dexp(-rate * elapsedMinutes));
-    }
-  }
-  return state;
+      // Samples can arrive out of order. At a join the earlier cell owns the endpoint.
+      let lo = 0,
+        hi = cells.length - 1;
+      while (lo < hi) {
+        const mid = (lo + hi) >>> 1;
+        if (required(cells[mid]).to < at) lo = mid + 1;
+        else hi = mid;
+      }
+      return evaluateCell(required(cells[lo]).cell, at);
+    };
+    return { id, read };
+  });
+  return (at: number, reservoirs = { ...context.continuation.state }): NeedReservoirs => {
+    const whole = Math.floor(at);
+    if (!Number.isSafeInteger(whole)) throw new RangeError('Invalid need clock');
+    const elapsed = whole - from;
+    if (elapsed < 0 || !Number.isSafeInteger(elapsed)) throw new RangeError('Invalid need duration');
+    const minutes = (elapsed + (at - whole)) / 60000;
+    for (const law of laws) reservoirs[law.id] = clamp01(law.read(at, minutes));
+    return reservoirs;
+  };
+}
+
+export function materializeNeeds(context: NeedKernelContext, at: number): NeedReservoirs {
+  return reservoirReader(context)(at);
 }
 
 /** Both perceived physiological paths and psychological reservoirs force affect. */
 export function needSatisfactionAt(context: NeedKernelContext, at: number): number {
-  const d = context.effective.builtins.NEEDS_DEFAULTS;
-  const reservoirs = materializeNeeds(context, at);
-  const body = (field: import('../run-schema.ts').BodyTrajectory['readout'][number]['field']) => {
+  return satisfactionReader(context)(at);
+}
+// Use one list of readouts for the value and for every interval cache key.
+function perceivedPaths(context: NeedKernelContext) {
+  const path = (field: import('../run-schema.ts').BodyTrajectory['readout'][number]['field']) => {
     const row = context.body.readout.find((r) => r.field === field);
     if (!row) throw new RangeError(`Need trajectory lacks ${field}`);
-    return readNeedScalar(row.path, at);
+    return row.path;
   };
-  const sleepy = body('perceived-sleepiness');
-  const levels: Record<NeedId, number> = {
-    ...reservoirs,
-    food: 1 - clamp01(body('perceived-hunger')),
-    water: 1 - clamp01(body('perceived-thirst')),
-    sleep: 1 - clamp01(sleepy),
-    rest: 1 - clamp01(body('perceived-fatigue') - d.restSleepinessOverlap * sleepy),
-    relief: 1 - clamp01(body('perceived-pain')),
+  return {
+    sleep: path('perceived-sleepiness'),
+    hunger: path('perceived-hunger'),
+    thirst: path('perceived-thirst'),
+    fatigue: path('perceived-fatigue'),
+    pain: path('perceived-pain'),
   };
+}
+function satisfactionReader(
+  context: NeedKernelContext,
+  read = reservoirReader(context),
+  paths = perceivedPaths(context),
+) {
+  const d = context.effective.builtins.NEEDS_DEFAULTS;
+  const sleep = scalarReader(paths.sleep),
+    hunger = scalarReader(paths.hunger),
+    thirst = scalarReader(paths.thirst),
+    fatigue = scalarReader(paths.fatigue),
+    pain = scalarReader(paths.pain);
   const [lowThreshold, highThreshold] = d.thresholdRange;
   if (lowThreshold === undefined || highThreshold === undefined)
     throw new RangeError('Invalid need threshold range');
-  let num = 0,
-    den = 0;
-  const { traits: t, values: v } = readCharacterTrajectory(context.character, at),
-    k = d.traitCoefficient;
-  const shifts: Partial<Record<NeedId, number>> = {
-    belonging: t.extraversion - 0.5,
-    safety: t.emotionality - 0.5,
-    leisure: 0.5 * (t.openness - 0.5) + 0.5 * (v.stimulation - 0.5),
-    competence: t.conscientiousness - 0.5,
-    meaning: v.tradition - 0.5,
-    autonomy: v.selfDirection - 0.5,
-    esteem: v.achievement - 0.5,
-    relief: 0.5 * (t.emotionality - 0.5),
+  const scratch = { ...context.continuation.state };
+  return (at: number) => {
+    const sleepy = sleep(at);
+    const current = read(at, scratch);
+    const { traits: t, values: v } = readCharacterTrajectory(context.character, at),
+      k = d.traitCoefficient;
+    let num = 0,
+      den = 0;
+    const add = (base: number, value: number, shift = 0) => {
+      const threshold = clamp(base + k * shift, lowThreshold, highThreshold);
+      const level = clamp01(value),
+        deficit = clamp01((threshold - level) / threshold);
+      const u = clamp01(
+        (1 - d.urgencyTail) * dpow(deficit, d.urgencySteepness) + d.urgencyTail * dpow(1 - level, 2),
+      );
+      const weight = d.meanFloorWeight + u;
+      num += weight * level;
+      den += weight;
+    };
+    // Accumulate in NEED_ORDER. The trajectory read makes no temporary
+    // level or threshold records for the twelve terms at each sample.
+    const b = d.thresholds;
+    add(b.food, 1 - clamp01(hunger(at)));
+    add(b.water, 1 - clamp01(thirst(at)));
+    add(b.sleep, 1 - clamp01(sleepy));
+    add(b.rest, 1 - clamp01(fatigue(at) - d.restSleepinessOverlap * sleepy));
+    add(b.relief, 1 - clamp01(pain(at)), 0.5 * (t.emotionality - 0.5));
+    add(b.safety, current.safety, t.emotionality - 0.5);
+    add(b.belonging, current.belonging, t.extraversion - 0.5);
+    add(b.esteem, current.esteem, v.achievement - 0.5);
+    add(b.autonomy, current.autonomy, v.selfDirection - 0.5);
+    add(b.competence, current.competence, t.conscientiousness - 0.5);
+    add(b.leisure, current.leisure, 0.5 * (t.openness - 0.5) + 0.5 * (v.stimulation - 0.5));
+    add(b.meaning, current.meaning, v.tradition - 0.5);
+    return clamp01(num / den);
   };
-  for (const id of NEED_ORDER) {
-    const threshold = clamp(d.thresholds[id] + k * (shifts[id] ?? 0), lowThreshold, highThreshold);
-    const level = clamp01(levels[id]),
-      deficit = clamp01((threshold - level) / threshold);
-    const u = clamp01(
-      (1 - d.urgencyTail) * dpow(deficit, d.urgencySteepness) + d.urgencyTail * dpow(1 - level, 2),
-    );
-    const weight = d.meanFloorWeight + u;
-    num += weight * level;
-    den += weight;
-  }
-  return clamp01(num / den);
 }
 
 /** Deterministic adaptive quartic projection; error values are estimates, not certificates. */
 export function projectNeedTrajectory(context: NeedKernelContext): import('../run-schema.ts').NeedTrajectory {
+  return projection(context);
+}
+function projection(context: NeedKernelContext, read?: ReturnType<typeof reservoirReader>) {
   // Pure in the inputs below; frozen trajectory pieces (memo products) enter by identity.
   // body.id names only the condition, so the readout segments themselves are keyed.
   const d = context.effective.builtins;
@@ -422,8 +460,16 @@ export function projectNeedTrajectory(context: NeedKernelContext): import('../ru
     keyOf(d.NEEDS_DEFAULTS),
     keyOf(d.ENVIRONMENT_DEFAULTS),
   ]);
-  const readout = context.body.readout.map((r) => [r.field, r.path.segments.map((s) => keyOf(s))]);
-  return needPaths.get(`${premises}${JSON.stringify(readout)}`, () => buildNeedTrajectory(context, premises));
+  // A field name is a string, a frozen segment serial a number and a
+  // mutable segment an object. Their JSON encodings cannot overlap.
+  const readout: (string | number | object)[] = [];
+  for (const { field, path } of context.body.readout) {
+    readout.push(field);
+    for (const s of path.segments) readout.push(Object.isFrozen(s) ? serial(s) : s);
+  }
+  return needPaths.get(`${premises}${JSON.stringify(readout)}`, () =>
+    buildNeedTrajectory(context, premises, read),
+  );
 }
 type NeedSegments = import('../run-schema.ts').ScalarTrajectory['segments'];
 const needPaths = new Memo<import('../run-schema.ts').NeedTrajectory>(256);
@@ -435,6 +481,7 @@ const needIds = new Memo<{ id: import('../run-schema.ts').Hash }>(256);
 function buildNeedTrajectory(
   context: NeedKernelContext,
   premises: string,
+  read?: ReturnType<typeof reservoirReader>,
 ): import('../run-schema.ts').NeedTrajectory {
   // Body descriptors retain full canonical cells even when materialized inside one.
   // Fit those cells, never a caller-clipped subinterval under the same identity.
@@ -448,9 +495,18 @@ function buildNeedTrajectory(
     throw new RangeError('Need trajectory lacks canonical body coverage');
   const segments: NeedSegments[number][] = [];
   let evaluations = 0;
+  const inputs = perceivedPaths(context);
+  const satisfaction = satisfactionReader(context, read, inputs);
+  const sampled = new Map<number, number>();
   const sample = (at: number) => {
+    // Adjacent intervals and bisections share abscissae. The work contract
+    // still counts every request, including a repeated endpoint.
     if (++evaluations > 8192) throw new EngineLimitError('Need trajectory work limit exceeded');
-    return needSatisfactionAt(context, at);
+    const known = sampled.get(at);
+    if (known !== undefined) return known;
+    const value = satisfaction(at);
+    sampled.set(at, value);
+    return value;
   };
   const fit = (left: number, right: number): void => {
     if (segments.length >= 1024) throw new EngineLimitError('Need trajectory segment limit exceeded');
@@ -487,23 +543,32 @@ function buildNeedTrajectory(
   };
   if (from === to) segments.push({ kind: 'constant', from, to, value: sample(from) });
   else {
-    const boundaries = [
-      ...new Set([
-        from,
-        to,
-        ...context.body.readout
-          .flatMap((r) => r.path.segments.flatMap((s) => [s.from, s.to]))
-          .filter((t) => t > from && t < to),
-      ]),
-    ].sort((a, b) => a - b);
+    // Every body readout contributes breakpoints to the mesh. Once an
+    // interval [a, b] is fixed, only the five perceived paths above can
+    // affect its samples. Their order is fixed by perceivedPaths.
+    const cuts = new Set([from, to]);
+    for (const row of context.body.readout)
+      for (const s of row.path.segments) {
+        if (s.from > from && s.from < to) cuts.add(s.from);
+        if (s.to > from && s.to < to) cuts.add(s.to);
+      }
+    const boundaries = [...cuts].sort((a, b) => a - b);
+    // Samples at a shared endpoint read the earlier segment.
+    const readers = Object.values(inputs).map((path) => {
+      const ids = path.segments.map((s) => keyOf(s));
+      let first = 0;
+      return (a: number, b: number) => {
+        while (first < ids.length && required(path.segments[first]).to < a) first++;
+        let limit = first;
+        while (limit < ids.length && required(path.segments[limit]).from <= b) limit++;
+        return ids.slice(first, limit);
+      };
+    });
     for (let i = 1; i < boundaries.length; i++) {
       const a = boundaries[i - 1],
         b = boundaries[i];
       if (a === undefined || b === undefined) continue;
-      const read = context.body.readout.map((r) => [
-        r.field,
-        r.path.segments.filter((s) => s.from <= b && s.to >= a).map((s) => keyOf(s)),
-      ]);
+      const read = readers.map((scan) => scan(a, b));
       let fitted = false;
       const known = needFits.get(`${premises}${a},${b}${JSON.stringify(read)}`, () => {
         fitted = true;
@@ -542,6 +607,19 @@ function buildNeedTrajectory(
   };
 }
 
+/** The declaration holds psychological stores at this phase of the day.
+ * Rebase future relaxation at the end, after any reached appraisals. */
+export function passNeeds(state: Readonly<NeedReservoirs>, person: string, to: number) {
+  return {
+    ...output({ ...state }, to),
+    continuation: {
+      anchor: { at: to, conditionId: `passage:needs:${person}:${to}` },
+      state: { ...state },
+      numericalPolicy: DAILY_NUMERICAL_POLICY as typeof DAILY_NUMERICAL_POLICY,
+    },
+  };
+}
+
 export const needsOwner: import('../run-schema.ts').NeedsOwner = {
   read(state, context) {
     const d = context.effective.builtins.NEEDS_DEFAULTS,
@@ -554,7 +632,7 @@ export const needsOwner: import('../run-schema.ts').NeedsOwner = {
       rest: 1 - clamp01(perceived.fatigue - d.restSleepinessOverlap * perceived.sleepiness),
       relief: 1 - clamp01(perceived.pain),
     };
-    return [...PHYSIOLOGICAL_NEEDS, ...PSYCHOLOGICAL_NEEDS].map((id) => {
+    return NEED_ORDER.map((id) => {
       const level = clamp01(levels[id]),
         threshold = needThreshold(context, id, d),
         deficit = clamp01((threshold - level) / threshold);
@@ -589,7 +667,8 @@ export const needsOwner: import('../run-schema.ts').NeedsOwner = {
               ...(isDaily ? { numericalPolicy: DAILY_NUMERICAL_POLICY } : {}),
             },
           };
-    const state = materializeNeeds(kernel, context.to);
+    const read = reservoirReader(kernel);
+    const state = read(context.to);
     // Every daily boundary is already a semantic scheduler boundary. Retaining
     // its reached reservoir values bounds varying-force integration to one day
     // instead of reintegrating the entire chapter at every trajectory sample.
@@ -607,7 +686,7 @@ export const needsOwner: import('../run-schema.ts').NeedsOwner = {
     return {
       state,
       continuation,
-      trajectory: projectNeedTrajectory(kernel),
+      trajectory: projection(kernel, read),
       effects: { terms: [], modifiers: [], appraisals: [] },
       events: [],
       nextBoundary: null,

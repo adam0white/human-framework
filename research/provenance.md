@@ -1,0 +1,17 @@
+# Calendar policy and evidence
+
+Each row connects a held understanding or an engineering choice to its source record, the code that applies it and an executable control. The host supplies local times. HF projects those times onto a schedule. The controls check that projection and its limits. They cannot verify an astronomical calculation, an interpretation or a person’s standing.
+
+| Decision | Source record | Implementation | Control |
+|---|---|---|---|
+| [End of Fajr](decisions.md#schedule-sunrise) | [Supplied sunrise](prayer-times-sources.md#five-windows) | [prayerWindows](../packages/human/src/agenda/prayer.ts) | [all five windows follow the supplied table through tomorrow’s dawn](../packages/human/test/prayer-policy.test.ts) |
+| [Start of Asr](decisions.md#schedule-afternoon) | [Host convention](prayer-times-sources.md#five-windows) | [prayerWindows](../packages/human/src/agenda/prayer.ts) | [all five windows follow the supplied table through tomorrow’s dawn](../packages/human/test/prayer-policy.test.ts) |
+| [End of Maghrib](decisions.md#schedule-twilight) | [Host twilight convention](prayer-times-sources.md#twilight) | [prayerWindows](../packages/human/src/agenda/prayer.ts) | [all five windows follow the supplied table through tomorrow’s dawn](../packages/human/test/prayer-policy.test.ts) |
+| [End of Isha](decisions.md#schedule-dawn) | [Next dawn](prayer-times-sources.md#five-windows) | [prayerWindows](../packages/human/src/agenda/prayer.ts) | [adjacent prayer days must agree on dawn regardless of input order](../packages/human/test/run-worship-calendar.test.ts) |
+| [Time of commencement](decisions.md#schedule-begin) | [Finishing after the window](prayer-times-sources.md#begun-in-time) | [beganInTime](../packages/human/src/agenda/agenda.ts) | [a daily prayer keeps its window only when it begins inside it](../packages/human/test/run-worship-calendar.test.ts) |
+| [Approximate intervals](decisions.md#schedule-intervals) | [Disliked times](prayer-times-sources.md#disliked-intervals) | [inMakruhTime](../packages/human/src/agenda/prayer.ts) | [the three approximate intervals include their start and exclude their end](../packages/human/test/prayer-policy.test.ts) |
+| [Missed Eid prayer](decisions.md#schedule-eid) | [Individual make-up](eid-and-mourning-sources.md#eid-prayer) | [agendaOwner](../packages/human/src/agenda/agenda.ts) | [a missed Eid prayer has no individual make-up even when held as obligatory](../packages/human/test/qada.test.ts) |
+| [Missed daily prayers](decisions.md#schedule-missed) | [Unconsciousness](capacity-and-excuse-sources.md#loss-of-consciousness) | [agendaOwner](../packages/human/src/agenda/agenda.ts) | [only distinct daily prayers count towards, and are dropped by, the unconsciousness waiver](../packages/human/test/qada.test.ts) |
+| [Supplied eligibility](decisions.md#GDI-162) | [Zakat al-fitr](eid-and-mourning-sources.md#2) | [zakatAlFitr](../packages/human/src/agenda/fitr.ts) | [unknown eligibility and missing held understanding manufacture no payment duty](../packages/human/test/zakat-al-fitr.test.ts) |
+
+The prayer time helpers also support authored calendars outside the run interface. The run interface admits only its documented inputs. See the [calendar admission controls](../packages/human/test/run-worship-calendar.test.ts). The [index check](../scripts/provenance.test.ts) runs with the scripts tests. Its negative control removes a source anchor in memory.

@@ -15,6 +15,7 @@ import type {
   Time,
   Unit,
 } from '../run-schema.ts';
+import { expressionChange, validDeeds, witness } from './episodes.ts';
 export type SocialActor = Pick<ActorState, 'id' | 'now' | 'traits' | 'values' | 'social'> & {
   conscience: Pick<ActorState['conscience'], 'norms'>;
   memory: Pick<ActorState['memory'], 'sourceTrust'>;
@@ -63,6 +64,7 @@ interface RoleBaseline {
 
 export const SOCIAL_DEFAULTS = {
   maxRelationships: 80,
+  continuingBonds: 32,
   defaultTrust: 0.5,
   /** Roles whose ties do not lose familiarity and count as family for benevolence. */
   familyRoles: ['spouse', 'parent', 'child', 'sibling', 'grandparent', 'grandchild'] as readonly string[],
@@ -189,14 +191,15 @@ export function relationshipWith(p: SocialActor, otherId: PersonId): Relationshi
 }
 
 /** Index of the relationship to drop: least familiar non-role tie, else least familiar overall. */
-function evictionIndex(rels: readonly Relationship[]): number {
+function evictionIndex(rels: readonly Relationship[], deceased: boolean, keep: Relationship): number {
   let best = -1;
   let bestKey: [number, number, number, string] | undefined;
   rels.forEach((r, i) => {
+    if (r === keep || isDeceasedTie(r) !== deceased) return;
     const key: [number, number, number, string] = [
-      r.roles.length > 0 ? 1 : 0,
+      r.roles.some((role) => role !== DECEASED_ROLE) ? 1 : 0,
       r.familiarity,
-      r.lastInteraction,
+      r.deceasedAt ?? r.lastInteraction,
       r.otherId,
     ];
     if (
@@ -213,9 +216,21 @@ function evictionIndex(rels: readonly Relationship[]): number {
   return best;
 }
 
+// Reuse each relationship's frozen data as its sole continuing record.
+// The living keep their original capacity. Continuing ties may also use
+// empty slots up to a combined ceiling, without a second copy or index.
+function trimTies(rels: Relationship[], keep: Relationship) {
+  const live = SOCIAL_DEFAULTS.maxRelationships;
+  if (rels.length <= live) return;
+  const ceiling = live + SOCIAL_DEFAULTS.continuingBonds;
+  const occupied = rels.reduce((n, r) => n + Number(!isDeceasedTie(r)), 0);
+  if (occupied > live) rels.splice(evictionIndex(rels, false, keep), 1);
+  else if (rels.length > ceiling) rels.splice(evictionIndex(rels, true, keep), 1);
+}
+
 function insertBounded(rels: Relationship[], rel: Relationship): void {
-  while (rels.length >= SOCIAL_DEFAULTS.maxRelationships) rels.splice(evictionIndex(rels), 1);
   rels.push(rel);
+  trimTies(rels, rel);
 }
 
 /** Returns the stored relationship, inserting a default one (bounded, evicting) if absent. */
@@ -249,6 +264,7 @@ export function seedTie(p: SocialActor, spec: Partial<Relationship> & { otherId:
       lastInteraction: spec.lastInteraction ?? p.now,
     };
     if (spec.deceasedAt !== undefined) seeded.deceasedAt = spec.deceasedAt;
+    if (spec.deathReport) seeded.deathReport = { ...spec.deathReport };
     insertBounded(p.social.relationships, seeded);
     return seeded;
   }
@@ -428,6 +444,7 @@ export function judge(
   observed: { actorId: string; norms: NormTag[]; targetId?: string; valence?: number },
   held: readonly HeldNorm[],
   now: Time,
+  novelty = 1,
 ): { praiseworthiness: number } {
   let score = 0;
   for (const tag of observed.norms) {
@@ -453,8 +470,8 @@ export function judge(
     rel.respect = nudgeSigned(rel.respect, praiseworthiness * J.respect * bias);
     rel.trust = nudgeUnit(rel.trust, praiseworthiness * J.trustLoss * bias);
   } else if (praiseworthiness > 0) {
-    rel.respect = nudgeSigned(rel.respect, praiseworthiness * J.respect);
-    rel.trust = nudgeUnit(rel.trust, praiseworthiness * J.trustGain);
+    rel.respect = nudgeSigned(rel.respect, praiseworthiness * J.respect * novelty);
+    rel.trust = nudgeUnit(rel.trust, praiseworthiness * J.trustGain * novelty);
   }
   if (harmToClose < 0) rel.affection = nudgeSigned(rel.affection, harmToClose * J.harmToClose * bias);
   growFamiliarity(rel, J.witnessFamiliarity);
@@ -499,7 +516,8 @@ export function deceasedIds(p: SocialActor): PersonId[] {
  * the 'deceased' role and `deceasedAt`. Idempotent: an earlier `deceasedAt` is kept.
  */
 export function markDeceased(p: SocialActor, otherId: PersonId, at: Time): Relationship {
-  const rel = ensureRelationship(p, otherId, at);
+  const rel = p.social.relationships.find((r) => r.otherId === otherId);
+  if (!rel) return seedTie(p, { otherId, roles: [DECEASED_ROLE], deceasedAt: at, lastInteraction: at });
   if (!rel.roles.includes(DECEASED_ROLE)) rel.roles.push(DECEASED_ROLE);
   if (rel.deceasedAt === undefined || at < rel.deceasedAt) rel.deceasedAt = at;
   return rel;
@@ -689,6 +707,23 @@ export function reputation(
 }
 
 /** Canonical owner; received signs remain estimates and never access the target. */
+/** The social owner projects every non-family tie over the same span. The
+ * exponential factor depends on the span and parameter, never the person. */
+export function ageSocialTies(
+  relationships: Relationship[],
+  minutes: number,
+  d: Pick<typeof SOCIAL_DEFAULTS, 'familyRoles' | 'familiarityHalfLife' | 'affectionHalfLife'>,
+) {
+  if (!relationships.length) return;
+  const familiarity = decay(1, minutes, d.familiarityHalfLife);
+  const affection = decay(1, minutes, d.affectionHalfLife);
+  for (const rel of relationships) {
+    if (!rel.roles.some((role) => d.familyRoles.includes(role)) && !isDeceasedTie(rel))
+      rel.familiarity = 0 + rel.familiarity * familiarity;
+    if (!rel.roles.length) rel.affection = 0 + rel.affection * affection;
+  }
+}
+
 export const socialOwner: import('../run-schema.ts').SocialOwner = {
   initialize(input) {
     return {
@@ -704,12 +739,7 @@ export const socialOwner: import('../run-schema.ts').SocialOwner = {
     if (elapsed < 0n || elapsed > BigInt(Number.MAX_SAFE_INTEGER))
       throw new RangeError('Invalid social span');
     const d = context.effective.builtins.SOCIAL_DEFAULTS;
-    for (const rel of state.relationships) {
-      if (!rel.roles.some((role) => d.familyRoles.includes(role)) && !isDeceasedTie(rel))
-        rel.familiarity = decay(rel.familiarity, Number(elapsed) / 60000, d.familiarityHalfLife);
-      if (rel.roles.length === 0)
-        rel.affection = decay(rel.affection, Number(elapsed) / 60000, d.affectionHalfLife);
-    }
+    ageSocialTies(state.relationships, Number(elapsed) / 60000, d);
     return {
       state,
       continuation: cloneData(
@@ -752,6 +782,23 @@ export const socialOwner: import('../run-schema.ts').SocialOwner = {
         const pc = input.percept,
           at = context.at,
           byMe = pc.actorId === actor.id;
+        if (pc.witnessedAlive && pc.channel === 'saw' && pc.actorId && !byMe) {
+          const tie = state.relationships.find((r) => r.otherId === pc.actorId);
+          if (
+            tie?.deathReport &&
+            tie.deceasedAt !== undefined &&
+            pc.occurredAt > tie.deceasedAt &&
+            pc.occurredAt <= at
+          ) {
+            delete tie.deathReport;
+            delete tie.deceasedAt;
+            tie.roles = tie.roles.filter((role) => role !== DECEASED_ROLE);
+            tie.lastInteraction = at;
+            trimTies(state.relationships, tie);
+          }
+        }
+        const response = pc.deedId || pc.threatOutcome ? witness(state, actor.id, pc, at) : undefined;
+        if (response?.duplicate) break;
         const push = (appraisal: import('../run-schema.ts').AppraisalData) =>
           appraisals.push({
             id: `${pc.id}:social:${appraisals.length}`,
@@ -815,6 +862,7 @@ export const socialOwner: import('../run-schema.ts').SocialOwner = {
                 },
                 actor.conscience.norms,
                 at,
+                response?.novelty,
               ).praiseworthiness
             : 0;
         const valence = clampSigned(pc.valence ?? 0);
@@ -849,7 +897,7 @@ export const socialOwner: import('../run-schema.ts').SocialOwner = {
           push({
             at,
             kind: 'prospect',
-            desirability: threat.desirability,
+            desirability: threat.desirability * (response?.alarm ?? 1),
             likelihood: threat.likelihood,
             cause: threat.cause,
             ...(threat.sourceId !== undefined ? { threatFrom: threat.sourceId } : {}),
@@ -869,9 +917,24 @@ export const socialOwner: import('../run-schema.ts').SocialOwner = {
         });
         break;
       }
-      case 'glimpse':
-        glimpse(actor, input.data.target, input.data.signs as OutwardSigns, context.at, input.data.clarity);
+      case 'glimpse': {
+        const { target, clarity, evidenceId, signs } = input.data;
+        glimpse(actor, target, signs as OutwardSigns, context.at, clarity);
+        if (target !== actor.id)
+          for (const appraisal of expressionChange(previous, state, target, clarity, context.at)) {
+            appraisals.push({
+              id: `${evidenceId}:expression:${appraisals.length}`,
+              cause: evidenceId,
+              person: actor.id,
+              at: context.at,
+              applyPhase: context.phase,
+              from: 'social',
+              to: 'affect',
+              appraisal,
+            });
+          }
         break;
+      }
       case 'report':
         hear(
           actor,
@@ -896,10 +959,14 @@ export const socialOwner: import('../run-schema.ts').SocialOwner = {
         state.groups.memberOf = [...input.data.self];
         for (const other of input.data.others) meet(actor, other.person, other.groups, context.at);
         break;
-      case 'death-heard':
-        if (state.relationships.some((r) => r.otherId === input.data.deceased))
-          markDeceased(actor, input.data.deceased, context.at);
+      case 'death-heard': {
+        const tie = state.relationships.find((r) => r.otherId === input.data.deceased);
+        if (tie && !isDeceasedTie(tie)) {
+          const news = markDeceased(actor, input.data.deceased, context.at);
+          news.deathReport = { reporter: input.data.reporter, evidenceId: input.data.evidenceId };
+        }
         break;
+      }
       case 'spouse-role':
         seedTie(actor, { otherId: input.other, roles: ['spouse'] });
         break;
@@ -918,7 +985,10 @@ export const socialOwner: import('../run-schema.ts').SocialOwner = {
     const fail = (path: string) =>
       issues.push({ path, code: 'invalid-schema', message: 'Invalid social evidence' });
     if (
-      state.relationships.length > SOCIAL_DEFAULTS.maxRelationships ||
+      state.relationships.length > SOCIAL_DEFAULTS.maxRelationships + SOCIAL_DEFAULTS.continuingBonds ||
+      (state.relationships.length > SOCIAL_DEFAULTS.maxRelationships &&
+        state.relationships.filter((r) => r.deceasedAt === undefined && !r.roles.includes(DECEASED_ROLE))
+          .length > SOCIAL_DEFAULTS.maxRelationships) ||
       new Set(state.relationships.map((r) => r.otherId)).size !== state.relationships.length ||
       state.groups.memberOf.length > GROUP_DEFAULTS.maxGroups ||
       new Set(state.groups.memberOf).size !== state.groups.memberOf.length ||
@@ -928,6 +998,7 @@ export const socialOwner: import('../run-schema.ts').SocialOwner = {
       state.impressions.length > IMPRESSION_DEFAULTS.maxImpressions
     )
       fail('social');
+    if (state.deeds && !validDeeds(state.deeds)) fail('social.deeds');
     for (const r of state.relationships)
       if (
         !r.otherId ||
@@ -939,6 +1010,7 @@ export const socialOwner: import('../run-schema.ts').SocialOwner = {
         r.familiarity < 0 ||
         r.familiarity > 1 ||
         !Number.isSafeInteger(r.lastInteraction) ||
+        (r.deathReport && (r.deceasedAt === undefined || !r.roles.includes(DECEASED_ROLE))) ||
         (r.deceasedAt !== undefined && !Number.isSafeInteger(r.deceasedAt))
       )
         fail('social.relationships');

@@ -6,6 +6,8 @@ A TypeScript library for game characters who decide for themselves: you suggest,
 
 **Play now: [human.adamwhite.work](https://human.adamwhite.work)**
 
+Try **The crossing**. Remove a ferry ticket, change the river level or raise the value of staying at the mill. Open the route comparison to see which alternatives remain and what each costs. Switch to **The kiln** and record one exception to a pattern the potter has learned. Both use the published interfaces in the browser.
+
 The game lab moved to [adam0white/games](https://github.com/adam0white/games) (folder `lab/`) on 2026-12-15 with its history. This repository holds the framework and the home page of human.adamwhite.work.
 
 ![The Human Framework home page](docs/screenshots/home.webp)
@@ -90,6 +92,9 @@ A person's conscience weighs norms from a catalog the host supplies. The bundled
 
 ## Docs
 
+- [Host starter](docs/host-starter.md) and [host guide](docs/host-kit.md) cover installation, a playable turn, receipts and recovery.
+- [Performance measurements](docs/performance-5.md) compare the costs of live decisions, whole runs and replay. [Time between visits](docs/time-passage.md) describes the limits of advancing quiet days.
+- [Decision evidence](docs/decision-evidence.md) compares two branches with a third run from a saved checkpoint.
 - [docs/framework.md](docs/framework.md): architecture, modules and the state each owns, the utility terms, host protocols, determinism and saves.
 - [docs/api.md](docs/api.md): every export (generated: `npm run api-doc`).
 - [docs/faculty-inventory.md](docs/faculty-inventory.md): every human faculty HF aims to model, marked Done, Partial, Missing or Excluded against the code.

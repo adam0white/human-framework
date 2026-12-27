@@ -38,7 +38,10 @@ export function wordingIssue(
       if (variants.length < 1 || new Set(variants).size !== variants.length)
         return issue(`${label} needs at least one distinct string`);
       for (const variant of variants)
-        if (!variant.trim() || JSON.stringify(templateSlots(variant)) !== expected)
+        if (
+          (!variant.trim() && !(key.startsWith('reason.') && variant === '' && variants.length === 1)) ||
+          JSON.stringify(templateSlots(variant)) !== expected
+        )
           return issue(`${label} must keep exactly the template's named slots`);
     }
   }
@@ -49,6 +52,9 @@ export function wordingIssue(
       authoredWordings(lexicon, person, 'suggestion.resolved') ?? NARRATION_TEMPLATES['suggestion.resolved'];
     if (frames.every((frame) => /\bI\s+\{verdict\}/u.test(frame))) continue;
     for (const key of Object.keys(NARRATION_FRAGMENTS).filter((key) => key.startsWith('verdict.'))) {
+      // This narrower form never falls back to a predicate. Missing it
+      // selects the required complete deferred.later sentence instead.
+      if (key === 'verdict.deferred.promise') continue;
       if (!authoredWordings(lexicon, person, key))
         return {
           code: 'invalid-schema',

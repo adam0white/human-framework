@@ -3,6 +3,7 @@
  * continuations, behavioral ranges, bounded queues and their local references.
  */
 import { Memo } from './core/memo.ts';
+import { experienceIssue } from './experience/experience.ts';
 import { hashCanonical } from './run-canonical.ts';
 import type * as T from './run-schema.ts';
 import { actorStream } from './run-state.ts';
@@ -53,6 +54,8 @@ export function validateActor(
       });
   };
   const own = (path: string, message: string) => issues.push({ path, code: 'invalid-admission', message });
+  const experienceError = experienceIssue(actor.experience, at, actor.id, actor.memory);
+  if (experienceError) own(`$.people.${actor.id}.experience`, experienceError);
   if (actor.id !== continuation.person || actor.now !== at || actor.life.bornAt > at)
     own(`$.people.${actor.id}`, 'actor identity, continuation or clock mismatch');
   // Admission, transaction validation and cold recovery share the same causal
@@ -62,6 +65,8 @@ export function validateActor(
       (episode) => episode.at > at || (episode.recalledAt !== undefined && episode.recalledAt > at),
     ) ||
     actor.memory.gists.some((gist) => gist.firstAt > at || gist.lastAt > at) ||
+    actor.social.deeds?.some((r) => r.receivedAt > at || (r.threat?.outcome && r.threat.outcome.at > at)) ||
+    actor.promptings.recent.some((r) => r.at > at || (r.reviewedAt !== undefined && r.reviewedAt > at)) ||
     Object.values(actor.skills).some((skill) => skill.lastPracticed > at)
   )
     own(`$.people.${actor.id}`, 'retained experience or practice is future-dated');

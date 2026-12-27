@@ -2,6 +2,7 @@
 import { beganInTime } from '../agenda/agenda.ts';
 import { cloneData } from '../core/clone.ts';
 import { clamp01, dpow } from '../core/index.ts';
+import { sameTask } from '../core/task.ts';
 import type {
   ActorState,
   HeldNorm,
@@ -142,7 +143,7 @@ export function normTerms(
 function obligationAnswered(p: NormActor, normId: string, aff: Offer): boolean {
   const list = p.agenda?.commitments;
   if (!list) return false;
-  const start = p.activity?.offer.id === aff.id ? p.activity.startedAt : p.now;
+  const start = p.activity !== null && sameTask(p.activity.offer, aff) ? p.activity.startedAt : p.now;
   let linked = false;
   for (const c of list) {
     if (c.normId !== normId || c.kind === 'abstain' || c.makeUpOf !== undefined) continue;

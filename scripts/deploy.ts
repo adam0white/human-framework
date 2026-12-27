@@ -1,8 +1,8 @@
 /**
  * Release workflow: require HEAD to equal fetched origin/main, regardless of local branch,
  * and a successful `ci` check belonging to
- * the CI workflow's push run on main for that SHA. Wait up to 15 minutes for pending CI;
- * fail closed on missing/failed/unavailable CI unless --full-check enables local checks.
+ * the CI workflow's push run on main for that SHA. Wait up to 30 minutes for pending CI;
+ * fail closed on missing/failed/unavailable CI except in local --dry-run --full-check rehearsals.
  * Build and deploy only from a fresh detached temporary worktree of that exact SHA,
  * installed with pnpm install --frozen-lockfile; always remove it afterwards. Local checkout edits are excluded.
  * --dry-run uses the same guards, install, build and cleanup; --trust-ci is a legacy alias.
@@ -18,6 +18,8 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { checkNode, requireMainCI } from './delivery.ts';
+
 const root = join(import.meta.dirname, '..');
 const run = (cmd: string, args: string[], quiet = false, timeout?: number, cwd = root): string =>
   execFileSync(cmd, args, {
@@ -28,6 +30,7 @@ const run = (cmd: string, args: string[], quiet = false, timeout?: number, cwd =
   }) ?? '';
 const git = (...args: string[]) => run('git', args, true).trim();
 
+checkNode(root);
 const dryRun = process.argv.includes('--dry-run');
 const fullCheck = process.argv.includes('--full-check');
 const legacyWrangler = process.argv.includes('--wrangler');
@@ -36,87 +39,18 @@ git('fetch', 'origin', 'main');
 const pushed = git('rev-parse', 'origin/main');
 if (commit !== pushed) throw new Error(`HEAD ${commit} is not origin/main ${pushed}: push it first`);
 
-type WorkflowRun = {
-  id: number;
-  name: string;
-  head_sha: string;
-  head_branch: string;
-  event: string;
-  status: string;
-  conclusion: string | null;
-  check_suite_id: number;
-};
-type Check = {
-  id: number;
-  name: string;
-  head_sha: string;
-  status: string;
-  conclusion: string | null;
-  html_url: string;
-  check_suite?: { id: number };
-};
-const apiPages = (endpoint: string): Record<string, unknown>[] => {
-  const pages: unknown = JSON.parse(run('gh', ['api', '--paginate', '--slurp', endpoint], true, 30_000));
-  if (!Array.isArray(pages) || pages.some((page) => !page || typeof page !== 'object'))
-    throw new Error('Unexpected GitHub API response');
-  return pages;
-};
-const pending = new Set(['queued', 'in_progress', 'waiting', 'requested', 'pending']);
 let trustedCiUrl: string | undefined;
 try {
-  const deadline = Date.now() + 15 * 60_000;
-  while (!trustedCiUrl) {
-    const runs = apiPages(
-      `repos/adam0white/human-framework/actions/runs?head_sha=${commit}&per_page=100`,
-    ).flatMap((page) => {
-      if (!Array.isArray(page.workflow_runs)) throw new Error('Unexpected workflow-runs page');
-      return page.workflow_runs as WorkflowRun[];
-    });
-    const workflow = runs
-      .filter(
-        (run) =>
-          run.name === 'CI' && run.head_sha === commit && run.head_branch === 'main' && run.event === 'push',
-      )
-      .sort((a, b) => b.id - a.id)[0];
-    if (!workflow) throw new Error(`Missing CI push workflow on main for ${commit}`);
-    if (workflow.status === 'completed' && workflow.conclusion !== 'success')
-      throw new Error(`CI workflow for ${commit} finished with ${workflow.conclusion ?? 'no conclusion'}`);
-    const checks = apiPages(
-      `repos/adam0white/human-framework/commits/${commit}/check-runs?filter=all&per_page=100`,
-    ).flatMap((page) => {
-      if (!Array.isArray(page.check_runs)) throw new Error('Unexpected check-runs page');
-      return page.check_runs as Check[];
-    });
-    const latestCi = checks
-      .filter(
-        (check) =>
-          check.name === 'ci' &&
-          check.head_sha === commit &&
-          typeof workflow.check_suite_id === 'number' &&
-          check.check_suite?.id === workflow.check_suite_id,
-      )
-      .sort((a, b) => b.id - a.id)[0];
-    if (latestCi?.status === 'completed' && latestCi.conclusion !== 'success')
-      throw new Error(`CI for ${commit} finished with ${latestCi.conclusion ?? 'no conclusion'}`);
-    if (workflow.status === 'completed' && latestCi?.status === 'completed') {
-      if (typeof latestCi.html_url !== 'string' || !latestCi.html_url)
-        throw new Error('CI check is missing its URL');
-      trustedCiUrl = latestCi.html_url;
-      break;
-    }
-    if (!pending.has(workflow.status) && !pending.has(latestCi?.status ?? ''))
-      throw new Error(`Missing or invalid ci check for CI workflow on ${commit}`);
-    console.log(`Waiting for CI for ${commit}: ${latestCi?.status ?? workflow.status}`);
-    const remaining = deadline - Date.now();
-    if (remaining <= 0) throw new Error(`Timed out after 15 minutes waiting for CI for ${commit}`);
-    await new Promise((resolve) => setTimeout(resolve, Math.min(15_000, remaining)));
-  }
+  trustedCiUrl = await requireMainCI(commit, run);
 } catch (error) {
-  if (!fullCheck) {
+  if (!dryRun || !fullCheck) {
     const reason = error instanceof Error ? error.message : String(error);
-    throw new Error(`Cannot deploy without successful CI: ${reason}. Use --full-check to run local checks.`, {
-      cause: error,
-    });
+    throw new Error(
+      `Cannot deploy without successful CI: ${reason}. Only --dry-run --full-check permits a local rehearsal.`,
+      {
+        cause: error,
+      },
+    );
   }
   console.warn('Could not trust CI; --full-check enabled local checks.', error);
 }
@@ -168,9 +102,25 @@ try {
     let frameOptions: string | null = null;
     for (let attempt = 0; attempt < 10 && live !== commit; attempt++) {
       if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, 3000));
-      const response = await fetch('https://human.adamwhite.work/release.json', { cache: 'no-store' });
-      frameOptions = response.headers.get('x-frame-options');
-      live = ((await response.json()) as { commit: string }).commit;
+      try {
+        const response = await fetch('https://human.adamwhite.work/release.json', {
+          cache: 'no-store',
+          signal: AbortSignal.timeout(8_000),
+        });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const manifest: unknown = await response.json();
+        if (
+          !manifest ||
+          typeof manifest !== 'object' ||
+          !('commit' in manifest) ||
+          typeof manifest.commit !== 'string'
+        )
+          throw new Error('Missing release commit');
+        live = manifest.commit;
+        frameOptions = response.headers.get('x-frame-options');
+      } catch (error) {
+        console.warn('Release verification attempt failed', attempt + 1, error);
+      }
     }
     if (live !== commit) throw new Error(`Live commit ${live} != ${commit}`);
     // apps/site/public/_headers sets this on every path. Its absence means the upload dropped the header rules.

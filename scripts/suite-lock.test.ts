@@ -1,8 +1,8 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { acquireSuiteLock, alive } from './suite-lock.ts';
@@ -158,4 +158,56 @@ it('recovers a dead reaper before taking over its stale owner', async () => {
   const release = await acquireSuiteLock({ ...options, wait: async () => {}, log: () => {} });
   expect(JSON.parse(readFileSync(join(options.directory, 'owner.json'), 'utf8')).pid).toBe(process.pid);
   release();
+});
+
+it('keeps earlier contenders ahead even when the latest one wakes first', async () => {
+  const options = { ...fixture(), log: () => {} };
+  const release = await acquireSuiteLock(options);
+  const wakes: Array<Array<() => void>> = [[], []];
+  const order: number[] = [];
+  const contenders = wakes.map(async (q, i) => {
+    const done = await acquireSuiteLock({
+      ...options,
+      wait: () => new Promise<void>((next) => q.push(next)),
+    });
+    order.push(i);
+    done();
+  });
+  const turn = () => new Promise<void>((done) => setImmediate(done));
+  await turn();
+  release();
+  for (const index of [1, 0, 1]) {
+    wakes[index]?.shift()?.();
+    await turn();
+  }
+  await Promise.all(contenders);
+  expect(order).toEqual([0, 1]);
+  expect(readdirSync(dirname(options.directory))).toEqual([]);
+});
+
+it('a cancelled wait leaves no ticket and a dead predecessor does not stall the queue', async () => {
+  const options = { ...fixture(), log: () => {} };
+  const release = await acquireSuiteLock(options);
+  await expect(
+    acquireSuiteLock({
+      ...options,
+      wait: async () => {
+        throw Error('cancelled');
+      },
+    }),
+  ).rejects.toThrow('cancelled');
+  release();
+  const dir = dirname(options.directory);
+  expect(readdirSync(dir)).toEqual([]);
+  const dead =
+    options.directory + '.wait-000000000000000000000000-2147483647-81f076ba-b279-4cef-bd58-6c81ad2fa02a';
+  writeFileSync(dead, '');
+  const done = await acquireSuiteLock({
+    ...options,
+    wait: async () => {
+      throw Error('stuck on dead process');
+    },
+  });
+  done();
+  expect(readdirSync(dir)).toEqual([]);
 });

@@ -137,6 +137,95 @@ describe('HF4 concurrent needs', () => {
     };
     expect(needSatisfactionAt(lonely, 0)).toBeLessThan(well);
   });
+  test('a trajectory sample equals the weighted mean of the twelve individual readings', () => {
+    const c = context();
+    const traits = {
+      ...c.traits,
+      emotionality: 0.92,
+      extraversion: 0.06,
+      conscientiousness: 0.23,
+      openness: 0.94,
+    };
+    const values = {
+      ...c.values,
+      stimulation: 0.77,
+      achievement: 0.07,
+      selfDirection: 0.83,
+      tradition: 0.14,
+    };
+    c.character = characterPath(frame(), traits, values);
+    c.environment = environmentPath(c.character);
+    c.continuation.state = {
+      safety: 0.19,
+      belonging: 0.08,
+      esteem: 0.12,
+      autonomy: 0.22,
+      competence: 0.21,
+      leisure: 0.27,
+      meaning: 0.11,
+    };
+    const perceived = { hunger: 0.81, thirst: 0.72, sleepiness: 0.55, fatigue: 0.93, pain: 0.74 };
+    c.body.readout = [
+      { field: 'perceived-pain', path: constant(perceived.pain) },
+      { field: 'perceived-thirst', path: constant(perceived.thirst) },
+      { field: 'perceived-sleepiness', path: constant(perceived.sleepiness) },
+      { field: 'perceived-fatigue', path: constant(perceived.fatigue) },
+      { field: 'perceived-hunger', path: constant(perceived.hunger) },
+    ];
+    const bodyReadout = { ...perceived, perceived, capacity: 0.9, alertness: 0.5 };
+    const before = structuredClone(c);
+    for (const at of [0, 417, 3_600_000, 86_400_000, 72_544]) {
+      const character = readCharacterTrajectory(c.character, at);
+      const readings = needsOwner.read(materializeNeeds(c, at), {
+        ...frame(at, c.effective),
+        body: bodyReadout,
+        traits: character.traits,
+        values: character.values,
+      });
+      expect(readings).toHaveLength(12);
+      let sum = 0,
+        total = 0;
+      for (const { level, urgency } of readings) {
+        const weight = c.effective.builtins.NEEDS_DEFAULTS.meanFloorWeight + urgency;
+        total += weight;
+        sum += level * weight;
+      }
+      expect(needSatisfactionAt(c, at)).toBe(sum / total);
+    }
+    expect(c).toEqual(before);
+  });
+  test('uses all body breakpoints and invalidates an interval on any changed perception', () => {
+    const c = context();
+    const cut = 31_777;
+    const physical: BodyTrajectory['readout'][number] = {
+      field: 'capacity',
+      path: {
+        from: 0,
+        to: 86_400_000,
+        segments: [
+          { kind: 'constant', from: 0, to: cut, value: 0.9 },
+          { kind: 'constant', from: cut, to: 86_400_000, value: 0.5 },
+        ],
+      },
+    };
+    const rows = c.body.readout;
+    c.body.readout = [physical, ...rows];
+    const original = projectNeedTrajectory(c);
+    expect(original.satisfaction.segments.some((s) => s.to === cut)).toBe(true);
+    for (const changed of rows) {
+      const altered = rows.map((row) => (row === changed ? { ...row, path: constant(0.96) } : row));
+      const other = { ...c, body: { ...c.body, readout: [physical, ...altered.reverse()] } };
+      const warm = projectNeedTrajectory(other);
+      expect(warm.satisfaction).not.toEqual(original.satisfaction);
+      expect(warm).toEqual(projectNeedTrajectory({ ...context(), body: other.body }));
+      // The fitted quartic has the fine mesh's 1e-12 local tolerance.
+      // The reference comparison above requires every coefficient exactly.
+      expect(Math.abs(readNeedScalar(warm.satisfaction, cut) - needSatisfactionAt(other, cut))).toBeLessThan(
+        1e-12,
+      );
+    }
+    expect(projectNeedTrajectory(c)).toEqual(original);
+  });
   test('quartic path agrees with actual source forcing over changing body conditions', () => {
     const c = {
       ...context(),
@@ -234,6 +323,14 @@ test('keeps actual varying command-forced belonging and crowded autonomy determi
   expect(materializeNeeds(c, 86400000)).toEqual(final);
   expect(final.belonging).toBeGreaterThan(materializeNeeds(context(), 86400000).belonging);
   expect(final.autonomy).toBeLessThan(materializeNeeds(context(), 86400000).autonomy);
+  // A fit samples many canonical cells and then revisits earlier times. Compare
+  // those cached reads to independent integrations from the original anchor.
+  const projected = projectNeedTrajectory(c);
+  for (const at of [86400000, 175, 57000000, 3600000, 120001, 0, 84192725]) {
+    expect(Math.abs(readNeedScalar(projected.satisfaction, at) - needSatisfactionAt(c, at))).toBeLessThan(
+      1e-9,
+    );
+  }
   expect(c).toEqual(before);
 });
 

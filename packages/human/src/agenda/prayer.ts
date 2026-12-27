@@ -30,6 +30,10 @@ export const RAMADAN_DEFAULTS = {
   mealImportance: 0.5,
   violatedBy: ['eat', 'drink'],
 };
+// Shared by pure host helpers and the schedule. A caller must not change a
+// future actor's commitments by mutating exported defaults.
+Object.freeze(RAMADAN_DEFAULTS.violatedBy);
+Object.freeze(RAMADAN_DEFAULTS);
 export const PRAYER_IMPORTANCE = 0.8;
 export const EID_PRAYER_IMPORTANCE = 0.5;
 const names = ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'] as const;

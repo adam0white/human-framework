@@ -73,6 +73,8 @@ export const effective: EffectiveParameters = {
       ],
       regulationExempt: ['guilt'],
       regulationShortening: 0.35,
+      reframeGain: 0.18,
+      appreciateGain: 0.1,
       gainBase: 0.6,
       gainSlope: 0.8,
       fearGainBase: 0.4,
@@ -930,6 +932,7 @@ export const effective: EffectiveParameters = {
     },
     SOCIAL_DEFAULTS: {
       maxRelationships: 80,
+      continuingBonds: 32,
       defaultTrust: 0.5,
       familyRoles: ['spouse', 'parent', 'child', 'sibling', 'grandparent', 'grandchild'],
       roleBaselines: {

@@ -4,6 +4,24 @@ This is the design reference for `packages/human` (`@adam0white/human-framework`
 
 For a game port, follow the [4.x run bridge and replay recipe](hf4-port-recipe.md). It records the first candidate, executable control and unresolved delivery gates.
 
+## HF 5.0 contract
+
+Use the [host API](../packages/human/README.md#the-run-api). Keep input, decision and receipt separate.
+The [experience projection](../packages/human/README.md#experience-between-visits) can be used
+independently by a Worker. In a run, only dated inputs write it. Body, memory, will and the host
+continue to own actual hunger, episodes, assent and settlement. [Performance trials](performance-5.md)
+separate exact replay controls from approximations over [quiet intervals](time-passage.md).
+
+| Question                             | Evidence                                                                                                                           | Result                                                                                                   |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Did the carrier choose a job?        | [Held rules](../packages/human/test/inference.test.ts) and [inspection receipts](../packages/human/test/inquiry.test.ts)           | A disputed route can justify inspecting the gate before taking freight.                                  |
+| Can a report be mistaken?            | [Recollection](../packages/human/test/recollection.test.ts) and [death news](../packages/human/test/tell-death.test.ts)            | An observer can revise an account without rewriting the episode.                                         |
+| Did an earlier plan have any effect? | [Completed work](../packages/human/test/purpose.test.ts) and [the cost of waiting](../research/opportunity-cost.md)                | Actual evidence and forecasts follow separate clocks.                                                    |
+| Who felt the consequences?           | [Witness](../packages/human/test/witness.test.ts) and [continuing bonds](../packages/human/test/continuing-bonds.test.ts) controls | The listener's attention, evidence, and ties matter. A prediction has no authority over a second person. |
+
+The weights and capacities in these models are engineering choices for fictional actors.
+The following HF 4 and earlier sections document their respective editions.
+
 ## HF 4.x contract
 
 HF **4.x** retains the HF 4 host contract. A host uses the run calls (`createRun`, `createPerson`, `step`, `inspect`, `preview`, `exportRun`, `forkRun`, `restoreRun`, `replay`); the [package README](../packages/human/README.md) describes them. Every faculty is always on, every host change is a timestamped input to `step`, and every reading leaves through `inspect` or `preview`. The data contract is [`packages/human/src/run-schema.ts`](../packages/human/src/run-schema.ts). The [CHANGELOG](../CHANGELOG.md) 4.0.0 section lists what was removed and what moved to 4.1.

@@ -60,8 +60,14 @@ it('reuses immutable closed days while mutable admissions and accessor values re
   expect(closed.days[0]?.state).toBeDefined();
   const mutable = JSON.parse(JSON.stringify(closed));
   expect(chronicleOwner.validate(mutable)).toEqual([]);
+  const resumed = noteChronicleOutcome(mutable, outcome, []);
+  expect(resumed.days[0]).not.toBe(mutable.days[0]);
+  expect(Object.isFrozen(mutable.days[0])).toBe(false);
+  expect(Object.isFrozen(resumed.days[0]?.illness.onset)).toBe(true);
+  expect(noteChronicleOutcome(resumed, outcome, []).days[0]).toBe(resumed.days[0]);
   mutable.days[0].material = Number.NaN;
   expect(() => noteChronicleOutcome(mutable, outcome, [])).toThrow();
+  expect(chronicleOwner.validate(resumed)).toEqual([]);
 
   const child = { value: 1 };
   const shallow = Object.freeze({ child });

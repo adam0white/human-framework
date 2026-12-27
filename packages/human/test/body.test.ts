@@ -37,6 +37,13 @@ it('keeps one anchored body path across irregular materializations and restore',
   expect(a.continuation).toEqual(b.continuation);
   expect(a.state.sleepPressure).toBeCloseTo(1 - 0.8 * Math.exp(-60 / 825), 10);
   expect(a.state.satiety).toBeLessThan(0.8);
+  // JSON field order is immaterial to the identity of a component.
+  const first = required(a.continuation.cells[0]);
+  const duplicate = { ...first, field: { recordId: first.field.recordId, component: first.field.component } };
+  const invalid = { ...a.continuation, cells: [...a.continuation.cells, duplicate] };
+  expect(bodyOwner.validate(a.state, invalid, a.dozeContinuation).map((x) => x.message)).toContain(
+    'duplicate continuous component',
+  );
 });
 it('drains bleeding and treats the actual receipt without future RNG', () => {
   let x = bodyOwner.initialize(initial(), frame());

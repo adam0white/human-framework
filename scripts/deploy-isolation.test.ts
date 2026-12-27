@@ -7,7 +7,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 vi.mock('node:fs', () => ({
   mkdtempSync: vi.fn(),
-  readFileSync: vi.fn(() => '{"version":"2.10.0"}'),
+  readFileSync: vi.fn((path: string) =>
+    path.endsWith('.node-version') ? process.versions.node : '{"version":"2.10.0"}',
+  ),
   writeFileSync: vi.fn(),
   rmSync: vi.fn(),
 }));
@@ -67,6 +69,7 @@ beforeEach(() => {
   vi.stubGlobal(
     'fetch',
     vi.fn().mockResolvedValue({
+      ok: true,
       headers: new Headers({ 'x-frame-options': 'DENY' }),
       json: async () => ({ commit }),
     }),
@@ -129,7 +132,10 @@ describe('deploy workflow identity and isolation', () => {
     });
     const resolver = commands.find(([cmd]) => cmd === process.execPath);
     expect(resolver?.[2]).toMatchObject({ cwd: checkout });
-    expect(fetch).toHaveBeenCalledWith('https://human.adamwhite.work/release.json', { cache: 'no-store' });
+    expect(fetch).toHaveBeenCalledWith('https://human.adamwhite.work/release.json', {
+      signal: expect.any(AbortSignal),
+      cache: 'no-store',
+    });
     expect(calls().at(-1)).toEqual(['git', ['worktree', 'remove', '--force', checkout]]);
     expect(rmSync).toHaveBeenCalledWith(temporary, { recursive: true, force: true });
   });
@@ -246,8 +252,8 @@ describe('deploy workflow identity and isolation', () => {
   it('stops after the pending wait expires', async () => {
     runs = [[workflow({ status: 'in_progress', conclusion: null })]];
     checks = [[check({ status: 'in_progress', conclusion: null })]];
-    const result = expect(run()).rejects.toThrow('Timed out after 15 minutes');
-    await vi.advanceTimersByTimeAsync(15 * 60_000);
+    const result = expect(run()).rejects.toThrow('Timed out after 30 minutes');
+    await vi.advanceTimersByTimeAsync(30 * 60_000);
     await result;
     expect(mkdtempSync).not.toHaveBeenCalled();
   });
@@ -289,12 +295,29 @@ describe('deploy workflow identity and isolation', () => {
   it('cleans up after a failing fallback check', async () => {
     runs = [[]];
     failure = 'npm run check';
-    await expect(run('--full-check')).rejects.toThrow('injected failure');
+    await expect(run('--dry-run', '--full-check')).rejects.toThrow('injected failure');
     expect(calls()).toContainEqual(['git', ['worktree', 'remove', '--force', checkout]]);
+  });
+
+  it('retries a dropped request, a transient error and bad JSON without uploading twice', async () => {
+    vi.mocked(fetch)
+      .mockRejectedValueOnce(new TypeError('connection reset'))
+      .mockResolvedValueOnce(Response.json({ commit }, { status: 503 }))
+      .mockResolvedValueOnce(new Response('<html>'))
+      .mockResolvedValueOnce(Response.json({}))
+      .mockResolvedValueOnce(Response.json({ commit: 'prior' }));
+    const result = run();
+    await vi.advanceTimersByTimeAsync(18_000);
+    await result;
+    expect(fetch).toHaveBeenCalledTimes(6);
+    expect(
+      calls().filter(([cmd, args]) => cmd === 'pnpm' && Array.isArray(args) && args.includes('deploy')),
+    ).toHaveLength(1);
   });
 
   it('cleans up after live verification fails', async () => {
     vi.mocked(fetch).mockResolvedValue({
+      ok: true,
       headers: new Headers({ 'x-frame-options': 'DENY' }),
       json: async () => ({ commit: 'wrong' }),
     } as Response);
