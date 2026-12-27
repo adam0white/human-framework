@@ -168,6 +168,49 @@ in each of four admissions across the version boundary. Eight malformed
 admissions left the destination unchanged. None of these tests requires
 access to a player's save.
 
+## Installed releases at each monthly boundary
+
+The timing comparison above held the engine identity fixed. A second check used
+**the installed modules with their own stamps**. Each process completed the same
+six-person workload. It exported after every step. Each export recorded separate
+SHA-256 digests of JSON for `initial`, `current` and the decoded `readRunHistory`
+result. The writer line gives the version and build separately. Each writer must
+restore its own final archive byte for byte and replay its own final full hash.
+
+The complete 36-line evidence streams matched for both npm packages and the
+5.0.1 GitHub release. The last line covered 1,096 days and 26,304 inputs.
+The SHA-256 of each stream was
+`461b53fbe782ed66d37c2a3d9275d79426b67bfa5eb7645e1ff18589094856be`.
+A one-day control changed Yusuf's fourth meal from 0.5 food to 0.125.
+The input count and initial digest stayed equal. The current and history
+digests both changed. A consumer without a local installation failed before
+stepping. Only the two sampled releases and this workload are covered.
+The extra exports change runtime costs. The instrumented run reports
+`acceptanceRun: false` and does not contribute to the speed measurement.
+
+From the HF checkout with its pinned Node, run this in Bash. The [driver](../scripts/bench-g7.ts)
+loads the installed entry and rejects fallback to an ancestor installation.
+
+```bash
+node scripts/suite-lock.ts -- bash -eu <<'CHECK'
+out=$(mktemp -d)
+trap 'rm -rf "$out"' EXIT
+for version in 5.0.0 5.0.1
+do
+  dir="$out/$version"
+  mkdir "$dir"
+  npm install --prefix "$dir" --no-fund --no-audit --ignore-scripts \
+    --save-exact "@adam0white/human-framework@$version"
+  node scripts/bench-g7.ts child --mode full --verify-consumer "$dir" >"$dir/check"
+  grep -F "\"package\":\"@adam0white/human-framework@$version\"" "$dir/check"
+  grep -F '"stage":"evidence"' "$dir/check" >"$dir/months"
+  test "$(wc -l <"$dir/months")" -eq 36
+done
+cmp "$out/5.0.0/months" "$out/5.0.1/months"
+shasum -a 256 "$out/5.0.1/months"
+CHECK
+```
+
 ## Supplemental body reuse and readout ordering
 
 Keep the first solver. We tested per-cell body reuse and readout ordering together against that solver in four fresh processes (A, B, B, A). The reduced Child workload advanced six people over 1,096 days with 26,304 timed receipts per run. Each run logged 36 transaction boundaries. We checked initial data, final state and history, and matched one complete final archive per run byte for byte to HF 5.0.0 under the private comparison identity. We did not compare intermediate snapshots. Cold restore and replay were exact.

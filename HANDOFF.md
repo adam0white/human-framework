@@ -1,10 +1,13 @@
-# HF 5.0.1 solver candidate · 2026-12-27
+# HF 5.0.1 published · 2026-12-27
 
 The [paired controls](docs/continuous-5.md) cut three-year stepping by 26–28%
 on this host. Export got slower. Leave Watch on ordinary time and all existing
-worlds on their original runtimes. Release 5.0.1 only after the
-[delivery checks](docs/roadmap.md#current-work--2026-12-27).
-The home and Exile use 5.0.0. Their versions can remain independently pinned.
+worlds on their original runtimes. The [release receipt](docs/releases.md)
+covers the signed commit, package verification and a clean consumer replay.
+The home and Exile use 5.0.0. Restoring a native archive requires the build
+that wrote it. Use a portable person to start a different chapter.
+The [monthly comparison](docs/continuous-5.md#installed-releases-at-each-monthly-boundary)
+reproduced the same states and histories in independent package installations.
 
 ## HF 5.0.0 published · 2026-12-27
 

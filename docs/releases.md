@@ -4,6 +4,16 @@ Moved verbatim from HANDOFF.md on 2026-10-20 (owner: "Trim handoff and other doc
 
 > Each receipt records its release-time state. Historical site pins, “latest” labels and follow-up instructions are not current deployment or queue status. Package publication, SDK artifacts, game deployment and owner acceptance are separate outcomes. See [HANDOFF](../HANDOFF.md) for the current coordination state.
 
+## HF 5.0.1 · 2026-12-27
+
+[Release v5.0.1](https://github.com/adam0white/human-framework/releases/tag/v5.0.1) names signed main [483572e0](https://github.com/adam0white/human-framework/commit/483572e0dcca1a05e96962ed016cd7aa18f34a4a). [PR 242](https://github.com/adam0white/human-framework/pull/242) passed hosted review and all 14 checks. [Push CI](https://github.com/adam0white/human-framework/actions/runs/52182873732) and [publication](https://github.com/adam0white/human-framework/actions/runs/52187428122) passed. The local release suite passed 814 tests in 211 files.
+
+A clean consumer installed `@adam0white/human-framework@5.0.1`. The registry signature and attestation verified. The uncompressed release and registry tar streams matched at SHA-256 `e6cbab3422f0f9232bc6d4c26cd73f8938ec57d8f81b5eb590f7126a1701b833`. The installed `minimal.ts` example completed three actions and verified replay with build `110048a685684b2ecfc7b512243c948c2d9e5b2ebf638b5de78f75b9d59176f6`.
+
+The registry named 5.0.1 before the tarball was retrievable here. A clean installation succeeded at 23:31 UTC. If this recurs, check the version, tarball and attestation separately before repeating any publication step. [All 36 monthly checkpoints](continuous-5.md#installed-releases-at-each-monthly-boundary) matched 5.0.0. The two published builds still require their own native archives. The package in Node, Chromium, WebKit and local workerd with both compatibility settings returned the same archive hash. We ran the existing [runtime probe](../scripts/check-runtime.ts) against each installed 5.0.1 entry with the package’s compiled canonical encoder. This tests local runtime behaviour. It does not measure live edge latency.
+
+See [the paired comparison](continuous-5.md) for the speed gains and the slower export. Keep existing worlds with their writer build. The [home](https://human.adamwhite.work/release.json) and Exile remain pinned to 5.0.0. This release changed neither deployment.
+
 ## HF 5.0.0 · 2026-12-27
 
 [Release v5.0.0](https://github.com/adam0white/human-framework/releases/tag/v5.0.0) names signed main [7a770290](https://github.com/adam0white/human-framework/commit/7a7702901a0af2214b3747b5f4a2a03b4ac993b9). [PR 241](https://github.com/adam0white/human-framework/pull/241) resolved the hosted review finding on double credit for a retained evidence ID. [Main CI](https://github.com/adam0white/human-framework/actions/runs/52164992172) passed before the tag. The local release ran 806 tests in 209 files. [The npm publisher](https://github.com/adam0white/human-framework/actions/runs/52175524377) succeeded at 21:42 UTC.
