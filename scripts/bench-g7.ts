@@ -1,20 +1,16 @@
-/** Opt-in workload benchmark. Node 26: node scripts/bench-g7.ts child|valley --mode quick|profile|full [--valley-repo /absolute/path] */
+/** Node 26: node scripts/bench-g7.ts child|valley --mode quick|profile|full.
+ * Valley uses --valley-repo. Child --verify-consumer /absolute/project records
+ * monthly comparisons from an installed package. See docs/continuous-5.md.
+ */
 import { deepStrictEqual } from 'node:assert';
 import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { cpus, loadavg } from 'node:os';
-import { isAbsolute, resolve } from 'node:path';
+import { isAbsolute, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import {
-  createPerson,
-  createRun,
-  exportRun,
-  readRunHistory,
-  replay,
-  restoreRun,
-  step,
-} from '../packages/human/src/index.ts';
+import * as source from '../packages/human/src/index.ts';
 import { authoredPerson, DAY, exampleSpec, need, START } from './bench-g7-child-host.ts';
 
 const args = process.argv.slice(2);
@@ -24,6 +20,20 @@ function option(name: string) {
   return i < 0 ? undefined : args[i + 1];
 }
 const mode = option('--mode') ?? 'quick';
+const consumer = option('--verify-consumer');
+if (args.includes('--verify-consumer') && (workload !== 'child' || !consumer || !isAbsolute(consumer)))
+  throw new Error('Use child --verify-consumer /absolute/path/to/installed/project');
+async function installed(root: string): Promise<typeof source> {
+  // Refuse a fallback to the repository or another ancestor's installation.
+  const name = '@adam0white/human-framework';
+  const directory = realpathSync(resolve(root, 'node_modules', name));
+  const entry = createRequire(resolve(root, 'package.json')).resolve(name);
+  if (!realpathSync(entry).startsWith(directory + sep))
+    throw new Error('Resolved outside the consumer package');
+  return import(pathToFileURL(entry).href);
+}
+const engine = consumer ? await installed(consumer) : source;
+const { createPerson, createRun, exportRun, readRunHistory, replay, restoreRun, step } = engine;
 function archiveControl(raw: string, history: unknown) {
   const path = option('--archive');
   const baseline = option('--baseline-archive');
@@ -54,7 +64,8 @@ console.log(
   JSON.stringify({
     workload,
     mode,
-    acceptanceRun: mode === 'full',
+    acceptanceRun: mode === 'full' && !consumer,
+    ...(consumer ? { verification: 'installed package, intermediate exports' } : {}),
     node: process.version,
     cpu: cpus()[0]?.model,
     load: loadavg(),
@@ -130,6 +141,23 @@ if (workload === 'child') {
     if (!result.reachedUntil || result.boundary.type !== 'until')
       throw new Error(JSON.stringify(result.boundary));
     console.log(JSON.stringify({ stage: 'checkpoint', days: end, stepMs: elapsed }));
+    if (consumer) {
+      // Keep writer identity and native self-checks separate from the three
+      // version-independent slices. Cold exports exclude this run from timing.
+      const copy = exportRun(run);
+      if (end === ends[0]) console.log(JSON.stringify({ stage: 'writer', engine: copy.engine }));
+      const digest = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
+      console.log(
+        JSON.stringify({
+          stage: 'evidence',
+          days: end,
+          inputs: count,
+          initial: digest(copy.initial),
+          current: digest(copy.current),
+          history: digest(readRunHistory(copy)),
+        }),
+      );
+    }
   }
   const exportStart = performance.now();
   const raw = JSON.stringify(exportRun(run));

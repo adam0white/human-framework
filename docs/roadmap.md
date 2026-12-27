@@ -12,7 +12,7 @@ meets that game's requirements. The new Exile world can start fresh.
 **Release acceptance.** Require the full local lane, independent hosted behaviour review,
 a signed revision, green aggregate CI on the exact revision, published package and source
 artifacts, a consumer installed from the package, successful replay and a checked home
-manifest. HF 5.0.0 met these gates on December 27. See the [release receipt](releases.md)
+manifest. HF 5.0.0 and 5.0.1 met these gates on December 27. See the [release receipt](releases.md)
 for publication and deployment evidence. The [inventory review](faculty-inventory.md) covers
 the 23 missing and 34 partial rows of the original 142-row census, including simulation limits.
 
@@ -45,7 +45,7 @@ the 23 missing and 34 partial rows of the original 142-row census, including sim
 
 ### Evidence still needed
 
-The [next continuous solver](continuous-5.md) meets the relative timing
+The [5.0.1 continuous solver](continuous-5.md) meets the relative timing
 gate in both run orders. The best three-year step still took 20.038 s.
 The two-second targets for stepping and restore remain open.
 
