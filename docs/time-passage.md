@@ -370,7 +370,7 @@ person's current skill. The chosen action differed on 78 days.
 These differences in the offers and choices were measured on the earlier
 development snapshot. We did not repeat this Watch experiment on the
 frozen build used for the [performance measurements](performance-5.md),
-`4fd1d49864aafbe106ff4a06c5bf2db98d4efb2e811d98c65eccc09c6ca9c313`.
+`e26d24ee387fd476a3ca9b9e7e5f9f2d28b37ecae930386860073ecaf54981db`.
 
 On year day 93 Idris completed craft in the control. The trial declared
 days 93 and 94. A declared practice can teach a skill, but supplies no

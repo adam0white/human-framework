@@ -16,16 +16,16 @@ Stop on any incomplete arm at 60 seconds, checked after each day. No time exclus
 
 ## Paired result
 
-HF 5.0.0 build `4fd1d498`, Node 26.12.0, Apple M4. Run
+HF 5.0.0 build `e26d24ee`, Node 26.12.0, Apple M4. Run
 `node scripts/bench-population.ts` once under the shared suite lock. Each pair
 had matching calendar digests and distinct outcome digests. Counts below
 show ranking by social history followed by the control.
 
 | Seed | Work pairs      | Conflicts     | Persistent maximal triangles | Trusted elders | Time (ms) |
 | ---- | --------------- | ------------- | ---------------------------- | -------------- | --------- |
-| 7    | 33,507 / 34,352 | 3,356 / 3,433 | 536 / 5                      | 4 / 0          | 518 / 450 |
-| 19   | 33,618 / 34,381 | 3,412 / 3,446 | 570 / 8                      | 5 / 0          | 355 / 431 |
-| 43   | 33,560 / 34,377 | 3,355 / 3,454 | 590 / 1                      | 4 / 0          | 351 / 429 |
+| 7    | 33,507 / 34,352 | 3,356 / 3,433 | 536 / 5                      | 4 / 0          | 434 / 487 |
+| 19   | 33,618 / 34,381 | 3,412 / 3,446 | 570 / 8                      | 5 / 0          | 367 / 442 |
+| 43   | 33,560 / 34,377 | 3,355 / 3,454 | 590 / 1                      | 4 / 0          | 353 / 434 |
 
 All three pairs passed both the triangle and trusted elder criteria. Both
 arms had zero persistent feuds. Each history arm had at least two disjoint
@@ -67,7 +67,7 @@ outside the intervention. It cannot establish ordinary-time performance.
 ## Annual workshop result
 
 On the same Apple M4 and build, the
-[annual workshop](../scripts/bench-workshop.ts) finished in **30.815 s**.
+[annual workshop](../scripts/bench-workshop.ts) finished in **30.895 s**.
 All 199 survivors reached 31,561,212,000 ms with 365 days accounted for
 and exactly 365 hours of pottery practice each. The host received 150,112
 events. All 2,378 social reports applied exactly once. One actor died.
@@ -76,18 +76,18 @@ Every survivor retained a tie to every assigned partner. The [measurements](popu
 
 | Part                          | Wall seconds |
 | ----------------------------- | -----------: |
-| Admit people                  |        0.045 |
-| Twelve blocks of routine work |       29.734 |
-| Twelve ordinary exchanges     |        0.862 |
-| Final inspection              |        0.157 |
-| Export                        |        0.670 |
-| JSON encode                   |        0.028 |
-| Verify by replay              |       33.776 |
+| Admit people                  |        0.042 |
+| Twelve blocks of routine work |       29.817 |
+| Twelve ordinary exchanges     |        0.866 |
+| Final inspection              |        0.156 |
+| Export                        |        0.665 |
+| JSON encode                   |        0.031 |
+| Verify by replay              |       34.460 |
 
 The archive occupied 15,796,048 bytes. Replay reproduced the full digest
-`5e2de473d040e3682a762b7c16890a9c0aa6a6dd9ed3f43e932b88b39adfbced`.
-Peak RSS for this process including verification reached 2,800,480 KiB.
-All measured phases together took 65.27 s. Keep this workload on
+`accf2542e221b67ddb30c8ca93b85bd4c6ec155dc4b75f82affa8b5dcccc41bd`.
+Peak RSS for this process including verification reached 2,780,528 KiB.
+All measured phases together took 66.04 s. Keep this workload on
 a machine with room for that peak. The Exile room uses a much smaller
 [resident workload](performance-5.md) and measures its own turn times.
 

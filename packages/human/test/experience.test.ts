@@ -4,6 +4,7 @@ import {
   type ExperienceEvidence,
   experienceTerms,
   exportRun,
+  exportRunCopy,
   type Input,
   inspect,
   type LivingConditions,
@@ -12,9 +13,21 @@ import {
   readExperience,
   rememberExperience,
   replay,
+  restoreRun,
+  restoreRunCopy,
   step,
 } from '../src/index.ts';
-import { actor, DAY, exampleOffers, MINUTE, need, openingInputs, START, setup } from './support.ts';
+import {
+  actor,
+  authoredPerson,
+  DAY,
+  exampleOffers,
+  MINUTE,
+  need,
+  openingInputs,
+  START,
+  setup,
+} from './support.ts';
 
 test('a one-step search always tries the direct solution before spending its budget', () => {
   const s = (id: string, requires: string[], grants: string[]) => ({
@@ -49,6 +62,44 @@ const evidence = (experience: ExperienceEvidence, n = 0): Input<'experience.rece
   at: START,
   source: { type: 'host', id: 'world' },
   payload: { person: 'ada', evidenceId: `evidence-${n}`, experience },
+});
+
+test('experience evidence is causal per person, even under a new input ID after recovery', () => {
+  const run = setup([authoredPerson('ada', 'Ada'), authoredPerson('bea', 'Bea')]);
+  const practice = evidence({ kind: 'practice', action: 'haul', outcome: 1, difficulty: 1, danger: 0 });
+  const duplicate = { ...practice, id: 'second-attempt' };
+  const before = exportRun(run);
+  expect(step(run, { until: START, inputs: [practice, duplicate] }).ok).toBe(false);
+  expect(exportRun(run)).toStrictEqual(before);
+
+  // A failed batch consumed neither the carrier nor the evidence. One lesson can
+  // be experienced once by each participant.
+  const peer = { ...practice, id: 'peer', payload: { ...practice.payload, person: 'bea' } };
+  need(step(run, { until: START, inputs: [practice, peer] }));
+  const archive = exportRun(run);
+  expect(actor(run).experience.practices).toEqual(actor(run, 'bea').experience.practices);
+  expect(need(replay(archive)).fullHash).toBe(archive.hashes.full);
+  const states = [
+    run,
+    need(restoreRun(JSON.parse(JSON.stringify(archive)))),
+    need(restoreRunCopy(exportRunCopy(run, { recent: true }))),
+  ];
+  for (const state of states) {
+    const saved = exportRunCopy(state);
+    const retry = { ...duplicate, at: START + 1 };
+    expect(step(state, { until: retry.at, inputs: [retry] }).ok).toBe(false);
+    expect(exportRunCopy(state)).toStrictEqual(saved);
+    const changed = evidence({ kind: 'encounter', other: 'bea', help: 1, control: 0, repaired: 0 }, 1);
+    changed.payload.evidenceId = practice.payload.evidenceId;
+    expect(step(state, { until: START, inputs: [changed] }).ok).toBe(false);
+    expect(exportRunCopy(state)).toStrictEqual(saved);
+    need(
+      step(state, {
+        until: retry.at,
+        inputs: [{ ...retry, payload: { ...retry.payload, evidenceId: 'next-lesson' } }],
+      }),
+    );
+  }
 });
 
 test('a held exposure composes over a ten-day gap and leaves body, appetite and competence to their owners', () => {

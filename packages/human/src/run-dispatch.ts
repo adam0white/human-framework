@@ -2278,6 +2278,8 @@ export class Frame {
       }
       case 'experience.received': {
         const { person, evidenceId, experience } = input.payload;
+        // The run owns this projection. A new carrier is not a second lesson.
+        this.receipt(person, 'run', evidenceId, input.id, input.payload);
         const actor = this.actor(person);
         const lived = rememberExperience(
           actor.experience,

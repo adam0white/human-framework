@@ -4,14 +4,14 @@
 
 HF 5 reduced the median and the 95th percentile in all 25 paired
 measurements. Both run orders agreed on the direction of the median
-change. Advancing 24 people by a minute took 2.870 ms at the median,
-down from 6.599 ms. Resuming a whole copy after 240 starts took
-21.433 ms, down from 52.957 ms. The three-year workload still
+change. Advancing 24 people by a minute took 2.814 ms at the median,
+down from 6.609 ms. Resuming a whole copy after 240 starts took
+21.345 ms, down from 52.994 ms. The three-year workload still
 exceeded its two-second budgets for stepping and cold restore.
 
 We compared HF 4.19.0 at `5cea4c3325198f6ea936d8f636fd53d4bd8c3a8a`
 with HF 5.0.0 build
-`4fd1d49864aafbe106ff4a06c5bf2db98d4efb2e811d98c65eccc09c6ca9c313`
+`e26d24ee387fd476a3ca9b9e7e5f9f2d28b37ecae930386860073ecaf54981db`
 on one Apple M4 running Node 26.12.0. Both engines finished the same
 work. Repeated runs of each version reproduced its result digests.
 The [measurement file](performance-5-results.json) records both engine
@@ -37,50 +37,50 @@ within each revision.
 
 | Operation         |    n |    4.19 p50 / p95 |    5.0 p50 / p95 | Median ratio | Mean CPU 4.19 / 5.0 |
 | ----------------- | ---: | ----------------: | ---------------: | -----------: | ------------------: |
-| `frames`          | 4800 |     0.666 / 0.832 |    0.279 / 0.406 |        2.39× |       0.697 / 0.303 |
-| `minutes`         | 1200 |     6.599 / 8.277 |    2.870 / 3.791 |        2.30× |       6.624 / 2.954 |
-| `batch`           |   20 | 205.623 / 229.845 | 78.616 / 104.152 |        2.62× |    208.318 / 82.192 |
-| `day`             |   20 |   38.341 / 49.145 |  18.541 / 22.397 |        2.07× |     40.295 / 18.796 |
-| `crowd`           |   20 | 193.262 / 207.182 |  37.440 / 54.495 |        5.16× |    194.285 / 39.824 |
-| `decide`          |   20 |     1.915 / 2.685 |    1.124 / 1.694 |        1.70× |       2.085 / 1.202 |
-| `decisionStep`    |  940 |     2.108 / 2.777 |    0.956 / 1.456 |        2.21× |       2.157 / 0.990 |
-| `choices`         |   20 | 100.796 / 121.742 |  46.489 / 55.969 |        2.17× |    103.680 / 47.919 |
-| `nativeSave`      |   20 |   15.580 / 18.854 |   9.901 / 11.197 |        1.57× |     15.759 / 10.768 |
-| `nativeLoad`      |   20 | 207.423 / 239.299 |  78.168 / 84.531 |        2.65× |    208.612 / 78.306 |
-| `replay`          |   20 | 219.569 / 234.487 | 79.421 / 109.926 |        2.76× |    218.697 / 82.292 |
-| `copy`            |   20 |    9.325 / 10.422 |    4.867 / 6.148 |        1.92× |       9.360 / 5.106 |
-| `fork`            |   20 |     0.937 / 1.222 |    0.327 / 0.365 |        2.87× |       0.972 / 0.336 |
-| `restoreCopy`     |   20 |     8.566 / 9.512 |    3.009 / 4.153 |        2.85× |       8.613 / 3.203 |
-| `restoreStepCopy` |   20 |   13.727 / 15.630 |    5.458 / 5.881 |        2.52× |      13.950 / 5.505 |
-| `appendCopy`      |   20 |     4.299 / 4.618 |    2.016 / 2.157 |        2.13× |       4.340 / 2.013 |
+| `frames`          | 4800 |     0.660 / 0.811 |    0.268 / 0.368 |        2.46× |       0.692 / 0.288 |
+| `minutes`         | 1200 |     6.609 / 8.295 |    2.814 / 3.657 |        2.35× |       6.630 / 2.902 |
+| `batch`           |   20 | 201.159 / 223.728 |  77.490 / 97.693 |        2.60× |    204.718 / 80.687 |
+| `day`             |   20 |   37.617 / 43.779 |  17.308 / 21.802 |        2.17× |     38.529 / 17.682 |
+| `crowd`           |   20 | 192.116 / 204.841 |  37.172 / 50.022 |        5.17× |    193.585 / 38.571 |
+| `decide`          |   20 |     1.998 / 2.378 |    1.085 / 1.584 |        1.84× |       2.045 / 1.171 |
+| `decisionStep`    |  940 |     2.110 / 2.789 |    0.926 / 1.417 |        2.28× |       2.145 / 0.966 |
+| `choices`         |   20 | 100.816 / 116.009 |  44.572 / 57.408 |        2.26× |    103.065 / 46.739 |
+| `nativeSave`      |   20 |   15.053 / 15.956 |   9.524 / 10.152 |        1.58× |      15.245 / 9.587 |
+| `nativeLoad`      |   20 | 201.985 / 253.878 | 76.714 / 104.000 |        2.63× |    206.907 / 79.056 |
+| `replay`          |   20 | 217.647 / 258.629 |  75.593 / 81.256 |        2.88× |    221.560 / 77.229 |
+| `copy`            |   20 |     9.337 / 9.882 |    4.700 / 6.015 |        1.99× |       9.224 / 4.941 |
+| `fork`            |   20 |     0.910 / 0.961 |    0.315 / 0.334 |        2.89× |       0.964 / 0.320 |
+| `restoreCopy`     |   20 |     8.401 / 9.497 |    2.950 / 4.032 |        2.85× |       8.568 / 3.095 |
+| `restoreStepCopy` |   20 |   13.500 / 15.552 |    5.324 / 5.820 |        2.54× |      14.061 / 5.400 |
+| `appendCopy`      |   20 |     4.302 / 4.677 |    1.965 / 2.045 |        2.19× |       4.398 / 1.979 |
 
 With no new inputs for one simulated hour, 24 people in HF 5 took
-174.268 / 189.581 ms p50 / p95 when the host called once a minute.
-One call covering that hour took 78.616 / 104.152 ms.
+171.618 / 187.608 ms p50 / p95 when the host called once a minute.
+One call covering that hour took 77.490 / 97.693 ms.
 The first measurement sums 60 consecutive call durations per run, then
 computes percentiles over 20 such sums. HF 4.19 took
-397.010 / 415.633 ms for the 60 calls and 205.623 / 229.845 ms for one.
+395.948 / 416.000 ms for the 60 calls and 201.159 / 223.728 ms for one.
 The step counts and accepted histories differ.
 
 ### Resume after 240 activity starts
 
 | Operation       |   n |  4.19 p50 / p95 |   5.0 p50 / p95 | Median ratio | Mean CPU 4.19 / 5.0 |
 | --------------- | --: | --------------: | --------------: | -----------: | ------------------: |
-| `agedFork`      |  30 |   3.804 / 5.034 |   0.631 / 2.495 |        6.03× |       4.003 / 0.685 |
-| `agedRestore`   |  30 | 33.753 / 36.998 | 10.737 / 12.442 |        3.14× |     34.251 / 10.990 |
-| `agedStep`      |  30 |   2.085 / 4.348 |   0.954 / 1.361 |        2.18× |       2.528 / 0.996 |
-| `agedSave`      |  30 | 16.350 / 17.828 |  8.600 / 10.573 |        1.90× |      16.638 / 9.009 |
-| `agedResume`    |  30 | 52.957 / 56.825 | 21.433 / 22.840 |        2.47× |     53.442 / 21.016 |
-| `recentRestore` |  30 |   6.582 / 7.629 |   2.506 / 2.855 |        2.63× |       6.766 / 2.671 |
-| `recentStep`    |  30 |   1.781 / 3.071 |   0.949 / 1.439 |        1.88× |       2.001 / 1.010 |
-| `recentSave`    |  30 |  6.332 / 12.729 |   3.527 / 4.301 |        1.80× |       7.024 / 3.679 |
-| `recentResume`  |  30 | 15.478 / 23.425 |   7.083 / 8.337 |        2.19× |      15.806 / 7.373 |
+| `agedFork`      |  30 |   3.846 / 5.118 |   0.637 / 2.480 |        6.04× |       4.026 / 0.678 |
+| `agedRestore`   |  30 | 33.771 / 35.631 | 10.664 / 12.671 |        3.17× |     34.135 / 11.003 |
+| `agedStep`      |  30 |   2.031 / 4.688 |   0.933 / 1.240 |        2.18× |       2.496 / 1.053 |
+| `agedSave`      |  30 | 16.456 / 17.621 |  8.549 / 10.601 |        1.92× |      16.501 / 8.961 |
+| `agedResume`    |  30 | 52.994 / 55.780 | 21.345 / 23.128 |        2.48× |     53.159 / 21.039 |
+| `recentRestore` |  30 |   6.602 / 7.721 |   2.504 / 2.680 |        2.64× |       6.859 / 2.536 |
+| `recentStep`    |  30 |   1.857 / 8.222 |   0.981 / 1.283 |        1.89× |       2.489 / 1.038 |
+| `recentSave`    |  30 |   6.337 / 7.138 |   3.501 / 4.500 |        1.81× |       6.640 / 3.840 |
+| `recentResume`  |  30 | 15.380 / 22.552 |   7.134 / 8.598 |        2.16× |      16.004 / 7.426 |
 
 Whole copy bodies grew from 3,536,593 to 3,537,137 bytes.
 Recent bodies grew from 697,535 to 698,079 bytes.
 Only the whole copy keeps enough history to audit the checkpoint.
 Peak process RSS in the two `aged` runs reached
-576.9 and 629.8 MiB on 4.19 and 533.7 and 520.5 MiB on 5.0.
+593.8 and 580.6 MiB on 4.19 and 512.6 and 526.4 MiB on 5.0.
 This includes the live fork, both formats and the comparison work.
 Copy size increased. Peak RSS covers the Node process as a whole.
 
@@ -93,36 +93,36 @@ stepping and cold restore.
 
 | Child operation | 4.19 ms |  5.0 ms | Ratio |
 | --------------- | ------: | ------: | ----: |
-| 36 steps        | 78618.8 | 23911.0 | 3.29× |
-| Native export   |   497.2 |   281.3 | 1.77× |
-| Cold restore    | 87047.8 | 27166.6 | 3.20× |
-| Replay          | 91797.9 | 26616.5 | 3.45× |
+| 36 steps        | 78618.8 | 23933.9 | 3.28× |
+| Native export   |   497.2 |   270.0 | 1.84× |
+| Cold restore    | 87047.8 | 28204.9 | 3.09× |
+| Replay          | 91797.9 | 26192.2 | 3.50× |
 
 The native archives occupied 4,282,496 and 4,284,188 bytes.
 HF 5 exceeded both budgets.
-Two shorter 31-day runs in alternating order took 1701.1 and 1675.7 ms
-to step on 4.19 and 757.8 and 783.9 ms on 5.0. Each second run matched
+Two shorter 31-day runs in alternating order took 1765.9 and 1764.5 ms
+to step on 4.19 and 763.9 and 778.6 ms on 5.0. Each second run matched
 its revision's first initial state, accepted history and final state.
 
 On the same HF 5 checkpoint, JSON decode, trusted restore, a one-minute
-step and a new JSON save took 299.603 / 331.600 ms p50 / p95 with a whole
-copy and 9.776 / 11.959 ms with a recent copy over 10 resumes each.
+step and a new JSON save took 290.973 / 377.742 ms p50 / p95 with a whole
+copy and 9.692 / 10.680 ms with a recent copy over 10 resumes each.
 In a separate run, the host completed that minute and saved again after
-302.9 ms while a worker checked the original whole copy. The
-worker confirmed all 36 transactions after 28415.8 ms from launch.
+295.1 ms while a worker checked the original whole copy. The
+worker confirmed all 36 transactions after 28669.2 ms from launch.
 
 In a separate declared routine the host supplied every day's work,
-rest and practice directly. One 1,096-day step took 1436.7 ms.
-36 monthly steps took 37.711 / 41.088 ms p50 / p95 each.
-Cold restore took 1389.6 ms and replay 1422.3 ms. These measurements
+rest and practice directly. One 1,096-day step took 1412.3 ms.
+36 monthly steps took 38.033 / 39.578 ms p50 / p95 each.
+Cold restore took 1394.9 ms and replay 1416.0 ms. These measurements
 do not count toward the timed-receipt budget.
 
 ### Stateless residents
 
 The local HF 5 fixture ran 10 repetitions of 90 days. Per
-24 residents, dawn planning took 0.064 / 0.120 ms p50 / p95, visitor
-responses 0.025 / 0.037 ms and the roster JSON round trip
-0.113 / 0.124 ms. Each repetition produced 856 work days, 1,290
+24 residents, dawn planning took 0.065 / 0.119 ms p50 / p95, visitor
+responses 0.025 / 0.036 ms and the roster JSON round trip
+0.114 / 0.123 ms. Each repetition produced 856 work days, 1,290
 rest days, 14 supply trips, 341 agreements and 1,819 declines.
 This fixture supplies the stocks and visits. The counts describe the
 fixture only. A game's own market and player actions can produce very
@@ -131,8 +131,8 @@ different outcomes. The timings omit network and durable storage.
 ### Remaining cost
 
 A separate 31-day profile of the HF 5 build attributed
-66.60% inclusive time to physiology, including
-19.10% for need trajectories and 18.31% for
+67.08% inclusive time to physiology, including
+20.95% for need trajectories and 17.88% for
 body readouts in `sampledPath`. These percentages overlap.
 
 ## Workloads

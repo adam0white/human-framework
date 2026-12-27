@@ -57,6 +57,10 @@ const terms = experienceTerms(tomorrow, { actionId: 'mend', effort: 0.6, focus: 
 
 For a complete run, submit the same evidence through `experience.received` with payload
 `{person, evidenceId, experience}` from a host source. Do not write a projection into the actor.
+A retained experience receipt identifies one event for one person by `evidenceId`. Reusing that ID
+under a new input ID rejects the transaction, even if the content changes. Use a fresh ID for a
+new event. Commit the host cursor with the run, especially across a recent cut. Detached
+projections require the caller to manage delivery.
 Inspect `experience` as the host. Keep these readings private. Ordinary decisions see their own evidence.
 `comparePlans` returns alternatives for a supplied set of facts and steps. An incomplete search cannot
 establish that a goal is unreachable.

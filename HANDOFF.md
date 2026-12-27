@@ -1,15 +1,15 @@
 # HF 5 candidate · 2026-12-27
 
 The remaining release gates are in [the roadmap](docs/roadmap.md). The local candidate identifies
-itself as `@adam0white/human-framework@5.0.0`, build `4fd1d49864aafbe106ff4a06c5bf2db98d4efb2e811d98c65eccc09c6ca9c313`.
+itself as `@adam0white/human-framework@5.0.0`, build `e26d24ee387fd476a3ca9b9e7e5f9f2d28b37ecae930386860073ecaf54981db`.
 See [performance](docs/performance-5.md), [the time experiment](docs/time-passage.md) and
 [the decision control](docs/decision-evidence.md). Keep Watch on ordinary time. The local
 replay comparator returned 0 for a cold copy, 1 for changed advice and 2 for a damaged archive.
 
 On Node 26.12.0 the [paired performance run](docs/performance-5-results.json)
 reduced median and p95 in all 25 cases. Three years of ordinary receipts still took
-23.911 s. The [workshop](docs/population-5.md) ran 365 provisioned days for 200
-people in 30.81 s and verified by replay in 33.78 s. Those are different workloads.
+23.934 s. The [workshop](docs/population-5.md) ran 365 provisioned days for 200
+people in 30.89 s and verified by replay in 34.46 s. Those are different workloads.
 The [paired social test](docs/population-5.md#paired-result) also shows the
 opportunity cost of ranking work partners by existing relationships.
 
@@ -19,6 +19,12 @@ list or destination now asks the host to interrupt the old job. A changed label 
 continue the job. [Listener cursors](packages/human/test/run-recent.test.ts) keep later claims
 from the same exchange. [Reversing offers](packages/human/test/experience.test.ts) preserves
 the result of a bounded plan search. Landmark ages use the same 365.25-day year as the body.
+
+[Hosted review of 5.0.0](https://github.com/adam0white/human-framework/pull/241)
+identified a second way for a lesson to arrive under a fresh input ID. The negative
+control reproduced a duplicate skill credit. A retained evidence ID is now unique
+per person. A duplicate rejects the batch before any credit persists. Fresh retries
+and distinct recipients still work after cold resume from whole and recent saves.
 
 The local [suite lock](scripts/suite-lock.ts) now admits new contenders in arrival order
 across HF, the Lab and Glance. A waiter previously spent over 30 minutes waiting as newer
