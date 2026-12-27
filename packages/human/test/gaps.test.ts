@@ -1,9 +1,10 @@
 /** Retained host-promise integration. Other original findings have explicit mappings or OPEN rows in TESTCASE-FATES. */
 import { expect, test } from 'vitest';
-import { exportRun, step } from '../src/index.ts';
+import { exportRun, replay, step } from '../src/index.ts';
 import {
   actionRequest,
   actor,
+  authoredPerson,
   exampleOffers,
   MINUTE,
   need,
@@ -13,15 +14,15 @@ import {
   setup,
 } from './support.ts';
 
-function proposedWork() {
-  const run = setup(),
+function proposedWork(shared = false) {
+  const run = shared ? setup([authoredPerson('ada', 'Ada'), authoredPerson('bora', 'Bora')]) : setup(),
     base = exampleOffers('ada', ['work'])[0];
   if (!base) throw new Error('Missing authored work');
   const offer = {
     ...base,
     promise: {
       id: 'promised-shift',
-      kind: 'job' as const,
+      ...(shared ? { kind: 'promise' as const, toId: 'bora' } : { kind: 'job' as const }),
       actions: ['work'],
       from: START,
       until: START + base.durationMs + 5 * MINUTE,
@@ -38,7 +39,7 @@ function proposedWork() {
 }
 
 test('a host promise is pending only after accepted start and kept only after actual completion', () => {
-  const { run, offer, request } = proposedWork();
+  const { run, offer, request } = proposedWork(true);
   expect(actor(run).agenda.commitments.find((item) => item.id === offer.promise.id)).toBeUndefined();
   need(
     step(run, {
@@ -50,6 +51,8 @@ test('a host promise is pending only after accepted start and kept only after ac
   const end = START + offer.durationMs;
   const finish = actionRequest(need(step(run, { until: end, inputs: [] })), 'finish');
   expect(actor(run).agenda.commitments.find((item) => item.id === offer.promise.id)?.status).toBe('pending');
+  const trust = () => actor(run, 'bora').social.relationships.find((r) => r.otherId === 'ada')?.trust ?? 0.5;
+  const waiting = trust();
   const input = resolutionInput(finish, 0, {
     disposition: 'completed',
     observations: [],
@@ -70,7 +73,9 @@ test('a host promise is pending only after accepted start and kept only after ac
   const kept = actor(run).agenda.commitments.filter((item) => item.id === offer.promise.id);
   expect(kept).toHaveLength(1);
   expect(kept[0]?.status).toBe('kept');
+  expect(trust()).toBeGreaterThan(waiting);
   const archive = exportRun(run);
+  expect(need(replay(archive)).fullHash).toBe(archive.hashes.full);
   expect(step(run, { until: end, inputs: [input] }).ok).toBe(false);
   expect(exportRun(run)).toStrictEqual(archive);
 });

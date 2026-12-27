@@ -1,6 +1,6 @@
 /** SCOPE: exact HF4 canonical JSON and SHA-256. Used at archive/replay or explicit
  * diagnostics, never a compulsory per-step full-history clone/hash. No actor writes,
- * global RNG, Node-only crypto, locale sorting or object-key enumeration shortcut.
+ * global RNG, Node-only import, locale sorting or object-key enumeration shortcut.
  */
 export function compareCodePoints(a: string, b: string): number {
   let i = 0;
@@ -16,126 +16,161 @@ export function compareCodePoints(a: string, b: string): number {
   return i < a.length ? 1 : j < b.length ? -1 : 0;
 }
 
-type Work =
-  | string
-  | { kind: 'value'; value: unknown }
-  | { kind: 'leave'; value: object; start: number; frozen: boolean; children: readonly unknown[] };
-// Weak identities retain no state. Cache only proven deeply frozen, small JSON
-// fragments. The token cap bounds first-pass copying even for very deep host JSON.
+// Keep one cursor per open container. Consume values directly in canonical
+// order instead of allocating a descriptor map and instructions per property.
+type Container = {
+  value: object;
+  keys: string[] | undefined;
+  length: number;
+  index: number;
+  start: number;
+  frozen: boolean;
+  result: unknown[] | Record<string, unknown> | undefined;
+};
+// Cache small, deeply frozen fragments by weak identity. The token cap
+// bounds first-pass copying even for very deep host JSON.
 const immutableJson = new WeakMap<object, string>();
-const deeplyFrozen = new WeakSet<object>();
 const forbiddenKeys = new Set(['__proto__', 'prototype', 'constructor']);
-
-// Primitive bytes need no value-stack wrapper. Keep invalid values on the value
-// path so admission still rejects them without JSON.stringify's silent loss.
-function valueWork(value: unknown): Work {
-  if (value === null || typeof value === 'boolean' || typeof value === 'string') return JSON.stringify(value);
-  if (typeof value === 'number' && Number.isFinite(value) && !Object.is(value, -0))
-    return JSON.stringify(value);
-  return { kind: 'value', value };
-}
 
 /** Validates JSON representation without invoking getters or accepting silent loss.
  * Iterative traversal avoids a JavaScript call-stack bound on inert host JSON.
  * Semantic owner/size/reference admission limits are enforced by run validation.
  */
 export function canonicalJson(value: unknown): string {
+  return canonical(value, false);
+}
+/** Deeply frozen result equivalent to JSON.parse(canonicalJson(input)).
+ * Build it in the validation walk. No text buffer or second freeze walk.
+ * Never return objects from the input, including deeply frozen proxies. */
+export function canonicalCopy(value: unknown): unknown {
+  return canonical(value, true);
+}
+function canonical(value: unknown, copy: false): string;
+function canonical(value: unknown, copy: true): unknown;
+function canonical(value: unknown, copy: boolean): unknown {
   const output: string[] = [];
   const ancestors = new Set<object>();
-  const work: Work[] = [valueWork(value)];
-  while (work.length) {
-    const item = work.pop();
-    if (!item) throw new TypeError('invalid canonical work stack');
-    if (typeof item === 'string') {
-      output.push(item);
-      continue;
-    }
-    if (item.kind === 'leave') {
-      ancestors.delete(item.value);
-      if (
-        item.frozen &&
-        item.children.every((child) => child === null || typeof child !== 'object' || deeplyFrozen.has(child))
-      ) {
-        deeplyFrozen.add(item.value);
-        if (output.length - item.start <= 256) {
-          let length = 0;
-          for (let i = item.start; i < output.length && length <= 16384; i++)
-            length += output[i]?.length ?? 0;
-          if (length <= 16384) immutableJson.set(item.value, output.slice(item.start).join(''));
-        }
-      }
-      continue;
-    }
-    const current = item.value;
-    if (current === null || typeof current === 'boolean' || typeof current === 'string') {
-      output.push(JSON.stringify(current));
-      continue;
-    }
-    if (typeof current === 'number') {
+  const work: Container[] = [];
+  let current = value;
+  for (;;) {
+    if (typeof current === 'string') {
+      if (!copy) output.push(JSON.stringify(current));
+    } else if (current === null || typeof current === 'boolean') {
+      if (!copy) output.push(String(current));
+    } else if (typeof current === 'number') {
       if (!Number.isFinite(current) || Object.is(current, -0)) throw new TypeError('invalid JSON number');
-      output.push(JSON.stringify(current));
-      continue;
-    }
-    if (typeof current !== 'object') throw new TypeError('non-JSON value');
-    if (ancestors.has(current)) throw new TypeError('cyclic JSON');
-    const cached = immutableJson.get(current);
-    if (cached !== undefined) {
-      output.push(cached);
-      continue;
-    }
-    const array = Array.isArray(current);
-    const prototype = Object.getPrototypeOf(current);
-    if (array ? prototype !== Array.prototype : prototype !== Object.prototype && prototype !== null) {
-      throw new TypeError('nonplain JSON object');
-    }
-    const frozen = Object.isFrozen(current);
-    const descriptors = Object.getOwnPropertyDescriptors(current);
-    const ownKeys = Reflect.ownKeys(current);
-    if (ownKeys.some((key) => typeof key !== 'string')) throw new TypeError('symbol JSON key');
-    ancestors.add(current);
-    work.push({
-      kind: 'leave',
-      value: current,
-      start: output.length,
-      frozen,
-      // Only frozen containers can enter the immutable fragment cache. Mutable
-      // archives need ancestor tracking, but no separate child list.
-      children: frozen
-        ? Object.values(descriptors).flatMap((descriptor) =>
-            'value' in descriptor ? [descriptor.value] : [],
-          )
-        : [],
-    });
-    if (array) {
-      if (ownKeys.length !== current.length + 1) throw new TypeError('sparse or decorated JSON array');
-      work.push(']');
-      for (let i = current.length - 1; i >= 0; i -= 1) {
-        const descriptor = descriptors[String(i)];
-        if (!descriptor || !('value' in descriptor) || !descriptor.enumerable) {
-          throw new TypeError('sparse or accessor JSON array');
-        }
-        if (i < current.length - 1) work.push(',');
-        work.push(valueWork(descriptor.value));
+      if (!copy) output.push(String(current));
+    } else if (typeof current === 'object') {
+      if (ancestors.has(current)) throw new TypeError('cyclic JSON');
+      const cached = copy ? undefined : immutableJson.get(current);
+      if (cached !== undefined) {
+        output.push(cached);
+      } else {
+        const array = Array.isArray(current) ? current : undefined;
+        const prototype = Object.getPrototypeOf(current);
+        if (array ? prototype !== Array.prototype : prototype !== Object.prototype && prototype !== null)
+          throw new TypeError('nonplain JSON object');
+        // A proxy can freeze its target during this check. Inspect the keys afterwards.
+        const frozen = Object.isFrozen(current);
+        const ownKeys = Reflect.ownKeys(current);
+        if (!ownKeys.every((key) => typeof key === 'string')) throw new TypeError('symbol JSON key');
+        const length = array ? ownKeys.length - 1 : ownKeys.length;
+        if (array && Object.getOwnPropertyDescriptor(array, 'length')?.value !== length)
+          throw new TypeError('sparse or decorated JSON array');
+        ancestors.add(current);
+        work.push({
+          value: current,
+          keys: array ? undefined : ownKeys.sort(compareCodePoints),
+          length,
+          index: 0,
+          start: output.length,
+          frozen,
+          result: copy ? (array ? [] : {}) : undefined,
+        });
+        if (!copy) output.push(array ? '[' : '{');
       }
-      work.push('[');
-    } else {
-      const keys = Object.keys(descriptors).sort(compareCodePoints);
-      work.push('}');
-      for (let i = keys.length - 1; i >= 0; i -= 1) {
-        const key = keys[i];
-        if (key === undefined) throw new TypeError('invalid JSON key cursor');
-        const descriptor = descriptors[key];
-        if (forbiddenKeys.has(key) || !descriptor || !('value' in descriptor) || !descriptor.enumerable) {
-          throw new TypeError('unsafe or accessor JSON key');
+    } else throw new TypeError('non-JSON value');
+    for (;;) {
+      const head = work[work.length - 1];
+      if (!head) return copy ? current : output.join('');
+      if (head.result && head.index > 0) {
+        const index = head.index - 1;
+        if (Array.isArray(head.result)) head.result[index] = current;
+        else {
+          const key = head.keys?.[index];
+          if (key === undefined) throw new TypeError('missing JSON key');
+          head.result[key] = current;
         }
-        if (i < keys.length - 1) work.push(',');
-        work.push(valueWork(descriptor.value));
-        work.push(`${JSON.stringify(key)}:`);
       }
-      work.push('{');
+      if (head.index < head.length) {
+        if (!copy && head.index > 0) output.push(',');
+        let key: number | string = head.index;
+        if (head.keys) {
+          const name = head.keys[head.index];
+          if (name === undefined || forbiddenKeys.has(name))
+            throw new TypeError('unsafe or accessor JSON key');
+          if (!copy) {
+            // Ordinary schema keys contain no JSON escapes. Arbitrary host keys
+            // still use the native string encoder, including lone surrogates.
+            if (/[^a-zA-Z0-9_.:-]/.test(name)) output.push(JSON.stringify(name), ':');
+            else output.push('"', name, '":');
+          }
+          key = name;
+        }
+        const descriptor = Object.getOwnPropertyDescriptor(head.value, key);
+        if (!descriptor || !('value' in descriptor) || !descriptor.enumerable)
+          throw new TypeError(head.keys ? 'unsafe or accessor JSON key' : 'sparse or accessor JSON array');
+        head.index++;
+        current = descriptor.value;
+        break;
+      }
+      work.pop();
+      ancestors.delete(head.value);
+      if (head.result) {
+        current = Object.freeze(head.result);
+        continue;
+      }
+      output.push(head.keys ? '}' : ']');
+      // A mutable descendant disqualifies every ancestor. A cache hit
+      // is already known to be deeply frozen, so needs no propagation.
+      if (!head.frozen) {
+        const parent = work[work.length - 1];
+        if (parent) parent.frozen = false;
+      } else if (output.length - head.start <= 256) {
+        let length = 0;
+        for (let i = head.start; i < output.length && length <= 16384; i++) length += output[i]?.length ?? 0;
+        if (length <= 16384) immutableJson.set(head.value, output.slice(head.start).join(''));
+      }
     }
   }
-  return output.join('');
+}
+
+/** Compare two already-admitted data trees without constructing two canonical
+ * strings. Only use after structural checks or on executed JSON. This does
+ * no input admission and must never read a raw host object. */
+export function equalData(left: unknown, right: unknown): boolean {
+  const work = [left, right];
+  while (work.length) {
+    const b = work.pop();
+    const a = work.pop();
+    if (Object.is(a, b)) continue;
+    if (a === null || b === null || typeof a !== 'object' || typeof b !== 'object') return false;
+    if (Array.isArray(a)) {
+      if (!Array.isArray(b) || a.length !== b.length) return false;
+      for (let i = 0; i < a.length; i++) if (!Object.is(a[i], b[i])) work.push(a[i], b[i]);
+    } else {
+      if (Array.isArray(b)) return false;
+      const keys = Object.keys(a);
+      if (keys.length !== Object.keys(b).length) return false;
+      const first = a as Record<string, unknown>,
+        second = b as Record<string, unknown>;
+      for (const key of keys) {
+        if (!Object.hasOwn(b, key)) return false;
+        if (!Object.is(first[key], second[key])) work.push(first[key], second[key]);
+      }
+    }
+  }
+  return true;
 }
 
 /** Keys a JavaScript object lists first, in numeric order, whatever order it was built in. */
@@ -168,7 +203,20 @@ const K = new Int32Array([
 // One schedule buffer, reused: sha256 is synchronous and never re-entered.
 // Signed words on purpose: WebKit keeps these sums in fast integers, and the digest is the same.
 const schedule = new Int32Array(64);
-const hex = (x: number): string => (x >>> 0).toString(16).padStart(8, '0');
+// The wire format uses eight lowercase hexadecimal characters per 32-bit
+// word, including leading zeroes. Render directly into one short string.
+const HEX = '0123456789abcdef';
+const hex = (word: number): string =>
+  String.fromCharCode(
+    HEX.charCodeAt(word >>> 28),
+    HEX.charCodeAt((word >>> 24) & 15),
+    HEX.charCodeAt((word >>> 20) & 15),
+    HEX.charCodeAt((word >>> 16) & 15),
+    HEX.charCodeAt((word >>> 12) & 15),
+    HEX.charCodeAt((word >>> 8) & 15),
+    HEX.charCodeAt((word >>> 4) & 15),
+    HEX.charCodeAt(word & 15),
+  );
 
 function sha256(input: Uint8Array): string {
   const bytes = new Uint8Array(Math.ceil((input.length + 9) / 64) * 64);
@@ -241,14 +289,48 @@ export function utf8(text: string): Uint8Array {
   return encoder.encode(text);
 }
 
+type NativeHash = (algorithm: 'sha256', text: string, encoding: 'hex') => string;
+type HashRuntime = {
+  process?: { getBuiltinModule?: (id: string) => { hash?: NativeHash } | undefined };
+};
+/** @internal Node supplies synchronous SHA-256 in its built-in crypto module.
+ * Keep one UTF-8 wire format with no Node import for browsers and Workers.
+ * Check the standard "abc" vector once before trusting a runtime's API. */
+export function digestForRuntime(host: HashRuntime): (text: string) => string {
+  try {
+    const hash = host.process?.getBuiltinModule?.('node:crypto')?.hash;
+    if (
+      hash &&
+      hash('sha256', 'abc', 'hex') === 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'
+    )
+      return (text) => hash('sha256', text, 'hex');
+  } catch {
+    // Some hosts expose a partial process shim without synchronous hashing.
+  }
+  return (text) => sha256(utf8(text));
+}
+const digestText = digestForRuntime(globalThis as HashRuntime);
+
 /** One wire contract: SHA256(UTF8(canonical JSON [domain,...parts])). */
 export function hashCanonical(domain: string, ...parts: readonly unknown[]): string {
   if (!domain) throw new TypeError('empty hash domain');
-  return sha256(utf8(canonicalJson([domain, ...parts])));
+  // The carrier array is fresh. Finite scalar IDs and clocks need no object
+  // traversal or key sorting. Preserve all rejection paths for other values.
+  const values = [domain, ...parts];
+  const flat =
+    !('toJSON' in Array.prototype) &&
+    values.every(
+      (x) =>
+        x === null ||
+        typeof x === 'string' ||
+        typeof x === 'boolean' ||
+        (typeof x === 'number' && Number.isFinite(x) && !Object.is(x, -0)),
+    );
+  return digestText(flat ? JSON.stringify(values) : canonicalJson(values));
 }
 
 /** `hashCanonical(domain, value)` for a value whose canonical text is already at hand. */
 export function hashCanonicalText(domain: string, text: string): string {
   if (!domain) throw new TypeError('empty hash domain');
-  return sha256(utf8(`[${JSON.stringify(domain)},${text}]`));
+  return digestText(`[${JSON.stringify(domain)},${text}]`);
 }

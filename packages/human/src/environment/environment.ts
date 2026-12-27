@@ -1,11 +1,11 @@
 import { freezeData } from '../body/span.ts';
-import { keyOf, Memo } from '../core/memo.ts';
+import { isMemoProduct, keyOf, Memo } from '../core/memo.ts';
 import { hashCanonical } from '../run-canonical.ts';
 /** SCOPE: actual received surroundings. Missing observations remain unknown;
  * coefficient magnitudes are engineering priors (research/family-environment-sources.md). */
 
 import { clip, copy, output, validateNumbers } from '../body/span.ts';
-import { readCharacterTrajectory } from '../character/character.ts';
+import { readCharacterTrait } from '../character/character.ts';
 import type * as T from '../run-schema.ts';
 export const ENVIRONMENT_DEFAULTS = freezeData({
   coldMood: 0.08,
@@ -33,7 +33,7 @@ export const ENVIRONMENT_DEFAULTS = freezeData({
 
 export function ambientMood(
   a: T.DeepReadonly<T.AmbientPercept>,
-  traits: T.DeepReadonly<T.Traits>,
+  traits: Pick<T.DeepReadonly<T.Traits>, 'extraversion' | 'emotionality'>,
   asleep: boolean,
   p: T.DeepReadonly<T.Effective_ENVIRONMENT_DEFAULTS>,
 ): number {
@@ -56,7 +56,7 @@ export function ambientMood(
 }
 export function ambientNeedRates(
   a: T.DeepReadonly<T.AmbientPercept>,
-  traits: T.DeepReadonly<T.Traits>,
+  traits: Pick<T.DeepReadonly<T.Traits>, 'extraversion'>,
   p: T.DeepReadonly<T.Effective_ENVIRONMENT_DEFAULTS>,
 ): Partial<Record<T.PsychologicalNeed, number>> {
   const tol = clip(p.crowdingTolerance + p.crowdingToleranceExtraversion * traits.extraversion),
@@ -74,7 +74,16 @@ export function readEnvironmentTrajectory(
   at: number,
   effective: T.DeepReadonly<{ builtins: Pick<T.EffectiveBuiltins, 'ENVIRONMENT_DEFAULTS'> }>,
 ): { moodOffset: number; needsPerMinute: Partial<Record<T.PsychologicalNeed, number>> } {
-  const { traits } = readCharacterTrajectory(path.character, at);
+  if (!Number.isFinite(at) || at < path.character.continuation.state.character.agedTo)
+    throw new RangeError('Character clock rewound');
+  // Without received crowding the clipped excess is zero for every trait.
+  // Short-day modulation likewise vanishes without a received day length.
+  const traits = {
+    extraversion:
+      (path.percept.crowding ?? 0) > 0 ? readCharacterTrait(path.character, at, 'extraversion') : 0,
+    emotionality:
+      path.percept.dayLengthHours === undefined ? 0 : readCharacterTrait(path.character, at, 'emotionality'),
+  };
   const p = effective.builtins.ENVIRONMENT_DEFAULTS;
   return {
     moodOffset: ambientMood(path.percept, traits, path.asleep, p),
@@ -86,7 +95,7 @@ function buildEnvironmentTrajectory(
   state: Parameters<T.EnvironmentOwner['trajectory']>[0],
   ctx: Parameters<T.EnvironmentOwner['trajectory']>[1],
 ): T.EnvironmentTrajectory {
-  return freezeData({
+  return {
     id: hashCanonical(
       'environment-path',
       state,
@@ -95,10 +104,11 @@ function buildEnvironmentTrajectory(
       ctx.effectiveParametersHash,
       ctx.effective.builtins.ENVIRONMENT_DEFAULTS,
     ),
-    character: copy<T.CharacterTrajectory>(ctx.character),
+    // Share the character owner's immutable path and its sampled readings.
+    character: isMemoProduct(ctx.character) ? ctx.character : copy<T.CharacterTrajectory>(ctx.character),
     percept: copy<T.AmbientPercept>(state.percept),
     asleep: ctx.asleep,
-  });
+  };
 }
 export const environmentOwner: T.EnvironmentOwner = {
   trajectory: (state, ctx) =>
@@ -108,7 +118,7 @@ export const environmentOwner: T.EnvironmentOwner = {
         keyOf(ctx.character),
         ctx.asleep,
         ctx.effectiveParametersHash,
-        ctx.effective.builtins.ENVIRONMENT_DEFAULTS,
+        keyOf(ctx.effective.builtins.ENVIRONMENT_DEFAULTS),
       ]),
       () => buildEnvironmentTrajectory(state, ctx),
     ),

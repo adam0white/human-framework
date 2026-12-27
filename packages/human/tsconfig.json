@@ -9,7 +9,13 @@
     "emitDeclarationOnly": true,
     "declarationDir": ".types",
     "tsBuildInfoFile": ".types/tsconfig.tsbuildinfo",
-    "paths": { "@adam0white/human-framework": ["./src/index.ts"] }
+    "paths": {
+      "@adam0white/human-framework": ["./src/index.ts"],
+      "@adam0white/human-framework/authoring": ["./src/authoring.ts"],
+      "@adam0white/human-framework/host": ["./src/host.ts"],
+      "@adam0white/human-framework/experience": ["./src/experience/index.ts"],
+      "@adam0white/human-framework/portable": ["./src/portable-person.ts"]
+    }
   },
   "include": ["src", "test", "examples"]
 }

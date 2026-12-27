@@ -1,4 +1,5 @@
 import { environmentOwner } from '../src/environment/environment.ts';
+import { newExperience } from '../src/experience/experience.ts';
 /** Complete canonical owner fixtures. Parameters come from the real C0 constructor.
  * No root3 API, repair, absent faculty containers or incomplete parameter assertions. */
 
@@ -223,6 +224,7 @@ export function person(effective = parameters()): {
     origin: { runSeed: 7, person: 'person' },
   };
   const actor: ActorState = {
+    experience: newExperience(0),
     id: 'person',
     name: 'Person',
     now: 0,

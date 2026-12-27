@@ -22,8 +22,9 @@ export type RecentParts = {
 };
 
 /** The newest entries, and older ones that are still needed, in their original order. */
-function newest<Entry>(list: readonly Entry[], needed: (entry: Entry) => boolean = () => false): Entry[] {
-  const start = Math.max(0, list.length - RECENT_LIMIT);
+function newest<Entry>(list: readonly Entry[], needed?: (entry: Entry) => boolean): Entry[] {
+  if (!needed || list.length <= RECENT_LIMIT) return list.slice(-RECENT_LIMIT);
+  const start = list.length - RECENT_LIMIT;
   return list.filter((entry, index) => index >= start || needed(entry));
 }
 
@@ -31,43 +32,41 @@ function newest<Entry>(list: readonly Entry[], needed: (entry: Entry) => boolean
  * each kept told claim, because a listener's reading joins the two. */
 function recentEvents(state: T.RunState): readonly T.RunEvent[] {
   const { events } = state;
-  const issued = new Map<T.Id, number>();
-  for (const [index, event] of events.entries())
-    if (event.data.kind === 'communication-requested' || event.data.kind === 'action-requested')
-      issued.set(event.data.request.id, index);
   let start = Math.max(0, events.length - RECENT_LIMIT);
-  for (const request of state.pending) start = Math.min(start, issued.get(request.id) ?? start);
+  // Only pending requests and retained claims can extend the tail. Search
+  // backwards once, on demand, indexing the newest issue for every ID seen.
+  let cursor = events.length;
+  const issued = new Map<T.Id, number>();
+  const include = (id: T.Id) => {
+    while (cursor > 0 && !issued.has(id)) {
+      const data = events[--cursor]?.data;
+      if (data?.kind !== 'communication-requested' && data?.kind !== 'action-requested') continue;
+      if (!issued.has(data.request.id)) issued.set(data.request.id, cursor);
+    }
+    start = Math.min(start, issued.get(id) ?? start);
+  };
+  for (const request of state.pending) include(request.id);
   for (let index = events.length - 1; index >= start; index--) {
     const data = events[index]?.data;
-    if (data?.kind === 'claim-told') start = Math.min(start, issued.get(data.deliveryRequestId) ?? start);
+    if (data?.kind === 'claim-told') include(data.deliveryRequestId);
   }
   return events.slice(start);
 }
 
-/** The highest episode and gist each person was ever given: memory refuses a counter below them. */
-function highestAllocations(
-  allocated: T.ReceiptLedger['allocated'],
-): Set<T.ReceiptLedger['allocated'][number]> {
-  const highest = new Map<string, { value: number; entry: T.ReceiptLedger['allocated'][number] }>();
-  for (const entry of allocated) {
-    if (entry.scope.kind !== 'person') continue;
-    const key = JSON.stringify([entry.scope.person, entry.reference.kind]);
-    const value = Number(entry.reference.id.slice(1));
-    const best = highest.get(key);
-    if (!best || !(value <= best.value)) highest.set(key, { value, entry });
-  }
-  return new Set([...highest.values()].map((item) => item.entry));
-}
-
 /** Admissions during the run that were consumed or still wait in the queue. */
 function arrivalsOf(record: RunRecord, queued: ReadonlySet<T.Id>): readonly Arrival[] {
+  const added: Arrival[] = [];
+  for (let node = record.history; node; node = node.previous) {
+    const { inputs } = node.transaction;
+    for (let i = inputs.length - 1; i >= 0; i--) {
+      const input = inputs[i];
+      if (input?.kind === 'person.arrived') added.push(input);
+    }
+  }
+  if (!added.length && !record.arrivals?.length) return [];
   const consumed = new Set(
     record.current.receipts.dispositions.filter((r) => r.kind === 'consumed').map((r) => r.inputId),
   );
-  const added: Arrival[] = [];
-  for (let node = record.history; node; node = node.previous)
-    for (const input of [...node.transaction.inputs].reverse())
-      if (input.kind === 'person.arrived') added.push(input);
   const known = new Set<T.Id>();
   return [...(record.arrivals ?? []), ...added.reverse()].filter((input) => {
     // The newest transaction stays in the history, so a second cut meets its arrivals again.
@@ -90,19 +89,30 @@ export function recentParts(record: RunRecord): RecentParts {
   const asked = new Set(
     events.flatMap((event) => (event.data.kind === 'communication-requested' ? [event.data.request.id] : [])),
   );
-  const highest = highestAllocations(receipts.allocated);
+  // The index holds the actual frozen reference from each retained allocation.
+  // Preserve malformed identities too. A trim must never repair a broken counter.
+  const indexed = new Set([...record.allocations.values()].flat());
   return {
     // The newest transaction carries the count from which the next ordinal follows.
     history: history ? [history.transaction] : [],
     events,
     receipts: {
-      dispositions: newest(receipts.dispositions, (receipt) => arrived.has(receipt.inputId)),
-      communications: newest(receipts.communications, (receipt) => asked.has(receipt.requestId)),
-      inputs: newest(receipts.inputs, (receipt) => queued.has(receipt.id)),
+      dispositions: newest(
+        receipts.dispositions,
+        arrived.size ? (receipt) => arrived.has(receipt.inputId) : undefined,
+      ),
+      communications: newest(
+        receipts.communications,
+        asked.size ? (receipt) => asked.has(receipt.requestId) : undefined,
+      ),
+      inputs: newest(receipts.inputs, queued.size ? (receipt) => queued.has(receipt.id) : undefined),
       settlements: newest(receipts.settlements),
       evidence: newest(receipts.evidence),
       effects: newest(receipts.effects),
-      allocated: newest(receipts.allocated, (entry) => highest.has(entry)),
+      allocated: newest(
+        receipts.allocated,
+        indexed.size ? (entry) => indexed.has(entry.reference) : undefined,
+      ),
     },
     arrivals,
   };

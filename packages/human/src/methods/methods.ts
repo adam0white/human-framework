@@ -40,6 +40,11 @@ function cleanCues(input: unknown, maximum: number): MethodCue[] | undefined {
   return out.sort((a, b) => cmpStr(a.cue, b.cue));
 }
 
+/** Structural agreement between authored methods, received cues and the owner. */
+export function validMethodConditions(input: unknown, rule: boolean) {
+  return cleanCues(input, rule ? METHOD_DEFAULTS.maxConditions : METHOD_DEFAULTS.maxCues) !== undefined;
+}
+
 /** HF4 owner: received evidence only. Static world facts never enter this store. */
 export const methodOwner: import('../run-schema.ts').MethodOwner = {
   initialize() {

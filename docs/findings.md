@@ -4,6 +4,28 @@ Short records of results that cut against expectations. Keep them; do not tune t
 
 Each entry describes its dated source or artifact. Historical defects do not describe the current SDK. Horizon 3 results and limits remain in the linked experiments.
 
+## What a witness could establish (2026-12-27)
+
+An accepted start could carry a report of arrival through validation without ever delivering it.
+A test on a second actor caught the omission. Start resolutions now deliver the observations at
+the resolution boundary. A bystander may witness a refused start. An accepted start may still
+end in failure. Neither implies a handover. The [independent observer controls](../packages/human/test/duty-outlook.test.ts)
+also cover retry after a bad timestamp, the loss of sight and a hidden physiological difference.
+
+Removing a term from an existing score does not in general predict a later decision. In the
+[controlled errand comparison](decision-evidence.md) all 40 proposals re-scored without the player
+term matched the independent silent runs. The experiment used one boundary and held the other
+inputs fixed. The earlier village experiment still failed. A comparison must include a target or
+a procedure change even when the host keeps the offer id.
+
+## Whole-day passage failed a held-out test (2026-12-27)
+
+The [Watch experiment](time-passage.md) kept seed 7 within its original tolerances. Seeds 3
+and 11 exceeded the 0.05 skill error limit. Maximum discrepancies in sling competence reached
+0.05757 and 0.05885. Re-evaluating at the reference date of last practice explained much of
+the magnitude. Which earlier choice first changed practice remains unresolved. Keep ordinary
+time in Watch. Preserve both held-out results when testing a new rule.
+
 ## Published HF 4.9 game retry and 4.10 checkpoint work (2026-10-29)
 
 Remaining: Valley's original day-12 replay and complete 881-day term, plus Child's 2,000 ms step and restore budgets. HF 4.9.0 is published from `97127f60e48465fc73ffc6b469844255516e629e`. Registry provenance binds the exact tar to tag `v4.9.0` and publish workflow 40830473010. Client 0.5.8 and kit 0.5.25 form one physical current HF graph in the Valley retry. These are actual published-package results. Historical candidate measurements below keep their original source attribution.

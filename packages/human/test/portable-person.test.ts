@@ -12,7 +12,8 @@ describe('portable person', () => {
     const passport = project(original, '4.0.0');
     expect(validatePortablePerson(passport)).toEqual(passport);
     expect(() => validatePortablePerson({ ...passport, version: 2 })).toThrow();
-    expect(() => project(original, '5.0.0')).toThrow();
+    expect(project(original, '5.0.0').state).toEqual(passport.state);
+    expect(() => project(original, '6.0.0')).toThrow();
 
     const missing = structuredClone(original) as unknown as Record<string, unknown>;
     delete missing.will;

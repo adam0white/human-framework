@@ -1,7 +1,9 @@
-/** Human Framework 4: one run runtime and pure portable projections. */
+/** Human Framework 5: one run runtime and pure portable projections. */
 
 export { projectChapterClock } from './chapter-clock.ts';
 export { DEFAULT_NORMS } from './conscience/catalog.ts';
+export * from './experience/index.ts';
+export { wordingIssue } from './narrate/check.ts';
 export { NARRATION_FRAGMENTS } from './narrate/literal.ts';
 export { NARRATION_TEMPLATES } from './narrate/templates.ts';
 export type {
@@ -11,6 +13,7 @@ export type {
   PortableRetainedState,
 } from './portable-person.ts';
 export { admitPortablePerson, projectPortablePerson, validatePortablePerson } from './portable-person.ts';
+export type { QalbDescription } from './qalb.ts';
 export {
   createPerson,
   createRun,
@@ -25,8 +28,22 @@ export {
   restoreRunJournal,
   step,
 } from './run.ts';
-export type { RunCopy } from './run-copy.ts';
-export { exportRunCopy, hasFullHistory, restoreRunCopy, trimRun } from './run-copy.ts';
+export {
+  type ChoiceComparison,
+  type ChoiceProbe,
+  compareChoices,
+  compareRuns,
+  type DifferenceValue,
+  probeChoice,
+  type RequestQuery,
+  type RequestTrace,
+  type RunComparison,
+  type RunDifference,
+  traceRequest,
+} from './run-comparison.ts';
+export type { RunCopy, RunCopyVerification } from './run-copy.ts';
+export { exportRunCopy, hasFullHistory, restoreRunCopy, trimRun, verifyRunCopy } from './run-copy.ts';
+export { type DutyObservation, type DutyOutlook, type DutyQuery, dutyOutlook } from './run-duty.ts';
 export type {
   AcceptedTransaction,
   ActionRequest,
@@ -43,9 +60,11 @@ export type {
   CalendarProjection,
   ChapterClock,
   ChapterProjection,
+  ChoiceBoundary,
   CommunicationReception,
   CommunicationRequest,
   CommunicationResolution,
+  CommunityReading,
   ConditionReading,
   ContractError,
   DeepReadonly,
@@ -61,6 +80,7 @@ export type {
   Input,
   Inspection,
   InspectQuery,
+  InspectSelection,
   Json,
   Lexicon,
   LifecycleReceipt,
@@ -89,6 +109,7 @@ export type {
   ProjectionExclusion,
   ProjectionOperations,
   PromptingsReading,
+  RankedChoice,
   Reference,
   ReferenceBinding,
   ReplayResult,
@@ -115,6 +136,7 @@ export type {
   StepBatch,
   StepResult,
   Time,
+  TimePassage,
   Unit,
   VisibleEvent,
   VoiceEvidence,

@@ -366,13 +366,20 @@ export function attendEvidence(
     focus: number;
     fatigue: number;
     fear: number;
+    scarcity: number;
     interests: readonly string[];
     defaults: import('../run-schema.ts').Effective_BELIEF_DEFAULTS;
   }>,
 ): readonly import('../run-schema.ts').DeepReadonly<import('../run-schema.ts').PerceptData>[] {
   const d = context.defaults,
     capacity = Math.round(
-      d.attentionBase + d.attentionRange * (1 - clamp01(context.focus)) * (1 - clamp01(context.fatigue)),
+      // A felt shortfall competes for at most half the flexible places.
+      // Protect the floor and urgent evidence. The coefficient is a game assumption.
+      d.attentionBase +
+        d.attentionRange *
+          (1 - clamp01(context.focus)) *
+          (1 - clamp01(context.fatigue)) *
+          (1 - 0.5 * clamp01(context.scarcity)),
     );
   const affection = (id: string | undefined) =>
     id === undefined ? 0 : Math.abs(actor.social.relationships.find((r) => r.otherId === id)?.affection ?? 0);

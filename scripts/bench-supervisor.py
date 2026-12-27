@@ -100,8 +100,9 @@ def summary(path):
         else:
             print(f"INCOMPLETE: supervisor reason {r['reason']}; no completed measurement. No performance pass.")
         print(f"Components: command={r['command_status']}, signal={r.get('command_signal')}, logging={r['logging_status']}, cleanup={r['cleanup_status']}, supervisor={r['exit_status']}.")
-        print("Partial results only; they do not qualify the full benchmark.")
-        return 0
+        if r["exit_status"]:
+            print("Partial results only; they do not qualify the full benchmark.")
+        return r["exit_status"]
     except (OSError, ValueError, TypeError, KeyError) as error:
         print(f"INCOMPLETE: missing/invalid supervision evidence ({error}). No performance pass.")
         return 1

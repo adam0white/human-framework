@@ -1,6 +1,6 @@
 /**
- * A self-contained host using the public HF 4 run API. Run it with node packages/human/examples/minimal.ts.
- * pack-smoke copies this file alone outside the workspace, so it has no local helper imports.
+ * A self-contained host using the public HF run API. Run it with node packages/human/examples/minimal.ts.
+ * pack-smoke copies this example outside the workspace, so it has no local helper imports.
  * These authored facts are engineering examples, not measurements of a real person.
  */
 import { pathToFileURL } from 'node:url';
@@ -260,7 +260,7 @@ export function restoredHost(archive: DeepReadonly<RunArchive>): ExampleHost {
   }
   return { revision: archive.current.world.revision, completed: data.completed, active };
 }
-function resolveRequest(
+export function resolveRequest(
   host: ExampleHost,
   request: DeepReadonly<HostRequest>,
   offers: ReadonlyMap<string, readonly Offer[]>,

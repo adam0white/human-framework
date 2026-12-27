@@ -70,10 +70,13 @@ jobs:
       - name: Skip a version npm already has
         id: seen
         run: |
-          code=$(curl -s -o /dev/null -w '%{http_code}' "https://registry.npmjs.org/@adam0white%2fhuman-framework/$VERSION")
+          code=$(curl --silent --show-error --max-time 20 --retry 2 -o /dev/null -w '%{http_code}' "https://registry.npmjs.org/@adam0white%2fhuman-framework/$VERSION")
           if [ "$code" = 200 ]; then
             echo "::notice::@adam0white/human-framework@$VERSION is already on npm; nothing to publish"
             echo "already=true" >> "$GITHUB_OUTPUT"
+          elif [ "$code" != 404 ]; then
+            echo "::error::Could not verify package availability on npm (HTTP $code)"
+            exit 1
           fi
       # Install scripts are off in the job that holds the OIDC token; the build is tsc (prepack), which needs none.
       - if: steps.seen.outputs.already != 'true'

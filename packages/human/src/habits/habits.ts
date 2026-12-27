@@ -1,6 +1,6 @@
 /** SCOPE: HF4 always-present owner. Source equations use immutable run parameters; no legacy continuation. */
 import { cloneData } from '../core/clone.ts';
-import { clamp01, decay, dexp } from '../core/index.ts';
+import { clamp01, decay, dexp, minuteOfDay } from '../core/index.ts';
 
 const MINUTES_PER_DAY = 1440;
 export const HABIT_DEFAULTS = {
@@ -67,7 +67,7 @@ export const habitsOwner: import('../run-schema.ts').HabitsOwner = {
     const now = context.at;
     if (input.outcome.status === 'completed') {
       const offer = input.activity.offer;
-      const minuteOfDay = (((now / 60000) % 1440) + 1440) % 1440;
+      const minute = minuteOfDay(now / 60000);
       const match = (h: import('../run-schema.ts').Habit) =>
         cueMatches(
           h,
@@ -107,7 +107,7 @@ export const habitsOwner: import('../run-schema.ts').HabitsOwner = {
       if (!best || bestMatch < d.sameContext) {
         best = {
           action: offer.actionId,
-          cue: { hour: Math.floor(minuteOfDay / 60) },
+          cue: { hour: Math.floor(minute / 60) },
           strength: 0,
           repetitions: 0,
           lastAt: now,
@@ -189,7 +189,7 @@ export function cueMatches(
   if ((placeId !== undefined && placeId !== ctx.placeId) || (after !== undefined && after !== ctx.lastAction))
     return 0;
   if (hour === undefined) return 1;
-  const minute = (((ctx.now / 60000) % 1440) + 1440) % 1440,
+  const minute = minuteOfDay(ctx.now / 60000),
     dist = Math.abs(minute - (hour * 60 + 30)) % 1440;
   return clamp01(1 - (Math.min(dist, 1440 - dist) - d.hourCore) / d.hourFalloff);
 }

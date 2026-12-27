@@ -227,7 +227,8 @@ it('marries only on the attested consent of both spouses, which a guardian canno
     stance,
     basis: evidence(`${id}:${stance}`),
   });
-  const marry = (run: Run, consents: Marriage['consents']) =>
+  const ordinary: Marriage['guardian'] = { kind: 'known', stance: 'consented', basis: evidence('guardian') };
+  const marry = (run: Run, consents: Marriage['consents'], guardian: Marriage['guardian'] = ordinary) =>
     step(run, {
       until: START,
       inputs: [
@@ -241,7 +242,7 @@ it('marries only on the attested consent of both spouses, which a guardian canno
             partners: [ref('ada'), ref('bora')],
             customId: 'custom',
             kinScopeId: 'scope',
-            guardian: { kind: 'known', stance: 'consented', basis: evidence('guardian') },
+            guardian,
             consents,
             basis: { evidence: evidence('wedding'), worldRevision: 0 },
           },
@@ -263,6 +264,33 @@ it('marries only on the attested consent of both spouses, which a guardian canno
     });
     expect(exportRun(run).hashes.current).toBe(before);
   }
+  const retry = couple();
+  const both: Marriage['consents'] = [says('ada'), says('bora')];
+  const checkpoint = exportRun(retry).hashes.full;
+  const substitute = {
+    kind: 'substitute',
+    id: 'delegate',
+    recognition: evidence('appointment'),
+    basis: evidence('decision'),
+    stance: 'consented',
+  } as const;
+  const noGuardian = { kind: 'known', stance: 'none', basis: evidence('absence') } as const;
+  expect(marry(retry, both, noGuardian)).toMatchObject({
+    ok: false,
+    error: { message: 'marriage pending recognized-substitute' },
+  });
+  expect(marry(retry, both, { kind: 'unknown' })).toMatchObject({
+    ok: false,
+    error: { message: 'marriage pending guardian-evidence' },
+  });
+  expect(marry(retry, both, { ...substitute, id: 'ada' }).ok).toBe(false);
+  expect(marry(retry, both, { ...substitute, stance: 'refused' }).ok).toBe(false);
+  expect(marry(retry, [says('ada', 'refused'), says('bora')], substitute).ok).toBe(false);
+  expect(exportRun(retry).hashes.full).toBe(checkpoint);
+  need(marry(retry, both, substitute));
+  const recognized = exportRun(retry);
+  expect(need(replay(recognized)).fullHash).toBe(recognized.hashes.full);
+  need(marry(couple(), both, { ...noGuardian, stance: 'refused-unjustly' }));
   const run = couple();
   need(marry(run, [says('bora'), says('ada')]));
   expect(actor(run, 'ada').bonds.marriages).toMatchObject([{ spouseId: 'bora' }]);

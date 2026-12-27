@@ -127,7 +127,7 @@ test('adjacent prayer days must agree on dawn regardless of input order', () => 
   expect(createRun(spec)).toMatchObject({ ok: false, error: { path: '$.definitions.calendar.days' } });
 });
 
-test('a calendar day that carries Ramadan or Eid fields is refused, not silently ignored', () => {
+test('unsourced Ramadan and Eid calendar fields are refused at admission', () => {
   const provenance = { kind: 'authored-world' as const, author: 'test', ruleId: 'day', edition: '1' };
   const admit = (extra: object) => {
     const spec = exampleSpec();
@@ -201,4 +201,80 @@ test('a daily prayer keeps its window only when it begins inside it', () => {
   expect(pray(5, 65, 70)).toEqual({ fajr: 'broken', owed: ['salah:0:fajr'] });
   // Begun inside the window and finished after sunrise: in its time (research/decisions.md).
   expect(pray(-30, 30, 40)).toEqual({ fajr: 'kept', owed: [] });
+});
+
+test('fast and Eid windows schedule only for holders. Missing the recommended prayer costs personal disappointment, with no breach or debt', () => {
+  const spec = exampleSpec(),
+    ada = authoredPerson('ada', 'Ada');
+  const fasting = DEFAULT_NORMS.find((n) => n.id === 'sawm-ramadan'),
+    eid = DEFAULT_NORMS.find((n) => n.id === 'eid-prayer');
+  const base = spec.definitions.actions[0];
+  if (!fasting || !eid || !base) throw Error('Missing definitions');
+  spec.definitions.norms = [fasting, eid];
+  spec.definitions.actions = [
+    ...spec.definitions.actions,
+    ...['eat', 'drink', 'pray-eid'].map((id) => ({ ...base, id, label: id })),
+  ];
+  const tomorrow = 86400000;
+  const fastDay = {
+    dayIndex: 0,
+    start: 0,
+    windows: [],
+    fasting: {
+      normId: fasting.id,
+      from: START + MINUTE,
+      until: START + 3 * MINUTE,
+      violatingActions: ['eat', 'drink'],
+      provenance: fasting.provenance,
+    },
+  };
+  const eidDay = {
+    dayIndex: 1,
+    start: tomorrow,
+    windows: [],
+    eid: {
+      normId: eid.id,
+      from: tomorrow + START,
+      until: tomorrow + START + 5 * MINUTE,
+      provenance: eid.provenance,
+    },
+  };
+  spec.definitions.calendar.days = [fastDay, eidDay];
+  ada.state.heldNorms = [
+    { normId: fasting.id, standing: 'obligatory', conviction: 1, provenance: fasting.provenance },
+    { normId: eid.id, standing: 'recommended', conviction: 0.9, provenance: eid.provenance },
+  ];
+  const run = setup([ada, authoredPerson('brin', 'Brin')], spec);
+  const commitments = () => actor(run).agenda.commitments;
+  expect(commitments()).toMatchObject([
+    { kind: 'abstain', normId: fasting.id, violatedBy: ['eat', 'drink'] },
+    { kind: 'worship', normId: eid.id, actions: ['pray-eid'] },
+  ]);
+  expect(actor(run, 'brin').agenda.commitments).toHaveLength(0);
+  need(step(run, { until: fastDay.fasting.until + 1, inputs: [] }));
+  expect(commitments()[0]?.status).toBe('kept');
+  const later = need(restoreRun(exportRun(run)));
+  need(step(later, { until: eidDay.eid.until + 1, inputs: [] }));
+  const person = actor(later);
+  expect(person.agenda.owed).toHaveLength(0);
+  expect(person.conscience.breaches).toHaveLength(0);
+  expect(person.memory.episodes.filter((e) => e.kind === 'missed' && e.action === 'pray-eid')).toHaveLength(
+    1,
+  );
+  expect(
+    person.affect.emotions.some((e) => e.id === 'distress' && e.cause === 'missed:worship:pray-eid'),
+  ).toBe(true);
+  const archive = exportRun(later);
+  expect(need(replay(archive)).fullHash).toBe(archive.hashes.full);
+  for (const wrong of [
+    { ...fastDay.fasting, violatingActions: ['drink', 'drink'] },
+    { ...fastDay.fasting, violatingActions: ['absent'] },
+    { ...fastDay.fasting, until: fastDay.fasting.from },
+    { ...fastDay.fasting, provenance: eid.provenance },
+    { ...fastDay.fasting, from: -1 },
+  ]) {
+    const invalid = structuredClone(spec);
+    invalid.definitions.calendar.days = [{ ...fastDay, fasting: wrong }];
+    expect(createRun(invalid).ok).toBe(false);
+  }
 });

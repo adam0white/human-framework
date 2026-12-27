@@ -183,7 +183,7 @@ export function receivedGoalRoute(
   offer: Offer,
   now: number,
   maturityScale: number,
-  costs: (successor: Offer) => number,
+  costs: (successor: Offer, paidMs: number, elapsedMs: number, route: readonly PlanStep[]) => number,
   frame: FrameContext,
 ): { goals: Map<string, number>; cost: TermData; route: PlanRoute } | undefined {
   const goals = p.agenda.goals.filter(
@@ -247,11 +247,13 @@ export function receivedGoalRoute(
                 temporalGoalValue(p, g, successor, now, end, expected(successor).successRate),
             );
       });
-      const nextCost = accumulatedCost + beta * nextAccess * Math.min(0, costs(successor)),
+      const nextSteps = [...steps, { successor: cloneData(entry.successor), start, end, access: nextAccess }];
+      const nextCost =
+          accumulatedCost +
+          beta * nextAccess * Math.min(0, costs(successor, previousEnd - now, end - now, nextSteps)),
         cost = round(nextCost);
       const total = nextValues.reduce((sum, value) => sum + round(value * maturityScale), 0) + cost,
-        nextPath = [...path, entry],
-        nextSteps = [...steps, { successor: cloneData(entry.successor), start, end, access: nextAccess }];
+        nextPath = [...path, entry];
       if (round(total - bestScore) > 0) {
         bestScore = total;
         const root = nextPath[0];

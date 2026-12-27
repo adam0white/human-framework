@@ -4,15 +4,15 @@ Recorded 2026-10-04 on the user's direction: aim roughly for a post-sectarian, u
 
 | Point | Decision (framework default) | Basis | Source notes |
 |---|---|---|---|
-| End of Fajr | Sunrise | Agreed across schools | [prayer-times-sources.md](prayer-times-sources.md) §1 |
-| Start of Asr | Shadow equal to the object's length (plus the noon shadow) | Majority (Maliki, Shafi'i, Hanbali, and Abu Yusuf and Muhammad among Hanafis); also Diyanet's calendar | prayer-times-sources.md §1, §4 |
-| End of Maghrib / start of Isha | Disappearance of the red twilight (shafaq ahmar) | Majority (Maliki, Shafi'i, Hanbali, and the two Hanafi companions); Abu Hanifa's white twilight is the minority | prayer-times-sources.md §2 |
-| End of Isha | Preferred until midnight; still valid until true dawn | Common ground across schools (preferred time differs: a third or half the night) | prayer-times-sources.md §1 |
-| A prayer begun in its time | Counts as prayed in time (ada') when finished after the window's end. Framework default: an act begun inside the window keeps it, and a firmly convinced person does not abandon it once the window has ended (the will's omission rule, engine 1.9.0). Not modelled: the Hanafi view that sunrise during Fajr invalidates it, and that delaying on purpose until part of the prayer falls outside its time is blameworthy though it counts | Bukhari 579, Muslim 608 (one rak'ah of Fajr before sunrise, or of Asr before sunset, catches the prayer). Schools differ only on how much must fall inside: one rak'ah (Maliki, Shafi'i) or the opening takbir (Hanafi, Hanbali). "Begun inside the window" is an engineering simplification covering both | [prayer-times-sources.md](prayer-times-sources.md) §6 |
-| Makruh times | Sunrise until about 20 minutes after, solar zenith, the last minutes before sunset; the day's own Asr may still be prayed before sunset | Common core across schools; the length after sunrise is a labelled simplification (Diyanet gives 40–50 minutes) | prayer-times-sources.md §3 |
+| <a id="schedule-sunrise"></a>End of Fajr | Sunrise | Agreed across schools | [prayer-times-sources.md](prayer-times-sources.md) §1 |
+| <a id="schedule-afternoon"></a>Start of Asr | Shadow equal to the object's length (plus the noon shadow) | Majority (Maliki, Shafi'i, Hanbali, and Abu Yusuf and Muhammad among Hanafis); also Diyanet's calendar | prayer-times-sources.md §1, §4 |
+| <a id="schedule-twilight"></a>End of Maghrib / start of Isha | Disappearance of the red twilight (shafaq ahmar) | Majority (Maliki, Shafi'i, Hanbali, and the two Hanafi companions); Abu Hanifa's white twilight is the minority | prayer-times-sources.md §2 |
+| <a id="schedule-dawn"></a>End of Isha | Preferred until midnight; still valid until true dawn | Common ground across schools (preferred time differs: a third or half the night) | prayer-times-sources.md §1 |
+| <a id="schedule-begin"></a>A prayer begun in its time | Counts as prayed in time (ada') when finished after the window's end. Framework default: an act begun inside the window keeps it, and a firmly convinced person does not abandon it once the window has ended (the will's omission rule, engine 1.9.0). Not modelled: the Hanafi view that sunrise during Fajr invalidates it, and that delaying on purpose until part of the prayer falls outside its time is blameworthy though it counts | Bukhari 579, Muslim 608 (one rak'ah of Fajr before sunrise, or of Asr before sunset, catches the prayer). Schools differ only on how much must fall inside: one rak'ah (Maliki, Shafi'i) or the opening takbir (Hanafi, Hanbali). "Begun inside the window" is an engineering simplification covering both | [prayer-times-sources.md](prayer-times-sources.md) §6 |
+| <a id="schedule-intervals"></a>Makruh times | Sunrise until about 20 minutes after, solar zenith, the last minutes before sunset; the day's own Asr may still be prayed before sunset | Common core across schools; the length after sunrise is a labelled simplification (Diyanet gives 40–50 minutes) | prayer-times-sources.md §3 |
 | Smoking while fasting | Breaks the fast; the day is made up | Diyanet and Hanafi texts; widely held. Expiation (kaffara) is not modelled: disputed | [fasting-sources.md](fasting-sources.md) §1 |
-| Eid al-Fitr prayer | Offered on Eid morning from shortly after sunrise until before midday, as a strongly emphasised prayer (wajib for Hanafis, sunnah mu'akkada for most others); in congregation; no individual make-up | Schools differ on status; all hold it strongly emphasised | [eid-and-mourning-sources.md](eid-and-mourning-sources.md) A |
-| Missed prayers | A missed prayer leaves a make-up debt (qada). Sleep, forgetting and unconsciousness lift blame, not the debt; after loss of reason or unconsciousness lasting beyond five prayers, the debt for that stretch drops. A mental break with reason intact is accountable | Majority positions; the five-prayer threshold is Hanafi, kept as the framework default | [capacity-and-excuse-sources.md](capacity-and-excuse-sources.md) |
+| <a id="schedule-eid"></a>Eid al-Fitr prayer | Offered on Eid morning from shortly after sunrise until before midday, as a strongly emphasised prayer (wajib for Hanafis, sunnah mu'akkada for most others); in congregation; no individual make-up | Schools differ on status; all hold it strongly emphasised | [eid-and-mourning-sources.md](eid-and-mourning-sources.md) A |
+| <a id="schedule-missed"></a>Missed prayers | A missed prayer leaves a make-up debt (qada). Sleep, forgetting and unconsciousness lift blame, not the debt; after loss of reason or unconsciousness lasting beyond five prayers, the debt for that stretch drops. A mental break with reason intact is accountable | Majority positions; the five-prayer threshold is Hanafi, kept as the framework default | [capacity-and-excuse-sources.md](capacity-and-excuse-sources.md) |
 | Zakat al-fitr | Not modelled yet | Liability depends on debts and nisab; deferred until a game needs it | eid-and-mourning-sources.md B |
 | Grave visits, first-Eid mourning | Custom, not obligation; may appear as personal practice | Custom | eid-and-mourning-sources.md 1, 3 |
 | Games | By default, prayer and fasting stay quiet parts of a life. Since 2026-10-26 any game may make faith a theme, a goal or a stake, and let the player fail it. History: the 2026-10-04 direction said faith was quiet background texture, never the theme, goal or central mechanic | Owner directions, 2026-10-04 and 2026-10-26 | AGENTS.md, Faith |
@@ -34,6 +34,8 @@ Recorded 2026-10-04 on the user's direction: aim roughly for a post-sectarian, u
 | ʿAql | Sourced from Qurʾanic usage of reasoning verbs only; hadith praising ʿaql are not used (many are weak) | Caution on grading | reconciliation.md §3 |
 | Dhikr, shukr, sabr | Modelled only for attentional and regulatory effects; no reward, increase or answered-prayer mechanic; absence of a number is not a denial | AGENTS.md rules; islamic-foundations §5 | reconciliation.md §3–4 |
 | Reward for a resisted bad intention (Bukhari 6491) | Acknowledged as a held belief; never computed | No divine accounting by rule | reconciliation.md §6.1 |
+
+<a id="GDI-162"></a>
 
 ## Zakat al-fitr opt-in contract (GDI-162, 2026-10-25)
 
@@ -103,3 +105,21 @@ This is a source decision for _The Left Hand_, not a new runtime rule or a rulin
 | Point | Decision (held-understanding default) | Basis | Source notes |
 |---|---|---|---|
 | Concealing voluntary charity | Yusuf holds that concealment is generally preferable. Open giving is also praised and may have a stronger benefit. Visibility alone never proves ostentation or sincerity | Qur'an 2:271 and 2:274; Bukhari 1423 and Muslim 1031a; majority interpretation of voluntary charity reported by al-Shawkani via Islamweb, not independently surveyed | [concealed-charity-sources.md](concealed-charity-sources.md) §1–3. Model Yusuf's understanding, not a ruling. Never compute divine acceptance, reward, expiation, shade or ruh |
+
+### HF 5 simulation decisions · 2026-12-27
+
+Adam settled the two decision-gated roadmap rows in the HF and Exile session on 27 December.
+These decisions specify behaviour for simulations. The sources for held interpretations remain
+[the recorded guardian discussion](marriage-sources.md) and [the Eid source notes](eid-and-mourning-sources.md).
+
+- **Q33.** A custom can require a guardian. Confirmed absence leaves eligibility open pending a
+  host-recognized substitute. Missing evidence leaves the question open pending evidence. A named
+  substitute needs a recognition record and a separate stance. This does not authorize either
+  spouse to stand in for a guardian. Keep the existing unjust-refusal exception. A custom without
+  the requirement remains available for other situations. Both partners must always consent for
+  themselves. Adam left open additional context-specific flexibility. No additional exception is inferred.
+- **Eid.** Retain the person's ordinary disappointment at missing a personally important plan.
+  The recommended gathering creates neither a religious breach nor an individual make-up debt.
+
+See `packages/human/test/partnering.test.ts` for transaction, refusal, recovery and replay evidence.
+The calendar tests in the same directory check the independent standing and debt rules.

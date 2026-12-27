@@ -255,9 +255,27 @@ test('current run restore/replay rejects tampering and preserves accepted contin
     })),
   );
   checkpointed.hashes = archiveHashes(checkpointed);
-  const verifiedCheckpoint = replayCurrentRun(checkpointed, operations);
+  let exports = 0;
+  const verifiedCheckpoint = replayCurrentRun(checkpointed, {
+    ...operations,
+    exportRun(run) {
+      exports++;
+      return operations.exportRun(run);
+    },
+  });
   if (!verifiedCheckpoint.ok) throw new Error(JSON.stringify(verifiedCheckpoint.error));
+  expect(exports).toBe(1);
   expect(operations.exportRun(verifiedCheckpoint.value.run)).toEqual(checkpointed);
+  for (const field of ['eventHash', 'stateHash'] as const) {
+    const forged = structuredClone(checkpointed);
+    forged.history = packHistory(
+      actualRun.readRunHistory(forged).map((transaction) => ({ ...transaction, [field]: 'a'.repeat(64) })),
+    );
+    forged.hashes = archiveHashes(forged);
+    const refused = replayCurrentRun(forged, operations);
+    expect(refused.ok).toBe(false);
+    if (!refused.ok) expect(refused.error.path).toBe(`$.history[0].${field}`);
+  }
   const restored = restoreCurrentRun(archive, operations);
   const replayed = replayCurrentRun(archive, operations);
   if (!restored.ok) throw new Error(JSON.stringify(restored.error));

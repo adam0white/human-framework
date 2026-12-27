@@ -61,13 +61,14 @@ class RecordControls(unittest.TestCase):
             old = {k: os.environ.get(k) for k in ("TIMING_OUTCOME", "TIMING_FINISHED")}
             try:
                 cases = [(completed(), "success", "true", "SUCCESS:"),
+                         ({**completed(), "finished": False, "reason": "command_signal", "command_signal": 11, "exit_status": 125}, "failure", "", "INCOMPLETE: supervisor reason command_signal"),
                          (completed(7), "failure", "true", "FAILED measurement"),
                          ({**completed(), "finished": False, "reason": "deadline", "exit_status": 124}, "failure", "", "INCOMPLETE: command deadline reached")]
                 for record, outcome, marker, text in cases:
                     path.write_text(json.dumps(record))
                     os.environ.update(TIMING_OUTCOME=outcome, TIMING_FINISHED=marker)
                     with contextlib.redirect_stdout(io.StringIO()) as output:
-                        self.assertEqual(supervisor.summary(path), 0)
+                        self.assertEqual(supervisor.summary(path), record['exit_status'])
                     self.assertIn(text, output.getvalue())
             finally:
                 for key, value in old.items():

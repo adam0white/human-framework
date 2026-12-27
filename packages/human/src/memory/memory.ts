@@ -8,6 +8,7 @@ import { cloneData } from '../core/clone.ts';
 import { dexp } from '../core/libm.ts';
 import { EngineLimitError } from '../core/limit.ts';
 import { renderProjection } from '../narrate/literal.ts';
+import { memoryOrdinal as numericId } from '../run-references.ts';
 import type {
   DeepReadonly,
   Episode,
@@ -115,17 +116,6 @@ export const CUE_RECALL_DEFAULTS = {
 
 const unit = (x: number) => Math.max(0, Math.min(1, x));
 const signed = (x: number) => Math.max(-1, Math.min(1, x));
-const ordinalPatterns = new Map<string, RegExp>();
-const numericId = (id: string, prefix: string): number | null => {
-  let pattern = ordinalPatterns.get(prefix);
-  if (!pattern) {
-    pattern = new RegExp(`^${prefix}(0|[1-9][0-9]*)$`);
-    ordinalPatterns.set(prefix, pattern);
-  }
-  if (!pattern.test(id)) return null;
-  const n = Number(id.slice(1));
-  return Number.isSafeInteger(n) ? n : null;
-};
 /** Every identity ever allocated stays below its counter. */
 function rewoundCounter(
   allocations: readonly Reference[],
@@ -165,10 +155,11 @@ const output = <S>(state: S, at: number): OwnerOutput<S> => ({
   advancedThrough: at,
 });
 
-/** SCOPE: states this module built itself from a state that passed the full check, changed only by the elapsed
- * decay of salience (or checked again after a fold), and then froze through and through. Nobody can change them, so
- * their content is not walked again. Admission, import, restored copies and replayed archives arrive as other
- * objects, so they never match and are always checked in full. This is a cache, not state. */
+/** SCOPE: this module validates incoming records, checks newly encoded episodes and
+ * rechecks changed records after receipts and folds. It then freezes every record.
+ * Only elapsed salience decay needs no further record check. Admission, import,
+ * restored copies and replayed archives arrive as other objects and receive the
+ * full check. Allocation counters are checked against every call's references. */
 const settledStates = new WeakMap<object, DeepReadonly<MemoryOwnedState>>();
 function isSettled(state: DeepReadonly<MemoryOwnedState>): boolean {
   const known = state && typeof state === 'object' ? settledStates.get(state.episodes) : undefined;
@@ -224,7 +215,7 @@ export function validateMemory(
   )
     return [{ path: 'memory', code: 'invalid-schema', message: 'Required memory containers are missing' }];
   for (const [list, prefix, counter, limit] of [
-    [state.episodes, 'e', state.nextEpisode, 200],
+    [state.episodes, 'e', state.nextEpisode, MEMORY_DEFAULTS.maxEpisodes],
     [state.gists, 'g', state.nextGist, 64],
   ] as const) {
     const path = prefix === 'e' ? 'episodes' : 'gists';
@@ -377,6 +368,7 @@ function trim<T extends Episode>(
   at: number,
   recency: number,
 ): T[] {
+  if (list.length <= max) return [];
   const protectedIds = new Set(
     list
       .filter(loss)
@@ -486,8 +478,19 @@ export const memoryOwner: MemoryOwner = {
     );
   },
   receive(state, input, context) {
-    const out = checked(state, context.allocations),
-      K = context.effective.builtins.MEMORY_DEFAULTS,
+    checkMemory(state, context.allocations);
+    // Trimming removes episodes and folding writes gists. Only a recall
+    // changes an existing episode, so other receipts can retain frozen ones.
+    const retain = input.kind !== 'recall' && isSettled(state);
+    const out: MemoryOwnedState = retain
+      ? {
+          ...copyContinuation<MemoryOwnedState>(state),
+          episodes: [...state.episodes] as Episode[],
+          gists: cloneData(state.gists) as Gist[],
+          expectations: cloneData(state.expectations) as MemoryOwnedState['expectations'],
+        }
+      : (cloneData(state) as MemoryOwnedState);
+    const K = context.effective.builtins.MEMORY_DEFAULTS,
       G = context.effective.builtins.GIST_DEFAULTS;
     if (input.kind === 'recall') {
       if (new Set(input.episodeIds).size !== input.episodeIds.length)
@@ -500,7 +503,7 @@ export const memoryOwner: MemoryOwner = {
       }
     } else if (input.kind === 'outcome') {
       encode(out, input.episode, context.at, K, G);
-      return output(learnMemoryOutcome(out, input, context), context.at);
+      applyOutcome(out, input, context);
     } else if (input.kind === 'episode') {
       if (!input.receiptId) throw new RangeError('Missing episode receipt');
       encode(out, input.episode, context.at, K, G);
@@ -518,7 +521,12 @@ export const memoryOwner: MemoryOwner = {
         if (p[key] !== undefined) ep[key] = p[key];
       encode(out, ep, context.at, K, G);
     }
-    return output(out, context.at);
+    // Encoding appends one checked episode with a fresh, monotone ID and
+    // may evict old records. Only recall edits a retained episode. Recheck
+    // every gist, learned expectation and counter before memoizing the result.
+    const verifiedEpisodes = retain && out.episodes.length <= MEMORY_DEFAULTS.maxEpisodes;
+    checkMemory(verifiedEpisodes ? { ...out, episodes: [] } : out, context.allocations);
+    return output(settle(out), context.at);
   },
   advance(state, context) {
     // Validate the reached state without allocating a copy that no proposal uses.
@@ -546,7 +554,12 @@ export const memoryOwner: MemoryOwner = {
       folded = false;
     // An episode already past the horizon when the span starts (authored history older than the horizon)
     // folds at the span start, so the span still advances and the fold clock does not depend on chunking.
-    const overdue = out.episodes.filter((e) => context.from - e.at > horizon);
+    const overdue: Episode[] = [];
+    let firstFold = Infinity;
+    for (const e of out.episodes) {
+      if (context.from - e.at > horizon) overdue.push(e);
+      else firstFold = Math.min(firstFold, e.at + horizon + 1);
+    }
     if (overdue.length) {
       decay((context.from - anchor.at) / 60000);
       for (const e of overdue) fold(out, e, context.from, G);
@@ -554,7 +567,6 @@ export const memoryOwner: MemoryOwner = {
       anchor = { at: context.from, conditionId: `memory-fold:${context.from}` };
       folded = true;
     }
-    const firstFold = out.episodes.reduce<number>((next, e) => Math.min(next, e.at + horizon + 1), Infinity);
     const through = Math.min(context.to, Math.max(context.from, firstFold));
     // base.state passed above with the allocations, a stricter check than this one without them.
     const settled = folded
@@ -564,13 +576,19 @@ export const memoryOwner: MemoryOwner = {
         : settle(cloneData(base.state) as MemoryOwnedState);
     decay((through - anchor.at) / 60000);
     // Fold on the first integer millisecond beyond the horizon, not an arbitrary caller endpoint.
-    const due = out.episodes.filter((e) => through - e.at > horizon);
-    for (const e of due) fold(out, e, through, G);
-    out.episodes = out.episodes.filter((e) => !due.includes(e));
-    const next = out.episodes.reduce<number | null>((n, e) => {
-      const at = e.at + horizon + 1;
-      return n === null ? at : Math.min(n, at);
-    }, null);
+    const due: Episode[] = [];
+    let next: number | null = null;
+    for (const e of out.episodes) {
+      if (through - e.at > horizon) due.push(e);
+      else {
+        const at = e.at + horizon + 1;
+        next = next === null ? at : Math.min(next, at);
+      }
+    }
+    if (due.length) {
+      for (const e of due) fold(out, e, through, G);
+      out.episodes = out.episodes.filter((e) => !due.includes(e));
+    }
     const continuation = due.length
       ? { anchor: { at: through, conditionId: `memory-fold:${through}` }, state: settle(checked(out)) }
       : { anchor, state: settled };
@@ -857,11 +875,11 @@ export function validateNarrativeJson(value: unknown, path = ''): ValidationIssu
       fail('Expected JSON data');
       return false;
     }
+    if (frozenNarrativeJson.has(x)) return true;
     if (seen.has(x)) {
       fail('Cyclic or aliased data');
       return false;
     }
-    if (frozenNarrativeJson.has(x)) return true;
     const before = issues.length;
     seen.add(x);
     if (
@@ -872,8 +890,10 @@ export function validateNarrativeJson(value: unknown, path = ''): ValidationIssu
       fail('Unexpected object prototype');
       return false;
     }
-    const fields = Object.keys(x);
+    // A proxy can freeze its target and add fields during the frozen check.
+    // Inspect the keys afterwards so every cached field was validated.
     let immutable = Object.isFrozen(x);
+    const fields = Object.keys(x);
     if (immutable) {
       const own = Reflect.ownKeys(x);
       immutable = own.every((key) => {
@@ -888,8 +908,18 @@ export function validateNarrativeJson(value: unknown, path = ''): ValidationIssu
     }
     for (const key of fields) {
       if (key === '__proto__' || key === 'constructor' || key === 'prototype') fail('Reserved property key');
+      const child = (x as Record<string, unknown>)[key];
+      // A valid primitive needs neither a recursive call nor a path update.
+      // Send all other values through the diagnostic walk, including non-ASCII.
+      if (
+        child === null ||
+        typeof child === 'boolean' ||
+        (typeof child === 'number' && Number.isFinite(child)) ||
+        (typeof child === 'string' && ASCII.test(child))
+      )
+        continue;
       keys.push(key);
-      const childImmutable = walk((x as Record<string, unknown>)[key]);
+      const childImmutable = walk(child);
       immutable = childImmutable && immutable;
       keys.pop();
     }
@@ -909,21 +939,29 @@ Object.freeze(CUE_RECALL_DEFAULTS.weights);
 Object.freeze(CUE_RECALL_DEFAULTS.lossTags);
 Object.freeze(CUE_RECALL_DEFAULTS);
 
+type Outcome = {
+  offer: DeepReadonly<import('../run-schema.ts').Offer>;
+  outcome: DeepReadonly<import('../run-schema.ts').ObservedOutcome>;
+  realized: Partial<Record<import('../run-schema.ts').NeedId, number>>;
+  felt: number;
+};
 /** Actual outcome learning. Missing physical need deltas remain absent evidence;
  * the dispatcher supplies the source reservoir delta, never an advertised outcome.
  */
 export function learnMemoryOutcome(
   state: DeepReadonly<MemoryOwnedState>,
-  input: {
-    offer: DeepReadonly<import('../run-schema.ts').Offer>;
-    outcome: DeepReadonly<import('../run-schema.ts').ObservedOutcome>;
-    realized: Partial<Record<import('../run-schema.ts').NeedId, number>>;
-    felt: number;
-  },
+  input: Outcome,
   context: DeepReadonly<import('../run-schema.ts').MemoryContext>,
 ): MemoryOwnedState {
-  const s = checked(state, context.allocations),
-    K = context.effective.builtins.MEMORY_DEFAULTS;
+  return applyOutcome(checked(state, context.allocations), input, context);
+}
+
+function applyOutcome(
+  s: MemoryOwnedState,
+  input: Outcome,
+  context: DeepReadonly<import('../run-schema.ts').MemoryContext>,
+): MemoryOwnedState {
+  const K = context.effective.builtins.MEMORY_DEFAULTS;
   if (input.outcome.status === 'interrupted') return s;
   const step = (mean: number, sample: number, n: number) =>
     mean + Math.max(-K.maxStep, Math.min(K.maxStep, (sample - mean) * Math.max(K.minLearningRate, 1 / n)));

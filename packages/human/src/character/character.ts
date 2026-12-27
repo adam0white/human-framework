@@ -1,5 +1,5 @@
 import { cloneData } from '../core/clone.ts';
-import { Memo } from '../core/memo.ts';
+import { isMemoProduct, keyOf, Memo } from '../core/memo.ts';
 import { hashCanonical } from '../run-canonical.ts';
 /** SCOPE: always-present bounded maturation and annual sustained experience.
  * Rates and reversion are engineering assumptions, directions from research/long-run-sources.md.
@@ -168,52 +168,100 @@ function validate(s: DeepReadonly<State>): ValidationIssue[] {
       bad('character.experience');
   return issues;
 }
-const checked = (s: DeepReadonly<State>): State => {
+function requireValid(s: DeepReadonly<State>): void {
   const issues = validate(s);
   const [issue] = issues;
   if (issue) throw new RangeError(issue.message);
+}
+const checked = (s: DeepReadonly<State>): State => {
+  requireValid(s);
   return cloneData(s) as State;
 };
-/** Pure source maturation from a retained semantic anchor. No RNG or caller endpoint. */
-function matureCharacter(
+// A span keeps the same semantic anchor until a reached experience changes it.
+// Trust only copies this owner validated and froze. A caller's shallow freeze
+// or a deserialized continuation always goes through validation first.
+const retainedAnchors = new WeakSet<object>();
+function retainAnchor(s: DeepReadonly<State>): State {
+  if (retainedAnchors.has(s)) return s;
+  const anchor = checked(s);
+  freezeData(anchor);
+  retainedAnchors.add(anchor);
+  return anchor;
+}
+type Maturation = DeepReadonly<import('../run-schema.ts').Effective_CHARACTER_DEFAULTS>;
+type CharacterPath = DeepReadonly<import('../run-schema.ts').CharacterTrajectory>;
+type Scores = Pick<State, 'traits' | 'values'>;
+const bounded = (value: number, base: number, limit: number) =>
+  clamp(value, Math.max(0, base - limit), Math.min(1, base + limit));
+function maturedTrait(
+  state: DeepReadonly<State>,
+  key: keyof Traits,
+  span: number,
+  K: Maturation,
+  retained?: State['character'],
+): number {
+  const base = state.character.baseTraits[key];
+  const offset = state.character.experience[key] ?? 0;
+  const raw = state.traits[key] - offset + K.traitPerYear[key] * span;
+  const path = bounded(raw, base, K.maxDrift);
+  const value = bounded(path + offset, base, K.maxDrift);
+  if (retained) {
+    const kept = value - path;
+    if (kept) retained.experience[key] = kept;
+    else delete retained.experience[key];
+  }
+  return value;
+}
+const yearsOf = (fromAge: number, toAge: number, K: Maturation, until: number) =>
+  Math.max(0, Math.min(toAge, until) - Math.max(fromAge, K.maturationFrom));
+/** The same clipped trait as the full owner read, without materializing
+ * every value and trait in a scalar forcing function. */
+export function readCharacterTrait(path: CharacterPath, at: number, key: keyof Traits): number {
+  const state = path.continuation.state,
+    K = path.parameters;
+  const from = state.character.agedTo;
+  if (!Number.isFinite(at) || at < from) throw new RangeError('Character clock rewound');
+  const end =
+    key === 'conscientiousness' ? Math.min(K.maturationTo, K.conscientiousnessUntil) : K.maturationTo;
+  const years = yearsOf((from - path.bornAt) / YEAR, (at - path.bornAt) / YEAR, K, end);
+  return maturedTrait(state, key, years, K);
+}
+/** One source law. Only a retained materialization writes Character metadata. */
+function scoresAt(
   state: DeepReadonly<State>,
   bornAt: number,
   at: number,
-  K: DeepReadonly<import('../run-schema.ts').Effective_CHARACTER_DEFAULTS>,
-  readoutOnly = false,
-): State {
-  // Samplers discard Character metadata. Copy only the fields maturation writes;
-  // base traits, base values and annual accumulators remain read-only here.
-  const out = readoutOnly
-      ? {
-          traits: { ...state.traits },
-          values: { ...state.values },
-          character: { ...state.character, experience: { ...state.character.experience } },
-        }
-      : (cloneData(state) as State),
-    c = out.character;
+  K: Maturation,
+  retained?: State,
+): Scores {
+  const c = state.character;
   if (!Number.isFinite(at) || at < c.agedTo) throw new RangeError('Character clock rewound');
   const fromAge = (c.agedTo - bornAt) / YEAR,
     toAge = (at - bornAt) / YEAR;
-  const overlap = (lo: number, hi: number) => Math.max(0, Math.min(toAge, hi) - Math.max(fromAge, lo));
-  const years = overlap(K.maturationFrom, K.maturationTo),
-    cyears = overlap(K.maturationFrom, Math.min(K.maturationTo, K.conscientiousnessUntil));
-  const bounded = (value: number, base: number) =>
-    clamp(value, Math.max(0, base - K.maxDrift), Math.min(1, base + K.maxDrift));
-  for (const key of TRAIT_KEYS) {
-    const span = key === 'conscientiousness' ? cyears : years;
-    const offset = c.experience[key] ?? 0;
-    const path = bounded(out.traits[key] - offset + K.traitPerYear[key] * span, c.baseTraits[key]);
-    const next = offset;
-    out.traits[key] = bounded(path + next, c.baseTraits[key]);
-    const kept = out.traits[key] - path;
-    if (kept) c.experience[key] = kept;
-    else delete c.experience[key];
-  }
-  if (fromAge < K.maturationFrom && toAge >= K.maturationFrom) c.baseValues = { ...out.values };
+  const years = yearsOf(fromAge, toAge, K, K.maturationTo),
+    cyears = yearsOf(fromAge, toAge, K, Math.min(K.maturationTo, K.conscientiousnessUntil));
+  const out = retained ?? { traits: { ...state.traits }, values: { ...state.values } };
+  for (const key of TRAIT_KEYS)
+    out.traits[key] = maturedTrait(
+      state,
+      key,
+      key === 'conscientiousness' ? cyears : years,
+      K,
+      retained?.character,
+    );
+  const crossed = fromAge < K.maturationFrom && toAge >= K.maturationFrom;
+  const base = crossed ? state.values : c.baseValues;
   for (const key of VALUE_KEYS)
-    out.values[key] = bounded(out.values[key] + K.valuePerYear[key] * years, c.baseValues[key]);
-  c.agedTo = at;
+    out.values[key] = bounded(state.values[key] + K.valuePerYear[key] * years, base[key], K.maxDrift);
+  if (retained) {
+    if (crossed) retained.character.baseValues = { ...state.values };
+    retained.character.agedTo = at;
+  }
+  return out;
+}
+function matureCharacter(state: DeepReadonly<State>, bornAt: number, at: number, K: Maturation): State {
+  const out = cloneData(state) as State;
+  scoresAt(state, bornAt, at, K, out);
   return out;
 }
 
@@ -233,7 +281,7 @@ export function projectCharacterTrajectory(
       context.life.bornAt,
       context.continuation,
       context.effectiveParametersHash,
-      context.effective.builtins.CHARACTER_DEFAULTS,
+      keyOf(context.effective.builtins.CHARACTER_DEFAULTS),
     ]),
     () => buildCharacterTrajectory(context),
   );
@@ -243,8 +291,8 @@ function buildCharacterTrajectory(
   context: Parameters<typeof projectCharacterTrajectory>[0],
 ): import('../run-schema.ts').CharacterTrajectory {
   const continuation = cloneData(context.continuation);
-  checked(continuation.state);
-  return freezeData({
+  requireValid(continuation.state);
+  return {
     id: hashCanonical(
       'character-path',
       context.person,
@@ -256,32 +304,32 @@ function buildCharacterTrajectory(
     bornAt: context.life.bornAt,
     continuation,
     parameters: cloneData(context.effective.builtins.CHARACTER_DEFAULTS),
-  });
+  };
 }
-export function readCharacterTrajectory(
-  path: DeepReadonly<import('../run-schema.ts').CharacterTrajectory>,
-  at: number,
-): Pick<State, 'traits' | 'values'> {
-  // A frozen trajectory's reading at one time is shared by every sampler.
-  if (!Object.isFrozen(path) || !Object.isFrozen(path.continuation.state)) {
-    const state = matureCharacter(path.continuation.state, path.bornAt, at, path.parameters, true);
-    return { traits: state.traits, values: state.values };
-  }
+export function readCharacterTrajectory(path: CharacterPath, at: number): Scores {
+  const state = path.continuation.state,
+    K = path.parameters;
   let times = readings.get(path);
   if (!times) {
+    if (!isMemoProduct(path)) return scoresAt(state, path.bornAt, at, K);
     times = new Map();
     readings.set(path, times);
   }
-  let reading = times.get(at);
+  if (!Number.isFinite(at) || at < state.character.agedTo) throw new RangeError('Character clock rewound');
+  // Within one semantic path the overlap and the adult base are constant
+  // before the first maturation instant and from the last one onward.
+  const age = (at - path.bornAt) / YEAR;
+  const key = age < K.maturationFrom ? -Infinity : age >= K.maturationTo ? Infinity : at;
+  let reading = times.get(key);
   if (!reading) {
-    const state = matureCharacter(path.continuation.state, path.bornAt, at, path.parameters, true);
-    reading = Object.freeze({ traits: Object.freeze(state.traits), values: Object.freeze(state.values) });
+    const scores = scoresAt(state, path.bornAt, at, K);
+    reading = Object.freeze({ traits: Object.freeze(scores.traits), values: Object.freeze(scores.values) });
     if (times.size >= 512) times.clear();
-    times.set(at, reading);
+    times.set(key, reading);
   }
   return reading;
 }
-const readings = new WeakMap<object, Map<number, Pick<State, 'traits' | 'values'>>>();
+const readings = new WeakMap<object, Map<number, Scores>>();
 
 /** Exact affine pieces of the existing doubly clipped trait law, for rate integration.
  * Boundaries are source age/clipping changes, never a compulsory execution grid. */
@@ -346,13 +394,12 @@ export const characterOwner: CharacterOwner = {
   },
   validate,
   advance(state, context) {
-    checked(state);
-    const out = checked(context.continuation.state),
-      c = out.character,
+    requireValid(state);
+    const anchor = retainAnchor(context.continuation.state),
+      c = anchor.character,
       K = context.effective.builtins.CHARACTER_DEFAULTS;
     if (context.to < c.agedTo || context.to < context.from) throw new RangeError('Character clock rewound');
-    const materialized = matureCharacter(context.continuation.state, context.life.bornAt, context.to, K);
-    Object.assign(out, materialized);
+    const out = matureCharacter(anchor, context.life.bornAt, context.to, K);
     return {
       state: out,
       effects: { terms: [], modifiers: [], appraisals: [] },
@@ -361,7 +408,7 @@ export const characterOwner: CharacterOwner = {
       advancedThrough: context.to,
       continuation: {
         anchor: { ...context.continuation.anchor },
-        state: checked(context.continuation.state),
+        state: anchor,
       },
     };
   },

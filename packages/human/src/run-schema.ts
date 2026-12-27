@@ -1,3 +1,4 @@
+import type { ExperienceEvidence, ExperienceState } from './experience/experience.ts';
 import type { PortableAdmission, PortableCalendar, PortablePerson } from './portable-person.ts';
 /** SCOPE: HF4 canonical data-only run contracts and exact internal owner ports.
  * Source implementation authorization: C0 at d87c7b2. No callable implementation,
@@ -152,6 +153,7 @@ export type Payloads = {
   'world.changed': WorldChange;
   'offers.received': { person: PersonId; revision: number; offers: readonly Offer[] };
   'observation.received': PersonEvidence & { percepts: readonly PerceptData[] };
+  'experience.received': PersonEvidence & { experience: ExperienceEvidence };
   'ambient.received': PersonEvidence & { environment: AmbientEvidence };
   'ambient.left': { person: PersonId; contextId: Id };
   'context.received': PersonEvidence & {
@@ -175,6 +177,7 @@ export type Payloads = {
   /** Host evidence that a named source has withdrawn its account; untracked contributions are refused. */
   'testimony.withdrawn': PersonEvidence & { sourceId: Id; prop: Id };
   'conversation.requested': {
+    contact?: ContactWindow;
     speaker: PersonId;
     listener: PersonId;
     topicIds: readonly Id[];
@@ -185,6 +188,7 @@ export type Payloads = {
     loyalWarning: boolean;
   };
   'retelling.requested': {
+    contact?: ContactWindow;
     teller: PersonId;
     listener: PersonId;
     /** Omit to select the teller’s salient gists; an empty list selects none. */
@@ -297,7 +301,25 @@ export type AgendaRequest =
   | { type: 'retire-paid-make-ups' };
 export type LifecycleReceipt = Lifecycle;
 
-export type StepBatch = { until: Time; fidelity?: Fidelity; inputs: readonly Input[] }; // default fine
+/** Host account of whole days with stable daily routines and provisions for
+ * all living people. Durations are per day. Practice is work the host can
+ * attest happened, never a predicted action or automatic consent. */
+export type TimePassage = {
+  days: number;
+  people: readonly {
+    person: PersonId;
+    workMs: DurationMs;
+    effort: Unit;
+    sleepMs: DurationMs;
+    practice?: { skill: Id; durationMs: DurationMs; difficulty: Unit; quality: Unit };
+  }[];
+};
+export type StepBatch = {
+  until: Time;
+  fidelity?: Fidelity;
+  inputs: readonly Input[];
+  passage?: TimePassage;
+};
 export type ActionRequest = {
   kind: 'action';
   id: RequestId;
@@ -364,6 +386,11 @@ export type InspectQuery = {
   people: readonly PersonId[];
   select: readonly (
     | 'current'
+    | 'experience'
+    | 'community'
+    | 'qalb'
+    | 'lifeStory'
+    | 'imagination'
     | 'control'
     | 'summary'
     | 'skills'
@@ -572,6 +599,7 @@ export type AcceptedTransaction = {
   until: Time;
   inputs: readonly Input[];
   fidelity: Fidelity;
+  passage?: TimePassage;
   reachedAt: Time;
   cursor: SchedulerCursor;
   boundary: StepResult['boundary'];
@@ -605,28 +633,6 @@ export type ReplayResult = {
   fullHash: Hash;
   transactions: number;
   hostEdition: Id;
-};
-
-export type RunHandle = string;
-export type WireArgs = {
-  createRun: { spec: RunSpec };
-  createPerson: { run: RunHandle; spec: PersonAuthoring };
-  step: { run: RunHandle; batch: StepBatch };
-  inspect: { run: RunHandle; query: InspectQuery };
-  preview: { run: RunHandle; query: PreviewQuery };
-  exportRun: { run: RunHandle };
-  restoreRun: { archive: RunArchive };
-  replay: { archive: RunArchive };
-};
-export type WireValues = {
-  createRun: { run: RunHandle };
-  createPerson: PersonId;
-  step: StepResult;
-  inspect: Inspection;
-  preview: PreviewResult;
-  exportRun: RunArchive;
-  restoreRun: { run: RunHandle };
-  replay: { run: RunHandle; verified: true; fullHash: Hash; transactions: number; hostEdition: Id };
 };
 
 export type PortablePersonEnvelope = {
@@ -859,6 +865,8 @@ export interface ChronicleActionTally {
 export interface ChronicleCommitmentNote {
   id: string;
   kind: string;
+  /** Alternative wording only for daily review. Never participates in resolve identity. */
+  reviewLabel?: string;
   label?: string;
   action?: string;
   toId?: EntityId;
@@ -918,6 +926,11 @@ export interface Commitment {
   id: string;
 
   kind: 'promise' | 'duty' | 'appointment' | 'worship' | 'job' | 'abstain';
+  /** A shared, non-normative duty. One member must finish in the common window.
+   * The finisher keeps it and the remaining members are released. */
+  sharedDutyId?: Id;
+  /** Kept by a peer. Release this occurrence while retaining a future recurrence. */
+  coveredBy?: PersonId;
 
   toId?: EntityId;
 
@@ -934,6 +947,8 @@ export interface Commitment {
 
   recurEveryMs?: DurationMs;
 
+  /** Alternative wording only for daily review. Never participates in resolve identity. */
+  reviewLabel?: string;
   label?: string;
 
   violatedBy?: string[];
@@ -1052,6 +1067,8 @@ export interface CuriosityState {
 // Source 72f5bdce9bffe05b86953fd954382dc0bea1061c:packages/human/src/types.ts:2032; narrowed for 4.0.
 export interface DayRecord {
   day: number;
+  /** Midnight reached during declared passage. This is not a practice receipt. */
+  routine?: true;
   kept: ChronicleCommitmentNote[];
   broken: ChronicleCommitmentNote[];
   released: ChronicleCommitmentNote[];
@@ -1526,6 +1543,10 @@ export type PromptingReading = 'whisper' | 'inclination' | 'intrusion' | 'fault'
 
 // Source 72f5bdce9bffe05b86953fd954382dc0bea1061c:packages/human/src/types.ts:1714; narrowed for 4.0.
 export interface PromptingRecord {
+  /** The actor's vocabulary at the time. No external source is inferred. */
+  reading?: PromptingReading;
+  /** One review of the exact response that was tried. Does not record a use. */
+  reviewedAt?: Time;
   at: Time;
   action: string;
   affordanceId: string;
@@ -1647,6 +1668,8 @@ export interface Relationship {
   lastInteraction: Time;
 
   deceasedAt?: Time;
+  /** A reported death remains a correctable belief. The listener owns this time. */
+  deathReport?: { reporter: Id; evidenceId: Id };
 
   groups?: string[];
 }
@@ -1743,6 +1766,7 @@ export type SocialEventKind =
 
 // Source 72f5bdce9bffe05b86953fd954382dc0bea1061c:packages/human/src/types.ts:595; narrowed for 4.0.
 export interface SocialState {
+  deeds?: import('./social/episodes.ts').WitnessedDeed[];
   relationships: Relationship[];
   groups: { memberOf: Id[]; outsiderStance?: Signed };
   impressions: Impression[];
@@ -1802,6 +1826,8 @@ export interface SuggestionResolution {
   episodeId?: string;
 
   commitmentId?: string;
+  /** Label actually supplied on a deferred duty. The chosen action remains separate. */
+  commitmentLabel?: string;
 
   insisted?: boolean;
 
@@ -1979,13 +2005,28 @@ export type MethodDefinition = { id: Id; action: Id; conditions: readonly Cue[] 
 export type ExpectedConsequences = {
   needs: Partial<Record<NeedId, number>>;
   material?: number;
+  /** Known outside earnings lost per occupied hour (0..1e6 material units).
+   * Applies through a received route, including any wait. Omit if time is
+   * free or the outside option is unknown. Does not change actual receipts. */
+  forgonePerHour?: number;
+  /** Additional payout or cost conditional on one held conclusion. */
+  contingent?: {prop: Id; value: boolean; material: number};
   risk?: { chance: Unit; severity: Unit; kind: Id };
   voidsBladder?: boolean;
   followedBy: readonly FollowOn[];
   forecastAt?: { comfortAt: Unit; spentAt: Unit };
   provenance: readonly Id[];
 };
+// A host-witnessed overlap of presence and availability. The host still
+// settles each actual reception. No location is inferred from a relationship.
+export type ContactWindow = { from: Time; until: Time; evidenceId: Id };
 export type Offer = {
+  /** A meeting needs its target among participants and time for the whole act. */
+  contact?: ContactWindow;
+  /** Directed attention occupies this activity. No answer is promised. */
+  investigation?: { prop: Id; importance: Unit };
+  /** Required at selection time. Independent of any practical demands.skill. */
+  requiresCredential?: { skill: Id; issuer: Id };
   id: Id;
   actionId: Id;
   label: string;
@@ -2052,6 +2093,11 @@ export type ObservedOutcome = {
   advances: readonly Id[];
 };
 export type PerceptData = {
+  /** Readability of an external sight, sound or message. Omit for coarse details.
+   * A named language uses the observer's own declared language skill. */
+  signal?: { clarity: Unit; minimum: Unit; language?: Id };
+  /** Result of the recipient's own completed investigation, named by proposition. */
+  investigated?: Id;
   id: Id;
   occurredAt: Time;
   channel: 'saw' | 'heard' | 'told' | 'felt' | 'outcome' | 'social';
@@ -2066,8 +2112,15 @@ export type PerceptData = {
   near?: boolean;
   claims: readonly PerceptClaim[];
   norms: readonly NormTag[];
-  threat?: { severity: Unit; chance?: Unit; sourceId?: Id; aboutId?: Id };
+  /** Distinct reports may name the same deed. A threat can have one observed resolution. */
+  deedId?: Id;
+  threat?: { severity: Unit; chance?: Unit; sourceId?: Id; aboutId?: Id; cue?: Id };
+  threatOutcome?: { deedId: Id; safe: boolean };
   advice: readonly { adviceId: Id; action: Id; affordanceId?: Id; strength?: Unit }[];
+  /** Direct observation of the named actor in person. A picture or story is insufficient. */
+  witnessedAlive?: boolean;
+  /** An identifiable person's witnessed stance on a practice. */
+  modelsPractice?: { action: Id; endorsement: Signed };
   demonstrates?: { skill: Id; level: Unit; durationMs: DurationMs; domain: LearningDomain };
   consequences: readonly ReceivedConsequence[];
   withdrawConsequences: readonly { id: Id; revision: number }[];
@@ -2127,7 +2180,7 @@ export type VoiceEvidence = { id: Id; occurredAt: Time; action: Id } & (
 );
 export type VoicePromiseData = { kept: boolean; action?: Id };
 export type PracticeKind = 'reflection' | 'worship' | 'rest';
-export type CommitmentData = Omit<Commitment, 'status' | 'exempt'>;
+export type CommitmentData = Omit<Commitment, 'status' | 'exempt' | 'coveredBy'>;
 export type GoalData = Omit<Goal, 'status' | 'adoptedAt' | 'lastAdvancedAt'>;
 export type PrecommitmentData = {
   id: Id;
@@ -2230,7 +2283,7 @@ export type CalendarDay = {
     ishaMs: DurationMs;
   };
   nextFajrMs?: DurationMs;
-  /** `createRun` refuses `fasting` and `eid`: nothing schedules them. Author the person's commitments. */
+  /** Absolute local-day windows. A matching personal standing is required for installation. */
   fasting?: {
     normId: Id;
     from: Time;
@@ -2272,6 +2325,7 @@ export type ActorActivity = {
   necessity?: boolean;
 };
 export type ActorState = {
+  experience: ExperienceState;
   id: PersonId;
   name: string;
   now: Time;
@@ -2348,6 +2402,17 @@ export type TermData = { source: TermSource; value: number; ref?: Id };
 // Source strings are diagnostic labels, never dispatch keys.
 export type TermSource =
   | 'habit'
+  | 'evidence:inquiry'
+  | 'evidence:contingent'
+  | 'experience:recollection'
+  | 'experience:purpose'
+  | 'experience:load'
+  | 'experience:recovery'
+  | 'experience:skill'
+  | 'experience:caution'
+  | 'experience:precedent'
+  | 'experience:resolve'
+  | 'experience:rapport'
   | 'effort'
   | 'risk'
   | 'expectation'
@@ -2840,7 +2905,22 @@ export type Knowledge<T> =
   | { kind: 'unobserved' };
 export type InspectSelection = InspectQuery['select'][number];
 export type BeliefReading = Omit<Belief, 'logOdds'> & { credence: Unit };
+/**
+ * A privileged summary of what other people believe about this person.
+ * The community supplies opinions, not ground truth. Losses and reserve
+ * belong to the person whose reputation is being read.
+ */
+export type CommunityReading = {
+  reputation: import('./social/social.ts').Reputation;
+  losses: readonly PersonId[];
+  reserve: Readonly<Record<StateCue, Unit>>;
+};
 export type HostParts = {
+  community: CommunityReading;
+  qalb: readonly import('./qalb.ts').QalbDescription[];
+  lifeStory: import('./experience/reflection.ts').LifeStory;
+  imagination: import('./experience/reflection.ts').Imagination;
+  experience: ExperienceState;
   control: { offers: ReceivedOfferBook | null; activity: ActorActivity | null };
   needs: readonly NeedReading[];
   condition: ConditionReading;
@@ -3076,6 +3156,7 @@ export type Delivery =
   | { kind: 'open-pregnancy'; mother: ActorRef; pregnancyId: Id }
   | { kind: 'not-recorded' };
 export type Guardian =
+  | { kind: 'substitute'; id: Id; recognition: EvidenceRef; stance: 'consented' | 'refused'; basis: EvidenceRef }
   | { kind: 'known'; stance: 'consented' | 'refused' | 'refused-unjustly' | 'none'; basis: EvidenceRef }
   | { kind: 'unknown' };
 /** The host's word, with evidence, on one spouse's own consent. The engine infers nothing from silence. */
@@ -3133,6 +3214,8 @@ export type Lifecycle =
   | { type: 'kin-premise'; premises: readonly KinPremise[]; scope: KinScope; basis: ActualBasis }
   | { type: 'death'; person: ActorRef; basis: ActualBasis };
 export type FamilyContactReceipt = {
+  /** The caregiver spoke about their own interpretation of unbidden thoughts. */
+  discussedPrompts?:boolean;
   person: PersonId;
   caregiver: PersonId;
   evidenceId: Id;
@@ -3203,7 +3286,10 @@ export type Eligibility =
         | 'guardian'
         | `kin:${Kin}`;
     }
-  | Unknown;
+  | (Unknown & {
+      /** Missing actor references and an unresolved host premise are separate questions. */
+      pending?: 'guardian-evidence' | 'recognized-substitute';
+    });
 export type Development = {
   ageYears: number;
   stage: LifeStage;
@@ -3305,6 +3391,7 @@ export type ActorRandomIdentity = {
 export type SourceFor<K extends keyof Payloads> = K extends
   | 'world.changed'
   | 'offers.received'
+  | 'experience.received'
   | 'context.received'
   | 'body.received'
   | 'voice.evidence-received'
@@ -3414,6 +3501,8 @@ export type Effective_AFFECT_DEFAULTS = {
   negative: readonly string[];
   regulationExempt: readonly string[];
   regulationShortening: number;
+  reframeGain:number;
+  appreciateGain:number;
   gainBase: number;
   gainSlope: number;
   fearGainBase: number;
@@ -4143,6 +4232,7 @@ export type Effective_IMPRESSION_DEFAULTS = {
 // packages/human/src/social/social.ts:46
 export type Effective_SOCIAL_DEFAULTS = {
   maxRelationships: number;
+  continuingBonds: number;
   defaultTrust: number;
   familyRoles: readonly string[];
   roleBaselines: {
@@ -4405,7 +4495,7 @@ export interface AffectOwner {
   appraise(
     state: DeepReadonly<Omit<AffectState, 'crisis'>>,
     input: DeepReadonly<AppraisalEffect>,
-    context: DeepReadonly<FrameContext & { continuation: AffectContinuation; traits: Traits }>,
+    context: DeepReadonly<FrameContext & { continuation: AffectContinuation; traits: Traits; style?:ExperienceState['appraisal'] }>,
   ): OwnerOutput<Omit<AffectState, 'crisis'>> & { continuation: AffectContinuation };
 }
 export type CrisisContext = SpanContext & {
@@ -4435,7 +4525,6 @@ export interface EnvironmentOwner {
     context: DeepReadonly<FrameContext & { alive: boolean }>,
   ): OwnerOutput<AmbientState> & { affectReceipts: readonly Extract<AffectEndpoint, { kind: 'felt' }>[] };
 }
-export type FamilyContact = FamilyContactReceipt;
 export type FamilySpan = SpanContext & { life: LifeCourse }; // clock-only; actual contact enters receiveContacts
 export interface FamilyOwner {
   receive(
@@ -4484,6 +4573,7 @@ export interface AgendaOwner {
     state: DeepReadonly<AgendaState>,
     input: DeepReadonly<
       | Exclude<AgendaRequest, { type: 'precommit' | 'release-precommitment' }>
+      | { type:'covered'; commitmentId:Id; by:PersonId }
       | ObservedOutcome
       | ProjectAgendaReceipt
       | AgendaEvidence
@@ -4579,6 +4669,31 @@ export interface CognitionOwner {
     noticed: readonly NoticedPrompt[];
   };
 }
+/** Private replay diagnostics. These values never enter a decision event or an archive. */
+export interface RankedChoice {
+  /** Reasons recorded before a later command can clear a distrust veto. */
+  vetoes: readonly ({ id: Id } & NonNullable<Considered['vetoed']>)[];
+  temperature: number;
+  draw: number | null;
+  ranked: readonly { id: Id; score: number; inertia:number }[];
+  proposed: Id|null;
+}
+export interface ChoiceBoundary {
+  /** A new start only. A decision that interrupts a job or keeps it issues none. */
+  startRequest?: {id:RequestId; activityId:Id};
+  /** The actual task, before the world says whether it can start. Excludes forecasts and wording. */
+  task: Pick<Offer, 'id'|'actionId'|'place'|'target'|'participants'|'durationMs'|'jointId'|'methodContext'> | null;
+  person: PersonId;
+  at: Time;
+  before: ActorRandomCursor;
+  after: ActorRandomCursor;
+  selection: RankedChoice;
+  decision: DecisionRecord;
+}
+export interface ChoiceRecorder {
+  selection?: RankedChoice;
+  rows: ChoiceBoundary[];
+}
 export interface WillOwner {
   decide(
     state: DeepReadonly<WillState>,
@@ -4588,6 +4703,7 @@ export interface WillOwner {
         rng: ActorRandomCursor;
       }
     >,
+    recorder?: ChoiceRecorder,
   ): OwnerOutput<WillState> & {
     decision: DecisionRecord;
     rng: ActorRandomCursor;
@@ -4647,6 +4763,7 @@ export interface SkillsOwner {
     state: DeepReadonly<Record<Id, Skill>>,
     input: DeepReadonly<
       | { kind: 'practice'; activity: ActorActivity; outcome: ObservedOutcome }
+      | { kind: 'recorded-practice'; data: NonNullable<TimePassage['people'][number]['practice']> }
       | { kind: 'witness'; data: Payloads['skill.witnessed'] }
     >,
     context: DeepReadonly<LearningContext>,
@@ -4809,6 +4926,7 @@ export type UpbringingExposure = {
   contactEvidenceIds: readonly Id[];
   caregivers: readonly {
     id: PersonId;
+    sharedReading?: PromptingReading;
     warmth: Unit;
     values: Values;
     norms: readonly HeldNorm[];
@@ -4860,7 +4978,7 @@ export interface LifecycleOwner {
     context: DeepReadonly<
       SpanContext & {
         continuation: LifeContinuation;
-        body: BodyTrajectory;
+        body: Pick<BodyTrajectory, 'id' | 'fields' | 'to'>;
         alive: boolean;
         heldConditionKinds: readonly Id[];
         bonds: BondsState; // factual widowhood only, source multiplier derived internally
@@ -5361,19 +5479,6 @@ export type ActorRandomCursor = Readonly<{
   words: ActorRngWords;
   identity: ActorRandomIdentity;
 }>;
-export type BirthAuthoringRecord = Readonly<{
-  lifecycleReceiptId: Id;
-  childId: Id;
-  derivedSeed: number;
-  derivationId: Id;
-  algorithmId: Id;
-  parentIds: readonly Id[];
-  availableGeneticParentIds: readonly Id[];
-  conceivedAtMs: TimeMs | null;
-  dueAtMs: TimeMs | null;
-  authoringProvenance: readonly Id[];
-}>;
-
 // Closed immutable trajectory exchange; no callbacks or arbitrary state paths.
 // Cells use quartic dense output. Simple source exponentials may use exact descriptors.
 export type ScalarTrajectory = {
@@ -5711,7 +5816,7 @@ export type NoticedPrompt = {
   offerId: Id;
   action: Id;
   source: TermSource | 'host';
-  opposedBy: `norm:${Id}` | `goal:${Id}`;
+  opposedBy: `norm:${Id}` | `goal:${Id}` | `abstain:${Id}`;
   tags: readonly Id[];
   turnApplied: boolean;
   responseId?: Id;
@@ -5889,7 +5994,7 @@ export interface MemoryOwner {
 export interface ChronicleOwner {
   close(
     state: DeepReadonly<{ days: readonly DayRecord[]; years: readonly YearRecord[]; open: ChronicleDay }>,
-    context: DeepReadonly<FrameContext & { snapshot: ChronicleSnapshot }>,
+    context: DeepReadonly<FrameContext & { snapshot: ChronicleSnapshot; routine?: boolean }>,
   ): OwnerOutput<{ days: readonly DayRecord[]; years: readonly YearRecord[]; open: ChronicleDay }> & {
     day: DayRecord;
     socialMs: DurationMs;

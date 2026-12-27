@@ -184,7 +184,7 @@ export function reviewEvidence(
     keptNames: string[] = [];
   for (const n of unique(broken)) {
     const key = resolveKey(n),
-      name = n.label ?? n.action ?? n.kind;
+      name = n.reviewLabel?.trim() || (n.label ?? n.action ?? n.kind);
     if (!missed.includes(name)) missed.push(name);
     let r = s.resolves.find((x) => x.key === key);
     if (!r) {
@@ -198,7 +198,7 @@ export function reviewEvidence(
   }
   for (const n of unique(kept)) {
     const key = resolveKey(n),
-      name = n.label ?? n.action ?? n.kind;
+      name = n.reviewLabel?.trim() || (n.label ?? n.action ?? n.kind);
     if (!keptNames.includes(name)) keptNames.push(name);
     const r = s.resolves.find((x) => x.key === key);
     if (r && !broken.some((b) => resolveKey(b) === key)) r.strength = round(r.strength * K.keptKeep);

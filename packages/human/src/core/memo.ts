@@ -10,6 +10,12 @@
  * that difference (hashCanonical refuses -0 and non-finite numbers in state).
  */
 const serials = new WeakMap<object, number>();
+const products = new WeakSet<object>();
+/** The complete recursive freeze has finished. Object.isFrozen alone cannot
+ * prove this for a host object with mutable descendants. */
+export function isMemoProduct(value: object): boolean {
+  return products.has(value);
+}
 let nextSerial = 0;
 /** Identity serial for a frozen object; mutable objects are refused, since their
  * content could change under the same identity. */
@@ -30,12 +36,14 @@ function deepFreeze<T>(value: T): T {
   const visited = new Set<object>();
   while (pending.length) {
     const item = pending.pop();
-    if (item !== null && typeof item === 'object' && !visited.has(item)) {
+    if (item !== null && typeof item === 'object' && !visited.has(item) && !products.has(item)) {
       visited.add(item);
       Object.freeze(item);
-      for (const child of Object.values(item)) pending.push(child);
+      for (const child of Object.values(item))
+        if (child !== null && typeof child === 'object') pending.push(child);
     }
   }
+  if (value !== null && typeof value === 'object') products.add(value);
   return value;
 }
 export class Memo<V> {

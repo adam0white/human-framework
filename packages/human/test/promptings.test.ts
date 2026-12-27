@@ -23,6 +23,33 @@ const ctx: FrameContext = {
   causes: ['d'],
 };
 const state = (): PromptingsState => ({ reading: 'fault', responses: [], recent: [], echo: {} });
+
+it('checks both elapsed-time inputs and keeps their two results independent', () => {
+  const advance = (current: PromptingsState, base: PromptingsState) =>
+    promptingsOwner.advance(current, {
+      ...ctx,
+      phase: 1,
+      from: 0,
+      to: 60000,
+      priorWorldRevision: 0,
+      continuation: { anchor: { at: 0, conditionId: 'onset' }, state: base },
+    });
+  const source = state();
+  source.echo.gossip = { at: 0, level: 0.25 };
+  for (const current of [source, state()]) {
+    const { state: reached, continuation } = advance(current, source);
+    expect(reached).toEqual(source);
+    expect(continuation.state).toEqual(source);
+    expect(reached.echo.gossip).not.toBe(source.echo.gossip);
+    expect(continuation.state.echo.gossip).not.toBe(reached.echo.gossip);
+    expect(continuation.state.echo.gossip).not.toBe(source.echo.gossip);
+  }
+  const invalid = state();
+  invalid.echo.gossip = { at: 0, level: 2 };
+  expect(() => advance(invalid, source)).toThrow('Invalid echo');
+  expect(() => advance(source, invalid)).toThrow('Invalid echo');
+});
+
 it('records only a noticed pull opposed by a held norm or goal and applies fault echo', () => {
   const s = state();
   const decision = {

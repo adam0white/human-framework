@@ -15,6 +15,7 @@ import type {
   PromptingsState,
   Term,
   TermData,
+  UpbringingExposure,
   ValidationIssue,
 } from '../run-schema.ts';
 export const PROMPTINGS_DEFAULTS = {
@@ -94,7 +95,7 @@ export function promptIn<S extends string>(
       if (!top || t.value > top.value) top = t;
     } else if (
       t.value < 0 &&
-      (t.source.startsWith('norm:') || t.source.startsWith('goal:')) &&
+      (t.source.startsWith('norm:') || t.source.startsWith('goal:') || t.source.startsWith('abstain:')) &&
       (!opposed || t.value < opposed.value)
     )
       opposed = t;
@@ -131,9 +132,16 @@ export function promptingTerms(
     context.effective.promptings.practiceHalfLifeDays,
   );
   if (best) {
-    const value = round(
-      -K.turnMax * practiceAt(best, context.at, context.effective.promptings.practiceHalfLifeDays),
+    const days = context.effective.promptings.practiceHalfLifeDays;
+    const practice = practiceAt(best, context.at, days);
+    // A reviewed attempt changes only the next encounter with this exact
+    // conflict. A later attempt supersedes it, even on the same day.
+    const prior = s.recent.findLast(
+      (r) => r.action === input.action && r.opposedBy === prompt.opposedBy && r.responseId === best.id,
     );
+    const rehearsal =
+      prior?.reviewedAt === undefined ? 0 : fade(K.gainTurned, context.at - prior.reviewedAt, days);
+    const value = round(-K.turnMax * (practice + rehearsal * (1 - practice)));
     if (value < 0) out.push({ source: 'promptings:turn', value });
   }
   return out;
@@ -208,6 +216,12 @@ function validate(s: DeepReadonly<PromptingsState>): ValidationIssue[] {
       !r ||
       typeof r !== 'object' ||
       !Number.isSafeInteger(r.at) ||
+      (r.reviewedAt !== undefined &&
+        (!Number.isSafeInteger(r.reviewedAt) ||
+          r.reviewedAt < r.at ||
+          r.outcome !== 'assented' ||
+          !r.responseId ||
+          !ids.has(r.responseId))) ||
       !r.action ||
       !r.affordanceId ||
       !['passed', 'turned', 'assented'].includes(r.outcome)
@@ -215,12 +229,63 @@ function validate(s: DeepReadonly<PromptingsState>): ValidationIssue[] {
       bad('recent', 'Invalid prompting record');
   return issues;
 }
-function checked(s: DeepReadonly<PromptingsState>): PromptingsState {
-  const issues = validate(s);
-  const [issue] = issues;
+function requireValid(s: DeepReadonly<PromptingsState>): void {
+  const [issue] = validate(s);
   if (issue) throw new RangeError(issue.message);
+}
+function checked(s: DeepReadonly<PromptingsState>): PromptingsState {
+  requireValid(s);
   return cloneData(s) as PromptingsState;
 }
+// The review owner chooses when an accounting review actually happened.
+// Only the prompting owner revises its retained attempt. No unlearned
+// responses, practice credit, conviction changes or fabricated successes.
+export function rehearsePrompts(
+  state: DeepReadonly<PromptingsState>,
+  at: number,
+): PromptingsState | undefined {
+  if (!state.recent.some((r) => r.responseId && r.outcome === 'assented' && r.reviewedAt === undefined))
+    return;
+  const revised = checked(state),
+    handled = new Set<string>();
+  let changed = false;
+  for (let i = revised.recent.length - 1; i >= 0; i--) {
+    const r = revised.recent[i];
+    if (!r?.responseId || r.at > at) continue;
+    const key = JSON.stringify([r.responseId, r.action, r.opposedBy]);
+    if (handled.has(key)) continue;
+    handled.add(key);
+    if (
+      r.outcome !== 'assented' ||
+      r.reviewedAt !== undefined ||
+      !state.responses.some((q) => q.id === r.responseId)
+    )
+      continue;
+    r.reviewedAt = at;
+    changed = true;
+  }
+  return changed ? revised : undefined;
+}
+/** SCOPE: vocabulary, only from reported discussion during contact. A held or
+ * explicitly sourced interpretation wins. Simultaneous disagreement leaves the
+ * question open. Age and warmth gates are game premises, not developmental claims. */
+export function learnReading(
+  state: DeepReadonly<PromptingsState>,
+  contact: DeepReadonly<UpbringingExposure>,
+  age: number,
+): PromptingsState | undefined {
+  if (state.reading !== 'none' || state.readingSource !== undefined || age < 4 || age >= 18) return;
+  const voices = contact.caregivers.filter((c) => c.sharedReading !== undefined && c.warmth >= 0.5);
+  const first = voices[0];
+  if (
+    !first?.sharedReading ||
+    first.sharedReading === 'none' ||
+    voices.some((c) => c.sharedReading !== first.sharedReading)
+  )
+    return;
+  return { ...(cloneData(state) as PromptingsState), reading: first.sharedReading, readingSource: first.id };
+}
+
 export const promptingsOwner: PromptingsOwner = {
   initialize(input) {
     const s: PromptingsState = {
@@ -271,18 +336,22 @@ export const promptingsOwner: PromptingsOwner = {
     return { terms, noticed };
   },
   advance(state, context) {
-    checked(state);
+    requireValid(state);
     const base = context.continuation;
     if (context.from < base.anchor.at || context.to < context.from)
       throw new RangeError('Prompting clock rewound');
-    // Practice and echo retain their encoding clocks and are read lazily. Materialization cannot compound decay.
+    // Practice and echo retain their encoding clocks and are read lazily.
+    // Validate each distinct input once. The two returned records still own
+    // independent copies, even when both inputs were the same object.
+    if (base.state !== state) requireValid(base.state);
+    const reached = cloneData(base.state) as PromptingsState;
     return {
-      state: checked(base.state),
+      state: reached,
       effects: { terms: [], modifiers: [], appraisals: [] },
       events: [],
       nextBoundary: null,
       advancedThrough: context.to,
-      continuation: { anchor: { ...base.anchor }, state: checked(base.state) },
+      continuation: { anchor: { ...base.anchor }, state: cloneData(reached) },
     };
   },
   receive(state, input, context) {
@@ -316,6 +385,7 @@ export const promptingsOwner: PromptingsOwner = {
       const used = noticed.turnApplied && best !== undefined,
         assented = input.decision.chosenAffordanceId === noticed.offerId;
       const record: PromptingsState['recent'][number] = {
+        reading: s.reading,
         at: context.at,
         action: noticed.action,
         affordanceId: noticed.offerId,

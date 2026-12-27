@@ -92,6 +92,45 @@ function settle(run: Run, request: ActionRequest, status: 'completed' | 'interru
   return need(step(run, { until: request.boundaryAt, inputs: [settlement(request, status)] }));
 }
 
+test('the first accepted sleep span uses sleeping needs and spends no awake crisis budget', () => {
+  const person = authoredPerson('ada', 'Ada');
+  person.state.body.sleepPressure = 0.6;
+  person.state.affect.mood.valence = -1;
+  const run = setup([person], exampleSpec(6));
+  const offer = exampleOffers('ada', ['rest'])[0];
+  if (!offer) throw new Error('Missing sleep offer');
+  offer.durationMs = 450 * MINUTE;
+  offer.demands.mode = 'sleep';
+  offer.expected.needs = { sleep: 0.8, rest: 0.5 };
+  const request = actionRequest(
+    need(step(run, { until: START, inputs: openingInputs([{ id: 'ada', offers: [offer] }]) })),
+    'start',
+  );
+  const checkpoint = exportRun(run);
+  expect(actor(run).body.asleep).toBe(false);
+  const budget = checkpoint.current.continuations[0]?.crisis.hazard.threshold;
+  expect(budget).toBeTruthy();
+  const split = need(restoreRun(checkpoint));
+  const inputs = [resolutionInput(request, 0, { disposition: 'accepted', observations: [] })];
+  const until = START + 180 * MINUTE;
+  // With the stale awake mode this unbroken call reached an ineligible
+  // crisis, while asking for the first minute separately let it finish.
+  expect(need(step(run, { until, inputs })).reachedUntil).toBe(true);
+  need(step(split, { until: START, inputs }));
+  expect(actor(split).body).toMatchObject({ asleep: true, since: START });
+  need(step(split, { until: START + MINUTE, inputs: [] }));
+  need(step(split, { until, inputs: [] }));
+  const archive = exportRun(run);
+  expect(archive.current.continuations[0]?.crisis.hazard).toMatchObject({
+    threshold: budget,
+    acceptedIntegral: 0,
+  });
+  expect(actor(run).needs).toStrictEqual(actor(split).needs);
+  expect(actor(run).affect.crisis).toStrictEqual(actor(split).affect.crisis);
+  expect(actor(run).rng).toStrictEqual(actor(split).rng);
+  expect(need(replay(archive)).fullHash).toBe(archive.hashes.full);
+});
+
 test('completed voluntary sleep permits an ordinary awake choice and restores/replays exactly', () => {
   const { run, offer } = resident();
   begin(run, offer);

@@ -38,6 +38,39 @@ const eventsOf = (run: Run) => readKernel(run).current.events as readonly [RunEv
 const refusal = (result: { ok: true } | { ok: false; error: { message: string } }): string =>
   result.ok ? 'accepted' : result.error.message;
 
+test('a trim keeps each memory counter witness, including malformed ordinals that still need refusal', () => {
+  const run = setup([authoredPerson('ada', 'Ada'), authoredPerson('bora', 'Bora')]);
+  const staged = stageTransaction(run);
+  const allocate = (person: string, kind: 'episode' | 'gist', id: string) =>
+    staged.receipts.allocated.push({
+      scope: { kind: 'person', person },
+      allocatedAt: START,
+      reference: { kind, id },
+    });
+  // Fault injection through the private journal. A later, larger valid ID
+  // cannot make a malformed ID admissible through a recent copy or a fork.
+  allocate('ada', 'episode', 'e01');
+  allocate('ada', 'episode', 'e2');
+  allocate('ada', 'gist', 'g10');
+  allocate('ada', 'gist', 'g9');
+  for (let i = 0; i <= RECENT_LIMIT; i++) allocate('bora', 'episode', `e${i}`);
+  commitTransaction(run, staged);
+  const assertWitnesses = (branch: Run) => {
+    expect(readKernel(branch).allocations.get('ada')).toEqual([
+      { kind: 'episode', id: 'e01' },
+      { kind: 'gist', id: 'g10' },
+    ]);
+    expect(readKernel(branch).allocations.get('bora')).toEqual([{ kind: 'episode', id: `e${RECENT_LIMIT}` }]);
+  };
+  const restored = need(HF.restoreRunCopy(HF.exportRunCopy(run)));
+  for (const branch of [run, restored, HF.forkRun(restored)]) {
+    assertWitnesses(branch);
+    assertWitnesses(cut(branch));
+    HF.trimRun(branch);
+    assertWitnesses(branch);
+  }
+});
+
 function passport(): HF.PortablePerson {
   const run = setup();
   const view = need(
@@ -250,6 +283,19 @@ test('a person still reads a told claim when the request came before the cut', (
           },
         },
         {
+          id: 'gate',
+          at: START,
+          source,
+          kind: 'fact.confirmed',
+          payload: {
+            person: 'ada',
+            prop: 'gate-open',
+            value: true,
+            evidenceId: 'gate',
+            observationId: 'seen:2',
+          },
+        },
+        {
           id: 'ask',
           at: START + 1,
           source,
@@ -257,8 +303,8 @@ test('a person still reads a told claim when the request came before the cut', (
           payload: {
             speaker: 'ada',
             listener: 'bora',
-            topicIds: ['bridge-open'],
-            maxClaims: 1,
+            topicIds: ['bridge-open', 'gate-open'],
+            maxClaims: 2,
             temptations: [],
             loyalWarning: false,
           },
@@ -306,12 +352,36 @@ test('a person still reads a told claim when the request came before the cut', (
     return { query, told: told.id };
   };
   const { query, told } = reading(padded);
+  const all = need(HF.inspect(padded, query)).events;
+  const suffix = need(HF.inspect(padded, { ...query, afterEvent: told })).events;
+  expect(all.filter((e) => e.data.kind === 'claim-heard')).toHaveLength(2);
+  expect(suffix).toStrictEqual(all.slice(all.findIndex((e) => e.id === told) + 1));
   expect(reading(other).told).toBe(told);
   // Reading after the claim checks that this person could see it: that joins the request and its receipt.
   for (const later of [other, cut(other), cut(padded)])
     expect(need(HF.inspect(later, { ...query, afterEvent: told }))).toStrictEqual(
       need(HF.inspect(padded, { ...query, afterEvent: told })),
     );
+
+  // Extending the tail to a second request can uncover an earlier told claim.
+  // The original request must still be retained in that case.
+  const record = readKernel(padded);
+  const first = record.current.events.find(
+    (e) => e.data.kind === 'communication-requested' && e.data.request.id === request.id,
+  );
+  const claim = record.current.events.find((e) => e.id === told);
+  if (first?.data.kind !== 'communication-requested' || claim?.data.kind !== 'claim-told')
+    throw new Error('Missing communication evidence');
+  const events: RunEvent[] = [
+    filler,
+    first,
+    { ...first, id: 'ask:2', data: { ...first.data, request: { ...first.data.request, id: 'second' } } },
+    claim,
+    ...Array.from({ length: RECENT_LIMIT }, (_, i) => ({ ...filler, id: `pad:${i}` })),
+    { ...claim, id: 'told:2', data: { ...claim.data, deliveryRequestId: 'second' } },
+  ];
+  const extended = recentParts({ ...record, current: { ...record.current, events, pending: [] } });
+  expect(extended.events).toEqual(events.slice(1));
 });
 
 test('a repeated input is still refused while its receipt is kept', () => {

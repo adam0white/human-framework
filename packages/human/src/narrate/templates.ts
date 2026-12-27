@@ -18,6 +18,24 @@ export const NARRATION_TEMPLATES = {
     'I missed the following: {items}. I intend to be ready next time.',
     'I did not keep the following: {items}. I intend to be ready next time.',
   ],
+  'prompting.reading.assented': [
+    'It crossed my mind to {action}. {view} I decided to {action}.',
+    'I thought I might {action}. {view} I chose to go ahead.',
+    'The thought came to me to {action}. {view} I followed it.',
+    'I felt a pull to {action}. {view} I chose to act on it.',
+  ],
+  'prompting.reading.turned': [
+    'It crossed my mind to {action}. {view} I used the response I had practiced.',
+    'I thought I might {action}. {view} What I had practiced helped me stop.',
+    'The thought came to me to {action}. {view} I turned away as I had practiced.',
+    'I felt a pull to {action}. {view} My practiced response helped me choose otherwise.',
+  ],
+  'prompting.reading.passed': [
+    'It crossed my mind to {action}. {view} I let the thought pass.',
+    'I thought I might {action}. {view} I left it at that.',
+    'The thought came to me to {action}. {view} I did not act on it.',
+    'I felt a pull to {action}. {view} I let it pass.',
+  ],
   'prompting.assented': [
     'I had an urge to {action}. I chose to {action}.',
     'I considered whether to {action}, and I chose to {action}.',
@@ -128,7 +146,7 @@ export const NARRATION_TEMPLATES = {
   ],
   'observation.death': [
     'I heard that {person} died.',
-    'I learned that {person} died.',
+    'Someone told me {person} had died.',
     'I was told that {person} died.',
     'I heard of the death of {person}.',
   ],

@@ -163,17 +163,29 @@ test('public daily episodes fold into restorable five-field yearly episodes', ()
   expect(firstDay.episodes.find((episode) => episode.id === 'e1')).not.toHaveProperty('action');
   expect(firstDay.episodes.find((episode) => episode.id === 'e1')).not.toHaveProperty('targetId');
   // The retained distance is inclusive: day zero folds only when day 32 closes.
+  // These readers need provision for the intervening month. Without a
+  // routine both die by day five and correctly stop producing entries.
+  const people = ['reader', 'reader-2'].map((person) => ({
+    person,
+    workMs: 0,
+    sleepMs: dayMs / 3,
+    effort: 0,
+  }));
   for (let close = 2; close <= 33; close++) {
-    const advanced = step(run, { until: close * dayMs, inputs: [] });
+    const advanced = step(run, { until: close * dayMs, inputs: [], passage: { days: 1, people } });
     if (!advanced.ok) throw new Error(JSON.stringify(advanced.error));
   }
   const archive = exportRun(run);
   expect(archive.current.at).toBe(33 * dayMs);
   const reader = archive.current.people.reader;
   if (!reader) throw new Error('Reader missing after native daily closures');
+  expect(reader.body.alive).toBe(true);
+  expect(reader.chronicle).toHaveLength(32);
+  expect(reader.chronicle.every((d) => d.routine)).toBe(true);
   const year = reader.chronicleYears.find((record) => record.episodes.some((e) => e.id === 'e0'));
   if (!year) throw new Error('Native yearly producer did not fold the authored day');
-  expect(year.days).toBeGreaterThanOrEqual(1);
+  expect(year.days).toBe(1);
+  expect(year.routineDays).toBe(0);
   const expectedEpisodes = ['e0', 'e1'].map((id) => {
     const daily = firstDay.episodes.find((episode) => episode.id === id);
     if (!daily) throw new Error(`Authored daily episode ${id} missing`);

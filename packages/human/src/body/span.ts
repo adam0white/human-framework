@@ -27,9 +27,10 @@ export const LN2 = Math.LN2;
 export const DAY = 86400000;
 export const YEAR = 365.25 * DAY;
 export function minutes(a: number, b: number): number {
-  const dt = BigInt(b) - BigInt(a);
-  if (dt < 0n || dt > BigInt(Number.MAX_SAFE_INTEGER)) throw new RangeError('unsupported time span');
-  return Number(dt) / 60000;
+  const dt = b - a;
+  if (!Number.isSafeInteger(a) || !Number.isSafeInteger(b) || !Number.isSafeInteger(dt) || dt < 0)
+    throw new RangeError('unsupported time span');
+  return dt / 60000;
 }
 export function output<S>(state: S, at: number): OwnerOutput<S> {
   return {
@@ -43,7 +44,18 @@ export function output<S>(state: S, at: number): OwnerOutput<S> {
 export function clock(at: number, id: string, hash: string): NumericalClock {
   return { advancedThroughMs: at, conditionAnchorMs: at, conditionId: id, effectiveParametersHash: hash };
 }
+function allFinite(value: unknown): boolean {
+  if (typeof value === 'number') return Number.isFinite(value);
+  if (!value || typeof value !== 'object') return true;
+  for (const child of Object.values(value as Record<string, unknown>)) {
+    if (typeof child === 'number') {
+      if (!Number.isFinite(child)) return false;
+    } else if (child !== null && typeof child === 'object' && !allFinite(child)) return false;
+  }
+  return true;
+}
 export function validateNumbers(value: unknown, path = 'state'): ValidationIssue[] {
+  if (allFinite(value)) return [];
   const out: ValidationIssue[] = [],
     keys: string[] = [];
   // The path is joined only for a reported number; a valid walk builds no strings.
@@ -74,7 +86,7 @@ export function evaluateCell(c: DeepReadonly<ScalarCell>, at: number): number {
 }
 // Generated trajectories append ordered, non-overlapping cells. Select the first
 // cell whose end covers the clock, preserving the earlier cell at shared ends.
-function trajectorySegment(p: DeepReadonly<ScalarTrajectory>, at: number, inclusive: boolean) {
+function trajectoryIndex(p: DeepReadonly<ScalarTrajectory>, at: number, inclusive: boolean) {
   let lo = 0,
     hi = p.segments.length;
   while (lo < hi) {
@@ -83,12 +95,42 @@ function trajectorySegment(p: DeepReadonly<ScalarTrajectory>, at: number, inclus
     if (inclusive ? segment.to < at : segment.to <= at) lo = mid + 1;
     else hi = mid;
   }
-  const segment = p.segments[lo];
+  return lo;
+}
+function trajectorySegment(p: DeepReadonly<ScalarTrajectory>, at: number, inclusive: boolean) {
+  const segment = p.segments[trajectoryIndex(p, at, inclusive)];
   return segment && segment.from <= at ? segment : undefined;
 }
 export function scalarAt(p: DeepReadonly<ScalarTrajectory>, at: number): number {
   const s = trajectorySegment(p, at, true);
   if (!s) throw new RangeError('trajectory does not cover numerical dependency');
+  return evaluateSegment(s, at);
+}
+/** A single owner samples nearby ticks repeatedly. Retain one cursor for
+ * the duration of the projection. On a retry or rewind search the original
+ * trajectory. A shared endpoint belongs to its earlier segment. */
+export function scalarReader(path: DeepReadonly<ScalarTrajectory>): (at: number) => number {
+  const parts = path.segments;
+  let index = 0;
+  let current = parts[0];
+  return (at) => {
+    if (current && at > current.from && at <= current.to) return evaluateSegment(current, at);
+    if (current && at > current.to) {
+      const next = parts[index + 1];
+      if (next && at > next.from && at <= next.to) {
+        index++;
+        current = next;
+        return evaluateSegment(next, at);
+      }
+    }
+    index = trajectoryIndex(path, at, true);
+    current = parts[index];
+    if (!current || !(current.from <= at))
+      throw new RangeError('trajectory does not cover numerical dependency');
+    return evaluateSegment(current, at);
+  };
+}
+function evaluateSegment(s: DeepReadonly<ScalarTrajectory>['segments'][number], at: number): number {
   const h = (at - s.from) / 60000;
   switch (s.kind) {
     case 'constant':
@@ -128,7 +170,7 @@ const P = [
   [0, 127303824393 / 49829197408, -318862633887 / 49829197408, 701980252875 / 199316789632],
   [0, -282668133 / 205662961, 2019193451 / 616988883, -1453857185 / 822651844],
   [0, 40617522 / 29380423, -110615467 / 29380423, 69997945 / 29380423],
-];
+] as const;
 export function monotoneCell(c: ScalarCell): boolean {
   const q = c.coefficients;
   const at = (x: number) => q[1] + 2 * q[2] * x + 3 * q[3] * x * x + 4 * q[4] * x * x * x;
@@ -144,7 +186,12 @@ export function monotoneCell(c: ScalarCell): boolean {
       points.push((-b + Math.sqrt(disc)) / (2 * a), (-b - Math.sqrt(disc)) / (2 * a));
     }
   }
-  return points.filter((x) => x >= 0 && x <= 1).every((x) => at(x) >= -1e-15);
+  // A new onset can integrate to far less than 1e-15. An absolute slack alone
+  // lets its quartic cross zero three times, so firstMs changes its answer when
+  // asked to stop at the very crossing it found. Scale slack to the derivative.
+  const scale = Math.abs(q[1]) + 2 * Math.abs(q[2]) + 3 * Math.abs(q[3]) + 4 * Math.abs(q[4]);
+  const slack = Math.min(1e-15, 16 * Number.EPSILON * scale);
+  return points.every((x) => x < 0 || x > 1 || at(x) >= -slack);
 }
 export type Derivative = (at: number, y: readonly number[]) => number[];
 /**
@@ -182,12 +229,13 @@ export function integrateCell(
   at: number,
   y: readonly number[],
   widthMs: number,
-  f: Derivative,
+  f: Derivative | { rate: (at: number) => number },
   tolerance = 1e-12,
   scales: readonly number[] = y.map(() => 1),
   monotoneIndices: readonly number[] = [],
   gate: ((values: readonly number[]) => number) | null = null,
 ) {
+  if (typeof f !== 'function' && y.length !== 1) throw new RangeError('A time-only rate needs one integral');
   let w = Math.max(1, Math.floor(widthMs));
   if (!Number.isSafeInteger(at)) throw new RangeError('safe numerical anchor required');
   if (!Number.isSafeInteger(at + w)) w = Number.MAX_SAFE_INTEGER - at;
@@ -197,21 +245,29 @@ export function integrateCell(
   while (true) {
     const h = w / 60000;
     const k: number[][] = [];
-    for (let j = 0; j < 7; j++) {
-      const row = A[j] ?? [],
-        yy: number[] = [];
-      for (let i = 0; i < y.length; i++) {
-        let sum = 0;
-        for (let l = 0; l < row.length; l++) sum += (row[l] ?? 0) * (k[l]?.[i] ?? 0);
-        yy.push(required(y[i]) + h * sum);
+    // A hazard depends on the time and previously solved forcing paths,
+    // never on the trial value of its own integral. Sample the same nodes and
+    // keep the same error estimate, work charge and dense extension.
+    if (typeof f !== 'function') {
+      for (const fraction of C) k.push([f.rate(at + fraction * w)]);
+      calls += C.length;
+    } else {
+      for (let j = 0; j < 7; j++) {
+        const row = A[j] ?? [],
+          yy: number[] = [];
+        for (let i = 0; i < y.length; i++) {
+          let sum = 0;
+          for (let l = 0; l < row.length; l++) sum += (row[l] ?? 0) * (required(k[l])[i] ?? 0);
+          yy.push(required(y[i]) + h * sum);
+        }
+        k.push(f(at + (C[j] ?? 0) * w, yy));
+        calls++;
       }
-      k.push(f(at + (C[j] ?? 0) * w, yy));
-      calls++;
     }
     let err = -Infinity;
     for (let i = 0; i < y.length; i++) {
       let sum = 0;
-      for (let j = 0; j < E.length; j++) sum += (E[j] ?? 0) * (k[j]?.[i] ?? 0);
+      for (let j = 0; j < E.length; j++) sum += (E[j] ?? 0) * (required(k[j])[i] ?? 0);
       err = Math.max(err, Math.abs(h * sum) / (scales[i] ?? 1));
     }
     if (!Number.isFinite(err)) throw new RangeError('nonfinite numerical derivative');
@@ -222,29 +278,53 @@ export function integrateCell(
           for (let j = 0; j < P.length; j++) sum += h * (P[j]?.[l] ?? 0) * (k[j]?.[i] ?? 0);
         return sum;
       });
-      err = Math.max(err, floorError(at, y, f, ends, scales));
+      err = Math.max(err, floorError(at, y, typeof f === 'function' ? f : (t) => [f.rate(t)], ends, scales));
       calls += 2 * FLOOR_STEPS;
       floor = err <= FLOOR_CELL_ERROR;
     }
     if (err <= tolerance || floor) {
       const cells: ScalarCell[] = [];
       for (let i = 0; i < y.length; i++) {
-        const coefficients: [number, number, number, number, number] = [required(y[i]), 0, 0, 0, 0];
-        for (let l = 0; l < 4; l++) {
-          let sum = 0;
-          for (let j = 0; j < P.length; j++) sum += (P[j]?.[l] ?? 0) * (k[j]?.[i] ?? 0);
-          coefficients[l + 1] = h * sum;
+        // Traverse each stage once for all four dense coefficients. Keep
+        // the stage order and final multiply by h identical in every column.
+        let first = 0,
+          second = 0,
+          third = 0,
+          fourth = 0;
+        for (let j = 0; j < P.length; j++) {
+          const row = required(P[j]),
+            slope = required(k[j])[i] ?? 0;
+          first += row[0] * slope;
+          second += row[1] * slope;
+          third += row[2] * slope;
+          fourth += row[3] * slope;
         }
         cells.push({
           originMs: at,
           leftOffsetMinutes: 0,
           rightOffsetMinutes: h,
-          coefficients,
+          coefficients: [required(y[i]), h * first, h * second, h * third, h * fourth],
           estimatedError: err,
         });
       }
-      if (monotoneIndices.some((i) => !monotoneCell(required(cells[i])))) {
-        if (w === 1) throw new EngineLimitError('limit-exceeded: nonmonotone hazard cell');
+      let retry = false;
+      for (const i of monotoneIndices) {
+        const cell = required(cells[i]);
+        if (monotoneCell(cell)) continue;
+        if (w > 1) {
+          retry = true;
+          break;
+        }
+        // At the 1 ms floor only the two endpoints can be reached. Keep both
+        // and interpolate the integral linearly. Still refuse a negative rate
+        // or a falling integral, even at this resolution.
+        const first = cell.coefficients[0];
+        const delta = evaluateCell(cell, at + 1) - first;
+        if (delta < 0 || k.some((sample) => required(sample[i]) < 0))
+          throw new EngineLimitError('limit-exceeded: nonmonotone hazard cell');
+        cells[i] = { ...cell, coefficients: [first, delta, 0, 0, 0] };
+      }
+      if (retry) {
         w = Math.max(1, Math.floor(w / 2));
         continue;
       }
@@ -253,11 +333,12 @@ export function integrateCell(
       // branch set. End the cell at the last millisecond whose accepted values keep the
       // anchor's branch set; a change inside the first millisecond gets one 1 ms cell,
       // the time-resolution floor, and the next anchor decides the new branch set.
+      const values = cells.map((c) => evaluateCell(c, at + w));
       let cut = w;
       if (gate) {
         const g0 = gate(y),
           valuesAt = (t: number) => cells.map((c) => evaluateCell(c, t));
-        if (gate(valuesAt(at + w)) !== g0) {
+        if (gate(values) !== g0) {
           const crossing = firstMs(at + 1, at + w, (t) => gate(valuesAt(t)) !== g0);
           cut = Math.max(1, crossing - 1 - at);
         }
@@ -269,7 +350,7 @@ export function integrateCell(
       return {
         to: at + w,
         cells,
-        values: cells.map((c) => evaluateCell(c, at + w)),
+        values,
         nextWidth: err < tolerance / 32 ? w * 2 : w,
         calls,
         error: err,
@@ -364,13 +445,21 @@ const QUARTIC_BASIS = QUARTIC_NODES.map((x, j) => {
 });
 /** Coefficients for samples at 0, 1/4, 1/2, 3/4 and 1. Internal numerical algebra. */
 export function quarticCoefficients(values: readonly number[]): ScalarCell['coefficients'] {
-  const coefficients: [number, number, number, number, number] = [0, 0, 0, 0, 0];
+  let q0 = 0,
+    q1 = 0,
+    q2 = 0,
+    q3 = 0,
+    q4 = 0;
   for (let j = 0; j < 5; j++) {
     const { poly, denominator } = required(QUARTIC_BASIS[j]);
-    for (let l = 0; l < 5; l++)
-      coefficients[l] = (coefficients[l] ?? 0) + ((values[j] ?? 0) * (poly[l] ?? 0)) / denominator;
+    const y = values[j] ?? 0;
+    q0 += (y * required(poly[0])) / denominator;
+    q1 += (y * required(poly[1])) / denominator;
+    q2 += (y * required(poly[2])) / denominator;
+    q3 += (y * required(poly[3])) / denominator;
+    q4 += (y * required(poly[4])) / denominator;
   }
-  return coefficients;
+  return [q0, q1, q2, q3, q4];
 }
 /** Quartic interpolation for closed readout algebra; refine by midpoint residual.
  * A kink (a clip or a max) is isolated by bisection down to the 1 ms floor, so the depth
@@ -390,29 +479,40 @@ export function sampledPath(
   if (to === from) return [{ kind: 'constant', from, to, value: f(from) }];
   beforeFit?.();
   if (++work.fits > 8192) throw new EngineLimitError('limit-exceeded: readout interpolation');
-  const ys = QUARTIC_NODES.map((x) => f(from + x * (to - from)));
-  const coefficients = quarticCoefficients(ys);
-  const cell: ScalarCell = {
-    originMs: from,
-    leftOffsetMinutes: 0,
-    rightOffsetMinutes: (to - from) / 60000,
-    coefficients: coefficients as [number, number, number, number, number],
-    estimatedError: 0,
-  };
-  const error = Math.max(
-    ...[0.125, 0.375, 0.625, 0.875].map((x) =>
-      Math.abs(f(from + x * (to - from)) - evaluateCell(cell, from + x * (to - from))),
-    ),
-  );
-  if (error > tolerance && to - from > 1) {
+  const span = to - from;
+  const q = quarticCoefficients([
+    f(from),
+    f(from + 0.25 * span),
+    f(from + 0.5 * span),
+    f(from + 0.75 * span),
+    f(to),
+  ]);
+  const minutes = span / 60000;
+  let error = 0;
+  for (const x of [0.125, 0.375, 0.625, 0.875]) {
+    const at = from + x * span;
+    // Reconstruct the coordinate as evaluateCell does. Using x directly
+    // would change rounded values near wide or fractional sample clocks.
+    const t = (at - from) / 60000 / minutes;
+    const predicted = (((q[4] * t + q[3]) * t + q[2]) * t + q[1]) * t + q[0];
+    error = Math.max(error, Math.abs(f(at) - predicted));
+  }
+  if (error > tolerance && span > 1) {
     if (depth >= maxDepth) throw new EngineLimitError('limit-exceeded: readout interpolation');
-    const mid = from + Math.floor((to - from) / 2);
+    const mid = from + Math.floor(span / 2);
     return [
       ...sampledPath(from, mid, f, depth + 1, maxDepth, work, tolerance, beforeFit),
       ...sampledPath(mid, to, f, depth + 1, maxDepth, work, tolerance, beforeFit),
     ];
   }
-  return [{ kind: 'quartic', from, to, cell: { ...cell, estimatedError: error } }];
+  const cell = {
+    originMs: from,
+    leftOffsetMinutes: 0,
+    rightOffsetMinutes: minutes,
+    coefficients: q,
+    estimatedError: error,
+  };
+  return [{ kind: 'quartic', from, to, cell }];
 }
 /** Detached data clone; DeepReadonly maps tuple arrays to readonly arrays in v3. */
 export function copy<T>(value: DeepReadonly<T>): T {
@@ -425,6 +525,16 @@ export function copy<T>(value: DeepReadonly<T>): T {
  */
 export function copyContinuation<T extends object>(value: DeepReadonly<T>): T {
   return { ...value } as T;
+}
+export function hazardIntegralAt(h: DeepReadonly<HazardContinuation>, at: number): number {
+  return h.activeIntegralCell ? evaluateCell(h.activeIntegralCell, at) : h.acceptedIntegral;
+}
+/** A positive integral over the elapsed interval can trigger allocation even
+ * if the instantaneous rate at this integer millisecond is zero. A changed
+ * condition rebases the anchor and closes the old interval. Never look ahead
+ * to the accepted end of a cell when revalidating an event at its prefix. */
+export function positiveInterval(h: DeepReadonly<HazardContinuation>, at: number): boolean {
+  return h.clock.conditionAnchorMs < at && hazardIntegralAt(h, at) > h.anchorIntegral;
 }
 export function advanceHazard(
   input: DeepReadonly<HazardContinuation>,
@@ -439,16 +549,26 @@ export function advanceHazard(
     calls = 0,
     ownCells = 0,
     forcedCells = 0;
+  // Endpoint stages and the next cell's opening sample coincide. Retain
+  // only that exact time within this one proposal.
+  let knownAt: number | undefined,
+    knownRate = 0;
+  const rate = (t: number) => {
+    if (knownAt !== t) {
+      knownRate = lambda(t);
+      knownAt = t;
+    }
+    return knownRate;
+  };
   // A threshold already reached needs no future quadrature cell. In particular,
   // zero-duration phase-two revalidation must still see that boundary.
-  const prefix = h.activeIntegralCell ? evaluateCell(h.activeIntegralCell, from) : h.acceptedIntegral;
-  if (h.threshold && prefix >= h.threshold.exponentialBudget)
+  if (h.threshold && hazardIntegralAt(h, from) >= h.threshold.exponentialBudget)
     return {
       hazard: { ...h, materializedAtMs: from, clock: { ...h.clock, advancedThroughMs: from } },
       at: from,
       boundary: { key: h.key, at: from, operation: 'fire' },
     };
-  if (!h.threshold && lambda(from) > 0)
+  if (!h.threshold && (positiveInterval(h, from) || rate(from) > 0))
     return {
       hazard: { ...h, materializedAtMs: from, clock: { ...h.clock, advancedThroughMs: from } },
       at: from,
@@ -465,7 +585,7 @@ export function advanceHazard(
       else ownCells++;
       if (width < 1) throw new RangeError('missing canonical hazard forcing interval');
       if (start + width > coverageTo) throw new RangeError('trajectory does not cover canonical hazard cell');
-      const r = integrateCell(start, [h.acceptedIntegral], width, (t) => [lambda(t)], 1e-12, [1], [0]);
+      const r = integrateCell(start, [h.acceptedIntegral], width, { rate }, 1e-12, [1], [0]);
       calls += r.calls;
       if (spanBudgetExceeded(calls, ownCells, forcedCells))
         throw new EngineLimitError('limit-exceeded: hazard span');
@@ -503,7 +623,7 @@ export function advanceHazard(
       ...h,
       materializedAtMs: at,
       clock: { ...h.clock, advancedThroughMs: at },
-      eligibility: lambda(at) > 0 ? 'positive' : 'closed',
+      eligibility: rate(at) > 0 ? 'positive' : 'closed',
     };
     if (at === end) h = { ...h, anchorIntegral: atIntegral(end) };
   }
@@ -525,7 +645,8 @@ export function numericalIssues(
   return out;
 }
 export function hazardIssues(h: DeepReadonly<HazardContinuation>): ValidationIssue[] {
-  const out = validateNumbers(h);
+  // The enclosing owner checks every number in its continuation, including h.
+  const out: ValidationIssue[] = [];
   if (h.anchorIntegral < 0 || h.acceptedIntegral < h.anchorIntegral || h.absoluteIntegralError < 0)
     out.push(issue('hazard.integral', 'nonnegative monotone integral required'));
   if (
@@ -564,6 +685,30 @@ export function nextPathBoundary(at: number, paths: readonly DeepReadonly<Scalar
     end = Math.min(end, segment.to);
   }
   return end;
+}
+/** A first search locates each forcing interval. Later cells either reuse it
+ * or advance to the next interval. A shared boundary belongs to the following
+ * segment here, in contrast to a point sample at that same millisecond. */
+export function boundaryReader(paths: readonly DeepReadonly<ScalarTrajectory>[]): (at: number) => number {
+  const cursor = paths.map(() => 0);
+  return (at) => {
+    let end = Infinity;
+    for (let i = 0; i < paths.length; i++) {
+      const path = required(paths[i]);
+      let index = required(cursor[i]);
+      let segment = path.segments[index];
+      if (segment && segment.to <= at) segment = path.segments[++index];
+      if (!segment || !(segment.from <= at && at < segment.to)) {
+        index = trajectoryIndex(path, at, false);
+        segment = path.segments[index];
+        if (!segment || !(segment.from <= at))
+          throw new RangeError('trajectory lacks next canonical forcing cell');
+      }
+      cursor[i] = index;
+      end = Math.min(end, segment.to);
+    }
+    return end;
+  };
 }
 export function cellExtrema(c: DeepReadonly<ScalarCell>, from: number, to: number): number[] {
   const q = c.coefficients;
@@ -642,6 +787,24 @@ export function rebaseHazard(
     activeIntegralCell: null,
     crossing: null,
     pendingEvent: null,
+  };
+}
+/** Hold a within-day hazard across a declared routine. The accepted cell may
+ * extend past the opening. Preserve only its reached prefix and existing draw. */
+export function holdHazard(
+  h: DeepReadonly<HazardContinuation>,
+  from: number,
+  to: number,
+  id: string,
+  hash: string,
+): HazardContinuation {
+  const reached = rebaseHazard(h, from, id, hash);
+  return {
+    ...reached,
+    clock: clock(to, id, hash),
+    acceptedThroughMs: to,
+    materializedAtMs: to,
+    eligibility: 'closed',
   };
 }
 export function ageYearsAt(birthAt: number, at: number): number {

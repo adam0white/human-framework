@@ -61,3 +61,56 @@ test('late factual contact applies once at admission and survives restore and re
   expect(run.exportRun(accepted(run.restoreRun(duplicate)))).toEqual(duplicate);
   expect(accepted(run.replay(duplicate)).fullHash).toBe(duplicate.hashes.full);
 });
+
+test('a caregiver must actually discuss an interpretation with a receptive child', () => {
+  function hear(say: boolean, age = 8, explicit = false, disagree = false) {
+    const sim = accepted(run.createRun(numericalSpec(1)));
+    const child = numericalPerson(1);
+    child.identity.birthAt = -age * 365.25 * DAY;
+    if (explicit) child.state.promptings = { reading: 'intrusion', readingSource: 'prior', responses: [] };
+    accepted(run.createPerson(sim, child));
+    const inputs = (disagree ? ['first', 'second'] : ['first']).map((id, i) => {
+      const carer = numericalPerson(2 + i);
+      carer.id = id;
+      carer.state.relationships = [
+        {
+          otherId: PERSON,
+          affection: 0.95,
+          trust: 0.8,
+          respect: 0.7,
+          familiarity: 1,
+          roles: [],
+          ledger: 0,
+          lastInteraction: 0,
+        },
+      ];
+      carer.state.promptings = { reading: i === 0 ? 'whisper' : 'inclination', responses: [] };
+      accepted(run.createPerson(sim, carer));
+      return {
+        id,
+        at: 120000,
+        source: HOST,
+        kind: 'family.contact' as const,
+        payload: {
+          person: PERSON,
+          caregiver: id,
+          evidenceId: `discussion-${id}`,
+          from: 0,
+          to: 120000,
+          activities: [],
+          observationIds: [],
+          discussedPrompts: say,
+        },
+      };
+    });
+    accepted(run.step(sim, { until: 120000, inputs }));
+    const archive = run.exportRun(sim);
+    expect(accepted(run.replay(archive)).fullHash).toBe(archive.hashes.full);
+    return archive.current.people[PERSON]?.promptings;
+  }
+  expect(hear(false)).toMatchObject({ reading: 'none' });
+  expect(hear(true)).toMatchObject({ reading: 'whisper', readingSource: 'first', recent: [], responses: [] });
+  expect(hear(true, 25)?.reading).toBe('none');
+  expect(hear(true, 7, true)?.reading).toBe('intrusion');
+  expect(hear(true, 7, false, true)?.reading).toBe('none');
+});

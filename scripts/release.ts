@@ -1,6 +1,6 @@
 /**
  * HF release: `npm run release` on a clean `main` that is pushed to origin. Checks that the package version,
- * the generated `RUN_ENGINE` stamp and a CHANGELOG.md section agree and that the tag is new, runs `npm run check`, packs
+ * the generated `RUN_ENGINE` stamp and a CHANGELOG.md section agree and that any existing tag points to this exact commit, runs `npm run check`, packs
  * `packages/human`, then creates and pushes the tag `vX.Y.Z` and a GitHub release whose notes are the CHANGELOG
  * section, which must open with the ENGINE_VERSION it ships (`Engine: X.Y.Z.`), with the tarball attached. The
  * release starts .github/workflows/publish.yml, which publishes the version to npm.
@@ -9,9 +9,11 @@
  * the notes and the tarball path and creates no tag or release.
  */
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { checkNode, requireMainCI } from './delivery.ts';
 import { packedFilename } from './npm-pack.ts';
 
 const root = join(import.meta.dirname, '..');
@@ -29,7 +31,8 @@ const fail = (message: string): never => {
 
 const dryRun = process.argv.includes('--dry-run');
 
-run('gh', ['auth', 'status'], true);
+checkNode(root);
+if (!dryRun) run('gh', ['auth', 'status'], true);
 
 let admittedCommit = '';
 let admittedRef = '';
@@ -57,9 +60,6 @@ run('node', ['packages/human/scripts/stamp-engine.mjs', '--check']);
 const engine = version;
 
 const tag = `v${version}`;
-if (git('tag', '--list', tag)) fail(`tag ${tag} already exists locally`);
-if (git('ls-remote', '--tags', 'origin', `refs/tags/${tag}`)) fail(`tag ${tag} already exists on origin`);
-
 // The section runs from `## [X.Y.Z]` to the next `## ` heading or the link references at the end.
 const changelog = read('CHANGELOG.md').split('\n');
 const start = changelog.findIndex((l) => l.startsWith(`## [${version}]`));
@@ -102,19 +102,73 @@ if (dryRun) {
     git('rev-parse', 'origin/main') !== admittedCommit
   )
     fail('HEAD or ref changed during check or pack; publication refused');
-  git('tag', '-a', tag, '-m', `HF ${version} (engine ${engine})`);
-  git('push', 'origin', tag);
-  run('gh', [
-    'release',
-    'create',
-    tag,
-    tarball,
-    '--verify-tag',
-    '--title',
-    `HF ${version}`,
-    '--notes-file',
-    notesFile,
-  ]);
+  // Refresh the branch after packing. A re-run may find an annotated tag from a
+  // successful push whose response was lost. Never replace a different target.
+  git('fetch', 'origin', 'main');
+  if (git('rev-parse', 'origin/main') !== admittedCommit) fail('main advanced while packing');
+  console.log('Trusting successful CI:', await requireMainCI(admittedCommit, run));
+  const ref = `refs/tags/${tag}`;
+  const remote = () => {
+    const rows = git('ls-remote', '--tags', 'origin', ref, `${ref}^{}`).split('\n').filter(Boolean);
+    if (!rows.length) return false;
+    const ids = new Map(
+      rows.map((row) => {
+        const [hash, name] = row.split(/\s+/);
+        return [name, hash];
+      }),
+    );
+    if ((ids.get(`${ref}^{}`) ?? ids.get(ref)) !== admittedCommit)
+      fail(`remote tag ${tag} does not point to HEAD`);
+    return true;
+  };
+  const local = git('tag', '--list', tag);
+  if (local && git('rev-parse', `${ref}^{commit}`) !== admittedCommit)
+    fail(`local tag ${tag} does not point to HEAD`);
+  if (!remote()) {
+    if (!local) git('tag', '-a', tag, '-m', `HF ${version} (engine ${engine})`, admittedCommit);
+    try {
+      git('push', 'origin', tag);
+    } catch (error) {
+      if (!remote()) throw error;
+    }
+  }
+  // A failed response to release creation may still have published the release.
+  // Confirm the precise tag and attached package. Leave drafts and mismatches alone.
+  const published = () => {
+    const seen = JSON.parse(
+      run('gh', ['release', 'list', '--limit', '100', '--json', 'tagName,isDraft'], true),
+    ) as { tagName: string; isDraft: boolean }[];
+    const entry = seen.find((item) => item.tagName === tag);
+    if (!entry) return false;
+    if (entry.isDraft !== false) fail(`resolve draft release ${tag} before retrying`);
+    const { assets } = JSON.parse(run('gh', ['release', 'view', tag, '--json', 'assets'], true)) as {
+      assets: { name: string; state: string; digest?: string }[];
+    };
+    const attached = assets.find((asset) => asset.name === packedFilename(packed));
+    if (
+      attached?.state !== 'uploaded' ||
+      attached.digest !== `sha256:${createHash('sha256').update(readFileSync(tarball)).digest('hex')}`
+    )
+      fail(`release ${tag} exists without the matching uploaded package`);
+    return true;
+  };
+  if (!published()) {
+    try {
+      run('gh', [
+        'release',
+        'create',
+        tag,
+        tarball,
+        '--verify-tag',
+        '--title',
+        `HF ${version}`,
+        '--notes-file',
+        notesFile,
+      ]);
+    } catch (error) {
+      if (!published()) throw error;
+    }
+  }
   console.log(`Released ${tag} with ${tarball}`);
   console.log('publish.yml now publishes it to npm (HANDOFF.md, "npm").');
 }

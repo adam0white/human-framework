@@ -95,6 +95,11 @@ it('retelling chooses strongest eligible gists as detached communication items',
     },
   } as unknown as ActorState;
   const ctx = { ...frame, speaker: broader };
+  for (const limit of [-1, 1.5, 4]) {
+    expect(() => conversationOwner.prepareRetelling({ teller: 'a', listener: 'b', limit }, ctx)).toThrow(
+      'Invalid retelling limit',
+    );
+  }
   expect(
     conversationOwner
       .prepareRetelling({ teller: 'a', listener: 'b', placeIds: ['road'], limit: 2 }, ctx)

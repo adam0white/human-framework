@@ -17,9 +17,10 @@ async function visit(directory) {
   }
 }
 await visit(join(root, 'src'));
-files.sort();
+// Normalize *before* sorting so directory separators cannot change the order.
 const sources = [];
-for (const path of files) sources.push([relative(root, path), digest(await readFile(path))]);
+const normalized = files.map((path) => relative(root, path).replaceAll('\\', '/')).sort();
+for (const path of normalized) sources.push([path, digest(await readFile(join(root, path)))]);
 const manifest = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'));
 const contract = Object.fromEntries(
   ['name', 'version', 'type', 'engines', 'exports', 'dependencies']

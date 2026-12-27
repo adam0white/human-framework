@@ -6,6 +6,8 @@ if (!Reflect.get(globalThis, key)) {
   const source = new URL('./src/index.ts', import.meta.url).href;
   const hook = registerHooks({
     resolve(specifier, context, nextResolve) {
+      if (specifier === '@adam0white/human-framework/host')
+        return nextResolve(new URL('./src/host.ts', import.meta.url).href, context);
       if (specifier === '@adam0white/human-framework') {
         return nextResolve(source, context);
       }

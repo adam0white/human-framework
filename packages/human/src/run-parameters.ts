@@ -1,6 +1,5 @@
-/** SCOPE: immutable run-local effective parameters. Engine source values are
- * copied once, then each run receives a detached frozen record. No host builtin
- * override, mutable global tuning, off sentinel or constructor evidence inference.
+/** SCOPE: immutable effective parameters. Every host input is validated and detached.
+ * Runs with identical admitted tuning can share the same deeply frozen record.
  */
 
 import { AFFECT_DEFAULTS } from './affect/affect.ts';
@@ -16,6 +15,7 @@ import { CHRONICLE_DEFAULTS } from './chronicle/chronicle.ts';
 import { COGNITION_DEFAULTS } from './cognition/cognition.ts';
 import { CONSCIENCE_DEFAULTS } from './conscience/conscience.ts';
 import { CONVERSATION_DEFAULTS } from './conversation/conversation.ts';
+import { Memo } from './core/memo.ts';
 import { CURIOSITY_DEFAULTS } from './curiosity/curiosity.ts';
 import { ENVIRONMENT_DEFAULTS } from './environment/environment.ts';
 import { FAMILY_DEFAULTS } from './family/family.ts';
@@ -41,6 +41,7 @@ import type {
   FacultyParameters,
   ParameterProvenance,
   Result,
+  RunTuning,
 } from './run-schema.ts';
 import { validateData } from './run-validation.ts';
 import { SKILL_DEFAULTS } from './skills/skills.ts';
@@ -282,21 +283,28 @@ export type DerivedParameters = {
   hash: string;
 };
 
+// Includes authored defaults. An omitted leaf has distinct provenance even when
+// the effective value is identical. Never key on the identity of a host object.
+const derived = new Memo<DeepReadonly<DerivedParameters>>(16);
 export function buildParameters(input?: unknown): Result<DeepReadonly<DerivedParameters>> {
   const admitted = validateData('RunTuning', input === undefined ? {} : input);
   if (!admitted.ok) return admitted;
   const tuning = admitted.value;
+  return { ok: true, value: derived.get(JSON.stringify(tuning), () => derive(tuning)) };
+}
+
+function derive(tuning: DeepReadonly<RunTuning>): DeepReadonly<DerivedParameters> {
   const practiceHalfLifeDays = tuning.promptings?.practiceHalfLifeDays ?? 60;
-  const effective: FacultyParameters = {
+  const effective: DeepReadonly<FacultyParameters> = {
     builtins: {
-      ...copy(ENGINE_BUILTINS),
+      ...ENGINE_BUILTINS,
       WILL_DEFAULTS: {
-        ...copy(ENGINE_BUILTINS.WILL_DEFAULTS),
+        ...ENGINE_BUILTINS.WILL_DEFAULTS,
         temperature: tuning.will?.temperature ?? ENGINE_BUILTINS.WILL_DEFAULTS.temperature,
       },
-      COGNITION_DEFAULTS: { ...copy(ENGINE_BUILTINS.COGNITION_DEFAULTS), ...tuning.cognition },
+      COGNITION_DEFAULTS: { ...ENGINE_BUILTINS.COGNITION_DEFAULTS, ...tuning.cognition },
       PROMPTINGS_DEFAULTS: {
-        ...copy(ENGINE_BUILTINS.PROMPTINGS_DEFAULTS),
+        ...ENGINE_BUILTINS.PROMPTINGS_DEFAULTS,
         practiceHalfLifeDays,
       },
     },
@@ -305,7 +313,7 @@ export function buildParameters(input?: unknown): Result<DeepReadonly<DerivedPar
       crisisRepertoire: [
         { id: 'unable-to-continue', weight: 1, actions: [], tags: [], durationRangeMs: [7200000, 21600000] },
       ],
-      chronicConditions: copy(ENGINE_CONDITIONS),
+      chronicConditions: ENGINE_CONDITIONS,
       inheritance: {
         traitSlope: 0.3,
         traitSd: 0.15,
@@ -365,12 +373,5 @@ export function buildParameters(input?: unknown): Result<DeepReadonly<DerivedPar
       });
     }
   }
-  return {
-    ok: true,
-    value: freeze({
-      effective,
-      provenance,
-      hash: hashCanonical('hf-run4/parameters', effective, provenance),
-    }),
-  };
+  return { effective, provenance, hash: hashCanonical('hf-run4/parameters', effective, provenance) };
 }

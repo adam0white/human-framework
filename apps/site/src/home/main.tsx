@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { FACULTIES, PUBLIC_GAMES } from '../games.ts';
 import { Decoration } from '../shared/Decoration.tsx';
 import { GameList } from '../shared/GameList.tsx';
+import { Try } from './Try.tsx';
 import './home.css';
 
 declare const __HF_LIBRARY_VERSION__: string;
@@ -27,10 +28,6 @@ inspect(run, { perspective: { kind: 'person', observer: 'aylin' }, people: ['ayl
   select: ['summary', 'events'] });       // what she did, and why`;
 const INSTALL = 'npm install @adam0white/human-framework';
 
-function Answer({ kind, children }: { kind: 'yes' | 'later' | 'no'; children: string }) {
-  return <span className={`answer answer-${kind}`}>{children}</span>;
-}
-
 function Home() {
   return (
     <div className="page">
@@ -47,16 +44,10 @@ function Home() {
         <section className="hero" aria-labelledby="hero-title">
           <h1 id="hero-title">Simulated people who decide for themselves.</h1>
           <p className="lede">
-            HF is a TypeScript library for game characters. You suggest; each person weighs it against their
-            body, needs, habits, duties and trust, and answers. Tell a hungry villager to steal bread, and she
-            may refuse:
+            Human Framework is a TypeScript library for game characters. Change what Ada knows and see how she
+            weighs a decision.
           </p>
-          <p className="answers-label">Three answers a person can give</p>
-          <p className="answers">
-            <Answer kind="yes">yes</Answer>
-            <Answer kind="later">not now, after I eat</Answer>
-            <Answer kind="no">will not, it is theft</Answer>
-          </p>
+          <Try />
           <p className="ctas">
             <a className="cta" href={TOP_GAME.href}>
               Play {TOP_GAME.name}
@@ -104,7 +95,7 @@ function Home() {
           <ol className="steps">
             <li>Create a run from a seed and add a person with authored state.</li>
             <li>Step time forward with what your world offers right now.</li>
-            <li>When they act, decide what happened and send it back; inspect why they chose.</li>
+            <li>Tell the run what happened. Inspect the reasons for each choice.</li>
           </ol>
           <p>
             <a href={`${REPO}/blob/main/docs/api.md`}>Read the API</a> ·{' '}
@@ -117,15 +108,13 @@ function Home() {
           <h2 id="faith-title">Faith and science</h2>
           <p>
             HF is guided by Islamic teaching about the human being, read alongside current science. It models
-            a person’s held understanding of norms, not rulings. Conscience uses numeric state; HF never
-            computes divine acceptance or assigns quantities to the ruh.
+            how a person understands a norm. HF never computes divine acceptance or assigns quantities to the
+            ruh.
           </p>
           <p>
             <a href={`${REPO}/blob/main/research/reconciliation.md`}>How the two are reconciled</a>
           </p>
-          <p className="margin">
-            Prayer and fasting can affect a character’s choices; they are quiet parts of life in the games.
-          </p>
+          <p className="margin">Prayer and fasting can affect a character’s choices in the games.</p>
         </section>
       </main>
 

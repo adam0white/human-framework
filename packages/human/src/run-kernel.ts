@@ -10,6 +10,7 @@ import { EngineLimitError } from './core/limit.ts';
 import type { ListPacker } from './run-copy-pack.ts';
 import type { DerivedParameters } from './run-parameters.ts';
 import { type Arrival, recentParts } from './run-recent.ts';
+import { indexMemoryReference } from './run-references.ts';
 import type * as T from './run-schema.ts';
 import { initialRunState } from './run-state.ts';
 
@@ -34,6 +35,7 @@ export type RunRecord = {
   arrivals: readonly Arrival[] | null;
   inputIds: Set<T.Id>; // derived private index; archive ledger remains authoritative
   journal: RunJournal;
+  /** Greatest allocated memory identities by person. Journals retain every receipt. */
   allocations: Map<T.PersonId, T.Reference[]>;
   effectIds: Set<T.Id>;
   evidenceIds: Set<string>;
@@ -87,7 +89,7 @@ class Kernel {
   }
   static read(handle: T.Run): RunRecord {
     if (handle === null || typeof handle !== 'object' || !(#record in handle))
-      throw new TypeError('expected an HF4 run created by this engine');
+      throw new TypeError('expected a run created by this engine');
     return handle.#record;
   }
 }
@@ -135,9 +137,10 @@ export type KernelParts = {
   spec: T.DeepReadonly<T.RunSpec>;
   parameters: T.DeepReadonly<DerivedParameters>;
   initialPeople: readonly T.DeepReadonly<T.PersonAuthoring>[];
-  /** With its journals: the deduplication indexes are derived from them. */
+  /** Journal entries are deep-frozen by unpackList or archive recovery. */
   current: T.RunState;
   started: boolean;
+  /** Each transaction is deeply frozen by unpackList or by archive recovery. */
   history: readonly T.DeepReadonly<T.AcceptedTransaction>[];
   activityOffers: readonly (readonly [T.Id, number])[];
   /** Given when the history and journals are only the recent part. */
@@ -156,7 +159,7 @@ function indexJournals(current: T.RunState): Indexes {
       refs = [];
       allocations.set(person, refs);
     }
-    refs.push(allocation.reference);
+    indexMemoryReference(refs, allocation.reference);
   }
   return {
     journal,
@@ -173,12 +176,14 @@ export function reviveKernel(parts: KernelParts): T.Run {
   const { current } = parts;
   const indexes = indexJournals(current);
   let history: HistoryNode | null = null;
-  for (const transaction of parts.history)
+  for (const transaction of parts.history) {
+    if (!Object.isFrozen(transaction)) throw new TypeError('run history must be frozen');
     history = Object.freeze({
       previous: history,
-      transaction: freezeData(transaction),
+      transaction,
       length: transaction.ordinal,
     });
+  }
   return Kernel.create({
     spec: freezeData(parts.spec),
     parameters: parts.parameters,
@@ -213,19 +218,28 @@ export function restoreKernel(
   parameters: T.DeepReadonly<DerivedParameters>,
 ): T.Run {
   const current = cloneData(archive.current) as T.RunState;
+  freezeData(current.events);
+  freezeData(current.receipts);
   return reviveKernel({
     spec: cloneData(archive.initial.spec),
     parameters,
     initialPeople: cloneData(archive.initial.people),
     current,
     started: archive.history.length > 0,
-    history: cloneData(archive.history),
+    history: freezeData(cloneData(archive.history)),
     activityOffers: [...activityOfferIndex(current)],
   });
 }
 export function forkKernel(run: T.Run): T.Run {
   const source = Kernel.read(run);
-  const current = cloneData(source.current);
+  // bindJournal makes private append arrays. Rewalking each immutable event,
+  // decision and settlement here made a daily rollback copy cost the whole past.
+  // Keep the original field order for hosts that compare serialized copies.
+  const current: T.RunState = {
+    ...cloneData({ ...source.current, events: undefined, receipts: undefined }),
+    events: source.current.events,
+    receipts: source.current.receipts,
+  };
   return Kernel.create({
     spec: source.spec,
     parameters: source.parameters,
@@ -335,7 +349,7 @@ export function commitTransaction(
       refs = [];
       record.allocations.set(person, refs);
     }
-    refs.push(allocation.reference);
+    indexMemoryReference(refs, allocation.reference);
   }
   for (const effect of receipts.effects) record.effectIds.add(effect.id);
   for (const receipt of receipts.evidence)

@@ -77,3 +77,15 @@ it('resolve terms match occurrence-independent kind/person/label and count once'
     ]),
   ).toEqual([{ source: 'review:resolve', value: 0.3, ref: 'duty::my call' }]);
 });
+
+it('review wording changes the first-person record without splitting a resolve', () => {
+  const missed = { id: 'one', kind: 'duty', label: 'call back', reviewLabel: 'my call to the mill' };
+  const kept = { id: 'two', kind: 'duty', label: 'call back', reviewLabel: 'a call to the mill' };
+  const result = reviewEvidence(empty(), {
+    ...ctx,
+    days: [],
+    open: { ...open, broken: [missed], kept: [kept] },
+  });
+  expect(result.state.last).toMatchObject({ missed: ['my call to the mill'], kept: ['a call to the mill'] });
+  expect(result.state.resolves).toEqual([expect.objectContaining({ key: 'duty::call back' })]);
+});

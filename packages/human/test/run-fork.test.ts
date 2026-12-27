@@ -22,6 +22,14 @@ test('a live fork preserves pending work and history while keeping its source an
   const reached = need(HF.step(source, { until: START, inputs: openingInputs([{ id: 'ada', offers }]) }));
   expect(reached.boundary.type).toBe('world-required');
   const before = HF.exportRun(source);
+  const opening = structuredClone(reached);
+  const decision = reached.events.find((event) => event.data.kind === 'decision');
+  if (decision?.data.kind !== 'decision' || reached.boundary.type !== 'world-required')
+    throw new Error('expected a decision and a host request');
+  expect(Reflect.set(reached.events, 'length', 0)).toBe(false);
+  expect(Reflect.set(decision.data.decision, 'chosenAction', 'changed')).toBe(false);
+  expect(Reflect.deleteProperty(reached.boundary.requests, '0')).toBe(false);
+  expect(HF.exportRun(source)).toStrictEqual(before);
   const journal = need(HF.exportRunJournal(source));
   const branch = HF.forkRun(source);
   expect(branch).not.toBe(source);
@@ -40,6 +48,7 @@ test('a live fork preserves pending work and history while keeping its source an
   expect(need(HF.exportRunJournal(source, journal.cursor)).chunk).toBe(null);
   const sourceHost = freshHost();
   serve(source, sourceHost, book, START + 60 * MINUTE, [], reached);
+  expect(reached).toStrictEqual(opening);
   expect(HF.exportRun(source)).toStrictEqual(HF.exportRun(branch));
   expect(() => HF.forkRun({} as HF.Run)).toThrow();
 });

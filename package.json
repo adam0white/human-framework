@@ -19,6 +19,7 @@
   "scripts": {
     "wt": "bash scripts/agent-worktree.sh",
     "test": "node scripts/suite-lock.ts -- vitest run",
+    "replay:diff": "node scripts/replay-diff.ts",
     "test:watch": "vitest",
     "bench": "vitest run --config vitest.bench.config.ts --maxWorkers=1 --silent=false",
     "bench:hyperfine": "hyperfine --warmup 1 --runs 10 'node scripts/bench-run.ts'",

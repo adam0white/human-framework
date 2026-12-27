@@ -1,6 +1,8 @@
 import { expect, it } from 'vitest';
+import { exportRun, inspect } from '../src/index.ts';
 import { qalbReading } from '../src/qalb.ts';
 import type { ActorState, Lexicon } from '../src/run-schema.ts';
+import { need, setup } from './support.ts';
 
 it('attributes retained evidence and keeps the three trust stores separate without mutation', () => {
   const actor = {
@@ -37,4 +39,26 @@ it('attributes retained evidence and keeps the three trust stores separate witho
   if (!row) throw new Error('Missing row');
   row.evidence.push('changed');
   expect(JSON.stringify(actor)).toBe(before);
+});
+
+it('admits attributed descriptions only for the host and leaves the archive unchanged', () => {
+  const run = setup();
+  const before = exportRun(run);
+  const request = { people: ['ada'], select: ['qalb'] as const };
+  const report = need(inspect(run, { ...request, perspective: { kind: 'host' } }));
+  const part = report.people[0]?.parts[0];
+  if (part?.select !== 'qalb') throw new Error('Missing reading');
+  expect(new Set(part.value.map((row) => row.facet))).toEqual(
+    new Set(['attention', 'held-norm', 'mood', 'trust']),
+  );
+  expect(part.value.find((r) => r.facet === 'attention')).toMatchObject({
+    category: 'no-retained-evidence',
+    evidence: ['memory.episodes', 'memory.gists'],
+  });
+  expect(part.value.every((row) => row.evidence.length > 0 && row.sources.length > 0)).toBe(true);
+  expect(inspect(run, { ...request, perspective: { kind: 'person', observer: 'ada' } })).toMatchObject({
+    ok: false,
+    error: { path: '$.select' },
+  });
+  expect(exportRun(run)).toEqual(before);
 });

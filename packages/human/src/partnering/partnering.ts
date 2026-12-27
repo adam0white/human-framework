@@ -102,6 +102,8 @@ const receive: T.PartneringOwner['receive'] = (state, input, ctx) => {
       if (!input.partners.every((x) => consented(x.id)))
         throw new RangeError("marriage requires both spouses' own consent");
       const verdict = canMarry(self, partner, ctx.at, custom, input.guardian);
+      if (verdict.kind === 'unknown' && verdict.pending)
+        throw new RangeError(`marriage pending ${verdict.pending}`);
       if (verdict.kind !== 'known' || !verdict.ok) throw new RangeError('marriage model admission failed');
       if (s.marriages.some((m) => m.spouseId === other.id && m.endedAt === undefined))
         throw new RangeError('already married');
@@ -302,13 +304,17 @@ export function canMarry(
   const k = kinship(a.knownKin, a.id, b.id);
   if (k.kind === 'unknown') uncertainty.push('kin-incomplete');
   else if (k.value && custom.forbiddenKin.includes(k.value)) return no(`kin:${k.value}`);
-  if (guardian.kind === 'unknown') uncertainty.push('guardian-unknown');
-  else if (
-    custom.guardianForBride &&
-    (a.life.sex === 'female' || b.life.sex === 'female') &&
-    guardian.stance === 'refused'
-  )
-    return no('guardian');
+  // HF 5, Q33. An open premise cannot authorize an irreversible settlement.
+  // A host can attest a recognized substitute, never consent on a partner's behalf.
+  if (custom.guardianForBride && (a.life.sex === 'female' || b.life.sex === 'female')) {
+    if (guardian.kind === 'unknown') return { kind: 'unknown', missing: [], pending: 'guardian-evidence' };
+    if (
+      guardian.stance === 'none' ||
+      (guardian.kind === 'substitute' && (guardian.id === a.id || guardian.id === b.id))
+    )
+      return { kind: 'unknown', missing: [], pending: 'recognized-substitute' };
+    if (guardian.stance === 'refused') return no('guardian');
+  } else if (guardian.kind === 'unknown') uncertainty.push('guardian-unknown');
   return { kind: 'known', ok: true, uncertainty };
 }
 export function valuesSimilarity(a: T.DeepReadonly<T.Values>, b: T.DeepReadonly<T.Values>): number {

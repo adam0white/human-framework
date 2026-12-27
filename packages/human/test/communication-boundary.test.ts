@@ -35,7 +35,8 @@ test('a retold gist reaches the listener only through communication.resolved, on
   const told = actor(run).memory.gists.find((gist) => gist.summary === flood);
   if (!told) throw new Error('The authored episode did not fold into a gist');
   const listenerBefore = actor(run, 'bora').memory.gists.length;
-  for (const limit of [-1, 1.5, 4]) {
+  {
+    const limit = 1.5;
     const invalid = step(run, {
       until: START + 2,
       inputs: [
@@ -96,28 +97,13 @@ test('a retold gist reaches the listener only through communication.resolved, on
   const settled = exportRun(run);
   expect(step(run, { until: START + 2, inputs: [resolved] }).ok).toBe(false);
   expect(exportRun(run).hashes.full).toBe(settled.hashes.full);
-  for (const [index, [id, payload]] of (
-    [
-      ['empty', { teller: 'ada', listener: 'bora', gistIds: [] }],
-      ['zero', { teller: 'ada', listener: 'bora', limit: 0 }],
-    ] as const
-  ).entries()) {
-    const empty = need(
-      step(run, {
-        until: START + 3 + index,
-        inputs: [
-          {
-            id,
-            at: START + 3 + index,
-            source: { type: 'host', id: 'world' },
-            kind: 'retelling.requested',
-            payload,
-          },
-        ],
-      }),
-    );
-    expect(empty.boundary.type).toBe('until');
-  }
+  const empty = need(
+    step(run, {
+      until: START + 3,
+      inputs: [{ ...ask, id: 'zero', at: START + 3, payload: { teller: 'ada', listener: 'bora', limit: 0 } }],
+    }),
+  );
+  expect(empty.boundary.type).toBe('until');
   const archive = exportRun(run);
   expect(need(replay(archive)).fullHash).toBe(archive.hashes.full);
 });

@@ -1,15 +1,5 @@
 # Changelog
 
-## Unreleased — Lab client after 0.5.19
-
-- Feedback dialog: when the preview promised only the note (the run could not be exported or did not fit), Submit passes `noteOnly` and `sendFeedback` no longer samples a fresh run snapshot.
-- A linked feedback note returns its acknowledged record id, so the reference the dialog shows finds the note in the inbox. Chunked snapshots still return their upload reference.
-- Inbox (`npm run lab:inbox`): a note sent with recording off never matches a linked timeline by name or id.
-
-## Unreleased — Lab client 0.5.19 and kit 0.5.36
-
-- Use the HF 4.17 chapter projection for coarse life while retaining its serialized clock format; remove the Lab client HF 3 dependency. Preserve old test data as captured fixtures. Kit admits client 0.5.19. Publication and consumer adoption remain pending.
-
 Releases of Human Framework (HF), packaged as `@adam0white/human-framework` (`@human/framework` up to 2.1.0). The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [Semantic Versioning](https://semver.org/).
 The release version is the package version, tagged `vX.Y.Z`. Up to 3.x each entry also names the
@@ -20,6 +10,55 @@ version, stamped with build and schema hashes in `RUN_ENGINE`. See the version p
 `npm run release` publishes the section whose heading matches the package version as the GitHub release notes.
 Each released section opens with `Engine: X.Y.Z.` matching `ENGINE_VERSION`; the script refuses otherwise. Use
 absolute links in sections, since they are copied into the release page.
+
+## [5.0.0] — 2026-12-27
+
+Engine: 5.0.0.
+
+### Added
+
+- People can learn from a failed demonstration, infer a procedure from their own work, revise a mistaken recollection and hold a purpose across years. New host readings separate retained events, imagined scenes and the person's current interpretation. [Examples and controls](https://github.com/adam0white/human-framework/blob/main/packages/human/README.md#experience-between-visits).
+- A person can spend time investigating a premise. Planning can use explicit conditions, waiting costs, deadlines, uncertain consent and an outside option. A skill and a licence are separate requirements. [Seven comparisons](https://github.com/adam0white/human-framework/blob/main/research/opportunity-cost.md).
+- Reports distinguish the deed, the witness and the delivery. Sight, a known language and the signal can bound what reaches attention. One deed reported twice earns one social response within the retained window. Safe outcomes can reduce alarm. A direct sighting can correct false news of a death.
+- People can keep a duty for the group. Hosts can find mutually available pairs and record what each participant heard, rejected, countered or signed. [Two-party host example](https://github.com/adam0white/human-framework/blob/main/packages/human/examples/host-projections.ts).
+- `step` accepts an explicit routine for [whole days between scenes](https://github.com/adam0white/human-framework/blob/main/docs/time-passage.md). Use this approximation only when the host knows the work, provisions and rest. The Night Watch exceeded the predeclared error limit on two held-out seeds and keeps ordinary time.
+- `dutyOutlook` gives a witness conditional fatigue scenarios and counts uncertain departures separately. `traceRequest` distinguishes a private decision, a host settlement and a handover that someone observed.
+- `compareRuns` and `compareChoices` locate differences between two verified runs. [Choice evidence](https://github.com/adam0white/human-framework/blob/main/docs/decision-evidence.md) includes all candidates, terms and draws even when the personal trace has expired. `probeChoice` can re-score a proposal without selected sources of influence while holding vetoes and the draw fixed. `verifyRunCopy` can check a trusted checkpoint off the main thread.
+- Use `/experience` for detached projections, `/authoring` for sourced calendars, held norms and input ordering, `/portable` for person transfers and `/host` for the [transactional driver](https://github.com/adam0white/human-framework/blob/main/docs/host-starter.md). The public `wordingIssue` checks game narration.
+
+### Changed
+
+- Reduced repeated computation in numerical spans, decision preparation, state copying and replay. The [performance report](https://github.com/adam0white/human-framework/blob/main/docs/performance-5.md) separates matched workloads, native runtime measurements and whole-day approximations.
+- Confirmed absence under a custom requiring a guardian now leaves the marriage pending for a recognized substitute. Both partners must still give their own consent. The fast and Eid calendar fields now schedule sourced commitments for people holding matching norms. See the [decision record](https://github.com/adam0white/human-framework/blob/main/research/decisions.md).
+- Promises affect the named recipient's regard. Reviewing an attempt can rehearse a response. A host can supply `reviewLabel` for a commitment and an optional `verdict.deferred.promise` phrase for a recorded deferral.
+
+### Fixed
+
+- Hosts can deliver observations attached to accepted and rejected activity starts. Previously these reports could pass validation and then disappear.
+- A missed Eid gathering cannot create individual prayer debt. Missing a recommended personal plan can still disappoint its holder. Daily prayer debt and make-up accounting stay separate.
+- A doze crossing, prolonged starvation and the first interval of an accepted sleep activity now respect the reached physical boundary. The dead receive no later evening reviews or day closures. Active relationships and continuing bonds have separate capacity.
+- The release and deployment commands check the completed aggregate and triggering workflow for the exact pushed revision. A retry recognizes a completed tag push or matching upload after a lost response. Drafts and incomplete uploads require reconciliation.
+
+### Migration
+
+Start new runs. A 4.x archive, journal or trusted checkpoint requires its original build. Keep that build for reading old evidence. To start a new chapter, explicitly project a portable person, map the receiving world's identifiers and validate the result. HF 5 version-two projections require both experience and learned skills. Map old skill ids to the receiving host's domains. The host retains its world, custody and permissions.
+
+Read [the host guide](https://github.com/adam0white/human-framework/blob/main/docs/host-kit.md) before porting. Rebuild any worker with the same package version as the application. Replace deep imports with [public entry points](https://github.com/adam0white/human-framework/blob/main/docs/api.md). Use one scheduling route for each worship commitment. Remove duplicate host-created pledges if enabling the calendar route. Supply each spouse's attestation separately. Use a direct `saw` percept only for a sight the person could receive. Preserve the actual reporting channel for testimony.
+
+## Historical Lab notes before the repository move
+
+Lab release work moved to [games/lab](https://github.com/adam0white/games/tree/main/lab).
+Client 0.5.22 and kit 0.5.39 supersede both proposals below. Their archives remain separate from the framework package.
+
+### Lab client after 0.5.19
+
+- Feedback dialog: when the preview promised only the note (the run could not be exported or did not fit), Submit passes `noteOnly` and `sendFeedback` no longer samples a fresh run snapshot.
+- A linked feedback note returns its acknowledged record id, so the reference the dialog shows finds the note in the inbox. Chunked snapshots still return their upload reference.
+- Inbox (`npm run lab:inbox`): a note sent with recording off never matches a linked timeline by name or id.
+
+### Lab client 0.5.19 and kit 0.5.36
+
+- Use the HF 4.17 chapter projection for coarse life while retaining its serialized clock format; remove the Lab client HF 3 dependency. Preserve old test data as captured fixtures. Kit admits client 0.5.19. Publication and consumer adoption remain pending.
 
 ## [4.19.0] — 2026-12-23
 
@@ -1140,7 +1179,8 @@ skills, habits, relationships, values, an understanding of moral norms and a wil
 the community driver (`stepCommunity`), `predict`, snapshots and input-log replay; the village and town
 scenarios. Shown live by Games 1 and 2 at https://human.adamwhite.work.
 
-[Unreleased]: https://github.com/adam0white/human-framework/compare/v2.1.2...HEAD
+[Unreleased]: https://github.com/adam0white/human-framework/compare/v5.0.0...HEAD
+[5.0.0]: https://github.com/adam0white/human-framework/compare/v4.19.0...v5.0.0
 [2.1.2]: https://github.com/adam0white/human-framework/compare/v2.1.1...v2.1.2
 [2.1.1]: https://github.com/adam0white/human-framework/compare/v2.1.0...v2.1.1
 [1.1.0]: https://github.com/adam0white/human-framework/compare/v1.0.0...v1.1.0

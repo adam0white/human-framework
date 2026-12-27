@@ -1,5 +1,23 @@
 import { expect, it } from 'vitest';
-import { FLOOR_CELL_ERROR, integrateCell, required } from '../src/body/span.ts';
+import {
+  evaluateCell,
+  FLOOR_CELL_ERROR,
+  integrateCell,
+  required,
+  sampledPath,
+  validateNumbers,
+} from '../src/body/span.ts';
+
+it('reports every nested nonfinite number after a successful validation of the same object', () => {
+  const input = { state: { cells: [{ coefficients: [1, 2, 3] }], next: 12 } };
+  expect(validateNumbers(input)).toEqual([]);
+  required(input.state.cells[0]).coefficients[1] = Number.NaN;
+  input.state.next = Infinity;
+  expect(validateNumbers(input, 'body').map((issue) => issue.path)).toEqual([
+    'body.state.cells.0.coefficients.1',
+    'body.state.next',
+  ]);
+});
 
 it('preserves a coupled cell, its error estimate and next width exactly', () => {
   const cell = integrateCell(7000, [0.73, 0.24], 8192, (t, y) => [
@@ -35,12 +53,63 @@ it('preserves a coupled cell, its error estimate and next width exactly', () => 
   });
 });
 
+it('checks midpoint residuals on the represented clocks and charges all attempted fits', () => {
+  for (const [from, width] of [
+    [5, 137],
+    [2 ** 52, 111],
+  ] as const) {
+    const linear = (at: number) => (at - from) / width;
+    let fits = 0,
+      reads = 0;
+    const path = sampledPath(
+      from,
+      from + width,
+      (at) => {
+        reads++;
+        return linear(at);
+      },
+      0,
+      undefined,
+      undefined,
+      1e-12,
+      () => fits++,
+    );
+    expect(fits).toBe(2 * path.length - 1);
+    expect(reads).toBe(9 * fits);
+    if (from === 2 ** 52) expect(path.length).toBeGreaterThan(1);
+    for (const segment of path) {
+      if (segment.kind !== 'quartic') throw new Error('Expected a fitted cell');
+      let error = 0;
+      for (const x of [0.125, 0.375, 0.625, 0.875]) {
+        const at = segment.from + x * (segment.to - segment.from);
+        error = Math.max(error, Math.abs(linear(at) - evaluateCell(segment.cell, at)));
+      }
+      expect(segment.cell.estimatedError).toBe(error);
+    }
+  }
+});
+
 // A rate that starts to climb `part` of the way into millisecond 5000, as a need does where it crosses a threshold.
 const climbing = (slope: number, part: number) => (t: number) => [
   slope * Math.max(0, (t - 5000 - part) / 60000),
 ];
 const climbed = (slope: number, part: number, t: number) =>
   (slope / 2) * Math.max(0, (t - 5000 - part) / 60000) ** 2;
+
+it('the scalar hazard path preserves every stage, including rejected trials and the millisecond floor', () => {
+  for (const rate of [
+    () => 0,
+    (t: number) => 1e-4 * Math.exp(t / 60000),
+    (t: number) => 1e-15 * Math.max(0, t - 5000.4) ** 2,
+    (t: number) => required(climbing(150, 0.5)(t)[0]),
+  ]) {
+    const initial = [0.001];
+    const coupled = integrateCell(5000, initial, 4096, (t) => [rate(t)], 1e-12, [1], [0]);
+    const independent = integrateCell(5000, initial, 4096, { rate }, 1e-12, [1], [0]);
+    expect(independent).toStrictEqual(coupled);
+  }
+  expect(() => integrateCell(0, [1, 2], 5000, { rate: () => 0 })).toThrow('one integral');
+});
 
 it.each([0.02, 0.1, 0.25, 0.37, 0.5, 0.77, 0.95])(
   'keeps a kink %s into a millisecond in one floor cell that states its error',
@@ -73,4 +142,21 @@ it('still refuses a floor cell above the bound: a steeper kink, or a jump of the
   expect(() => integrateCell(5000, [0], 4096, (t) => [t > 5000.5 ? 0.01 : 0])).toThrow(
     'numerical cell unresolved',
   );
+});
+
+it('keeps a tiny onset nondecreasing at the one-millisecond floor', () => {
+  const opening = 9000;
+  const input = (t: number) => [1e-15 * Math.max(0, t - opening - 0.4) ** 2];
+  const solved = integrateCell(opening, [0], 1, input, 1e-12, [1], [0]);
+  const end = required(solved.values[0]);
+  expect(end).toBeGreaterThan(0);
+  const cell = required(solved.cells[0]);
+  let last = 0;
+  for (let i = 1; i <= 16; i++) {
+    const value = evaluateCell(cell, opening + i / 16);
+    expect(value).toBeGreaterThanOrEqual(last);
+    last = value;
+  }
+  expect(last).toBe(end);
+  expect(() => integrateCell(opening, [0], 1, () => [-1e-15], 1e-12, [1], [0])).toThrow('nonmonotone hazard');
 });

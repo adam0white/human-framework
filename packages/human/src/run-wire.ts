@@ -39,7 +39,7 @@ export function runWire(run: Run, requestJson: string): string {
 
 // JSON.parse has already checked syntax. Track keys per object, decoding escapes
 // so that, for example, "version" and "\u0076ersion" count as the same key.
-function hasDuplicateKeys(json: string): boolean {
+export function hasDuplicateKeys(json: string): boolean {
   const stack: (Set<string> | null)[] = [];
   for (let i = 0; i < json.length; i++) {
     const char = json[i];

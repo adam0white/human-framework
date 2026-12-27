@@ -3,28 +3,12 @@
   "ignoreExportsUsedInFile": true,
   // Archived v0 is provenance, not a maintained workspace (AGENTS.md).
   "ignore": ["archive/**"],
-  // playwright: loaded from PLAYWRIGHT_MODULE or the installed package by browser CLIs.
-  // wrangler: run by `npm run deploy -- --wrangler` (scripts/deploy.ts), the rollback upload path.
-  "ignoreDependencies": ["playwright", "wrangler"],
   // hyperfine is an optional Homebrew benchmark tool, also installed explicitly in bench.yml.
   "ignoreBinaries": ["hyperfine"],
-  // These framework modules export helpers that only the game lab imported, by relative path, until the lab moved to
-  // adam0white/games on 2026-12-15. Removing or publishing them is a framework change for its own review; until
-  // then their unused exports are not a cleanup error.
-  "ignoreIssues": {
-    "packages/human/src/agenda/fitr.ts": ["exports"],
-    "packages/human/src/agenda/prayer.ts": ["exports"],
-    "packages/human/src/conscience/catalog.ts": ["exports"],
-    "packages/human/src/core/math.ts": ["exports"],
-    "packages/human/src/run-schema-data.ts": ["exports"],
-    "packages/human/src/run-schema.ts": ["types"],
-    "packages/human/src/social/impressions.ts": ["exports"],
-    "packages/human/src/social/social.ts": ["exports"]
-  },
   "workspaces": {
     ".": {
       "entry": [
-        "scripts/{api-doc,bench-g7,bench-journal,bench-run,continue-old-engine,deploy,lane,lockfile-sync,pack-smoke,release,site-smoke,suite-lock}.ts",
+        "scripts/{api-doc,bench-calendar,bench-checkpoint,bench-decisions,bench-population,check-runtime,bench-compare,bench-frontier,bench-pair,bench-g7,bench-journal,bench-residents,bench-run,bench-timing,continue-old-engine,deploy,lane,lockfile-sync,pack-smoke,release,site-smoke,suite-lock}.ts",
         "scripts/**/*.test.ts",
         // Read by `vite build` and `cf deploy` at the root (scripts/deploy.ts), not imported by source.
         "cloudflare.config.ts"
@@ -39,7 +23,7 @@
     },
     "packages/human": {
       // This is a published library. Root exports are supported even without in-repo consumers.
-      "entry": ["src/index.ts", "examples/**/*.ts", "test/**/*.test.ts", "vitest.source.ts"],
+      "entry": ["src/index.ts", "src/authoring.ts", "src/host.ts", "examples/**/*.ts", "test/**/*.test.ts"],
       "project": ["src/**/*.ts", "test/**/*.ts", "examples/**/*.ts", "*.ts"]
     }
   }

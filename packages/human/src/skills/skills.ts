@@ -78,7 +78,7 @@ export const skillsOwner: import('../run-schema.ts').SkillsOwner = {
     const state = cloneData(previous) as Record<string, import('../run-schema.ts').Skill>;
     const d = context.effective.builtins.SKILL_DEFAULTS;
     const witness = input.kind === 'witness';
-    const skill = witness ? input.data.skill : input.activity.offer.demands.skill?.id;
+    const skill = input.kind === 'practice' ? input.activity.offer.demands.skill?.id : input.data.skill;
     if (skill !== undefined) {
       const existing = state[skill];
       const prior = existing?.practicedMs ?? 0;
@@ -94,11 +94,17 @@ export const skillsOwner: import('../run-schema.ts').SkillsOwner = {
             ),
           )
         : d.base;
-      const rawDuration = witness ? input.data.durationMs : input.outcome.end - input.outcome.start;
+      const rawDuration =
+        input.kind === 'practice' ? input.outcome.end - input.outcome.start : input.data.durationMs;
       if (!Number.isSafeInteger(rawDuration) || rawDuration < 0)
         throw new RangeError('Invalid learning duration');
       const minutes = rawDuration / 60000;
-      const domain = witness ? input.data.domain : (input.activity.offer.demands.skill?.domain ?? 'general');
+      const domain = witness
+        ? input.data.domain
+        : input.kind === 'recorded-practice'
+          ? context.skills.find((definition) => definition.id === skill)?.domain
+          : (input.activity.offer.demands.skill?.domain ?? 'general');
+      if (domain === undefined) throw new RangeError('Unknown practice skill');
       const learning =
         Math.max(0, learningMultiplier(context.ageYears, domain)) * (context.aptitude[skill] ?? 1);
       const hours = prior / 3600000;
@@ -113,15 +119,20 @@ export const skillsOwner: import('../run-schema.ts').SkillsOwner = {
         if (ceiling > before && minutes > 0)
           after = clamp01(before + (ceiling - before) * (1 - dexp(-learning * d.observeRate * exposure)));
       } else {
-        const demand = input.activity.offer.demands.skill;
-        const gap = (demand?.difficulty ?? before) - before;
+        const routine = input.kind === 'recorded-practice';
+        const difficulty = routine ? input.data.difficulty : input.activity.offer.demands.skill?.difficulty;
+        const gap = (difficulty ?? before) - before;
         const z = (gap - d.challengeOptimum) / d.challengeWidth;
         const challenge = d.challengeFloor + (1 - d.challengeFloor) * dexp(-0.5 * z * z);
         let k =
-          learning * challenge * (input.outcome.status === 'completed' ? 1 : d.failureLearning) * exposure;
-        const practice = input.outcome.actual.practice;
-        if (practice?.quality !== undefined) {
-          const q = clamp01(practice.quality);
+          learning *
+          challenge *
+          (routine || input.outcome.status === 'completed' ? 1 : d.failureLearning) *
+          exposure;
+        const practice = routine ? undefined : input.outcome.actual.practice;
+        const quality = routine ? input.data.quality : practice?.quality;
+        if (quality !== undefined) {
+          const q = clamp01(quality);
           k *=
             q <= 0.5
               ? d.qualityLow + (1 - d.qualityLow) * (q / 0.5)

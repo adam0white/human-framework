@@ -28,6 +28,8 @@ The sources keep apart (a) **blame**: is the person sinful for not praying or fa
 | Same: sane at any point in Ramadan means the fasts are owed, though not sinful | Hanafi fatwa site; classical cited via | [islamqa seekersguidance-hanafi 167240](https://islamqa.org/hanafi/seekersguidance-hanafi/167240/should-a-person-who-lost-sanity-make-fasts/) (Tabraze Azam), raw | "if you were sane ('aqil) at any point during the month, you would be obligated to make the fasts up, even if (a) you weren't necessarily responsible for fasting at the time, and (b) you weren't sinful." Cites Radd al-Muhtar 2.82; Maraqi al-Falah with Tahtawi 2.290/344; Tuhfat al-Muluk 175. Notes "another position" for recurring instability, not named. |
 | 'Atah (ma'tuh, impaired reason): generally treated like a discerning child, not obliged in worship; some jurists hold him obliged | Contemporary (TDV) | [TDV, "Ateh"](https://islamansiklopedisi.org.tr/ateh) | Summarising tool: "ma'tûh yine mümeyyiz küçük hükmündedir, yani bunlarla mükellef değildir". Qada not addressed. |
 
+<a id="loss-of-consciousness"></a>
+
 ## 2. Unconsciousness (ighma)
 
 | Claim | Tier | Source | Wording / notes |
@@ -54,6 +56,8 @@ The sources keep apart (a) **blame**: is the person sinful for not praying or fa
 | Diyanet: the drunk remains obliged to worship; a prayer prayed drunk is invalid; if aware enough to know what one says and does, one must pray | Contemporary (Diyanet) | [Kurul: sarhoşken namaz kılınabilir mi](https://kurul.diyanet.gov.tr/tr/fetva/sarhosken-namaz-kilinabilir-mi/0193c42d-5219-75d5-7539-f02ad0eeabd8) (12.07.2017), raw | "ibadetleri yerine getirmekle mükelleftir. Fakat sarhoşluk, kişinin bilincini etkilediği için bu hâlde iken kılınan namaz geçerli olmaz." Qada not stated in words. |
 | Intoxication severe enough (swaying, talking irrationally) breaks wudu | Hanafi fatwa site; classical cited via | [islamqa qibla-hanafi 35340](https://islamqa.org/hanafi/qibla-hanafi/35340/praying-in-a-state-of-intoxication/) | Summarising tool; cites Hashiyat Ibn Abidin 1:97. |
 | Medicine or general anaesthesia: missed prayers and fasts made up; anaesthesia breaks the fast | **Unsourced** (search snippets only) | — | Medicine is not among TDV's listed permitted means. Not established. |
+
+<a id="sleep"></a>
 
 ## 4. Sleep and forgetfulness
 

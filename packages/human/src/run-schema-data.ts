@@ -1,3 +1,9 @@
+import {
+  contingentMaterial,
+  experienceInput,
+  experiencePayload,
+  experienceState,
+} from './experience/shapes.ts';
 /** SCOPE: generated closed structural data validators from run-schema.ts.
  * Generated through C0, then edited by hand with run-schema.ts for 4.0; keep the two in step. No actor
  * handler dispatch. Runtime semantic/owner validation is separate.
@@ -421,6 +427,22 @@ export const DATA_SHAPES: Readonly<Record<string, DataShape>> = {
   PortableRetainedState: {
     kind: 'object',
     fields: {
+      experience: { optional: true, shape: experienceState },
+      skills: {
+        optional: true,
+        shape: {
+          kind: 'array',
+          element: {
+            kind: 'object',
+            fields: {
+              id: { optional: false, shape: { kind: 'scalar', name: 'Id' } },
+              domain: { optional: false, shape: { kind: 'ref', name: 'LearningDomain' } },
+              learned: { optional: true, shape: { kind: 'ref', name: 'Skill' } },
+              aptitude: { optional: true, shape: { kind: 'number' } },
+            },
+          },
+        },
+      },
       sex: {
         optional: false,
         shape: {
@@ -502,6 +524,7 @@ export const DATA_SHAPES: Readonly<Record<string, DataShape>> = {
                           { kind: 'literal', value: 'source' },
                           { kind: 'literal', value: 'norm' },
                           { kind: 'literal', value: 'proposition' },
+                          { kind: 'literal', value: 'skill' },
                         ],
                       },
                     },
@@ -909,6 +932,8 @@ export const DATA_SHAPES: Readonly<Record<string, DataShape>> = {
         },
       },
       material: { optional: true, shape: { kind: 'number' } },
+      contingent: { optional: true, shape: contingentMaterial },
+      forgonePerHour: { optional: true, shape: { kind: 'scalar', name: 'HourlyCost' } },
       risk: {
         optional: true,
         shape: {
@@ -946,6 +971,8 @@ export const DATA_SHAPES: Readonly<Record<string, DataShape>> = {
   Commitment: {
     kind: 'object',
     fields: {
+      coveredBy: { optional: true, shape: { kind: 'scalar', name: 'PersonId' } },
+      sharedDutyId: { optional: true, shape: { kind: 'scalar', name: 'Id' } },
       id: { optional: false, shape: { kind: 'string' } },
       kind: {
         optional: false,
@@ -982,6 +1009,7 @@ export const DATA_SHAPES: Readonly<Record<string, DataShape>> = {
         },
       },
       recurEveryMs: { optional: true, shape: { kind: 'scalar', name: 'DurationMs' } },
+      reviewLabel: { optional: true, shape: { kind: 'string' } },
       label: { optional: true, shape: { kind: 'string' } },
       violatedBy: { optional: true, shape: { kind: 'array', element: { kind: 'string' } } },
       firm: { optional: true, shape: { kind: 'literal', value: true } },
@@ -1027,6 +1055,7 @@ export const DATA_SHAPES: Readonly<Record<string, DataShape>> = {
   CommitmentData: {
     kind: 'object',
     fields: {
+      sharedDutyId: { optional: true, shape: { kind: 'scalar', name: 'Id' } },
       id: { optional: false, shape: { kind: 'string' } },
       kind: {
         optional: false,
@@ -1051,6 +1080,7 @@ export const DATA_SHAPES: Readonly<Record<string, DataShape>> = {
       normId: { optional: true, shape: { kind: 'string' } },
       importance: { optional: false, shape: { kind: 'scalar', name: 'Unit' } },
       recurEveryMs: { optional: true, shape: { kind: 'scalar', name: 'DurationMs' } },
+      reviewLabel: { optional: true, shape: { kind: 'string' } },
       label: { optional: true, shape: { kind: 'string' } },
       violatedBy: { optional: true, shape: { kind: 'array', element: { kind: 'string' } } },
       firm: { optional: true, shape: { kind: 'literal', value: true } },
@@ -1072,9 +1102,38 @@ export const DATA_SHAPES: Readonly<Record<string, DataShape>> = {
       recurUntil: { optional: true, shape: { kind: 'scalar', name: 'Time' } },
     },
   },
+  ContactWindow: {
+    kind: 'object',
+    fields: {
+      from: { optional: false, shape: { kind: 'scalar', name: 'Time' } },
+      until: { optional: false, shape: { kind: 'scalar', name: 'Time' } },
+      evidenceId: { optional: false, shape: { kind: 'scalar', name: 'Id' } },
+    },
+  },
   Offer: {
     kind: 'object',
     fields: {
+      contact: { optional: true, shape: { kind: 'ref', name: 'ContactWindow' } },
+      investigation: {
+        optional: true,
+        shape: {
+          kind: 'object',
+          fields: {
+            prop: { optional: false, shape: { kind: 'scalar', name: 'Id' } },
+            importance: { optional: false, shape: { kind: 'scalar', name: 'Unit' } },
+          },
+        },
+      },
+      requiresCredential: {
+        optional: true,
+        shape: {
+          kind: 'object',
+          fields: {
+            skill: { optional: false, shape: { kind: 'scalar', name: 'Id' } },
+            issuer: { optional: false, shape: { kind: 'scalar', name: 'Id' } },
+          },
+        },
+      },
       id: { optional: false, shape: { kind: 'scalar', name: 'Id' } },
       actionId: { optional: false, shape: { kind: 'scalar', name: 'Id' } },
       label: { optional: false, shape: { kind: 'string' } },
@@ -1180,6 +1239,7 @@ export const DATA_SHAPES: Readonly<Record<string, DataShape>> = {
   PerceptData: {
     kind: 'object',
     fields: {
+      investigated: { optional: true, shape: { kind: 'scalar', name: 'Id' } },
       id: { optional: false, shape: { kind: 'scalar', name: 'Id' } },
       occurredAt: { optional: false, shape: { kind: 'scalar', name: 'Time' } },
       channel: {
@@ -1207,11 +1267,23 @@ export const DATA_SHAPES: Readonly<Record<string, DataShape>> = {
       near: { optional: true, shape: { kind: 'boolean' } },
       claims: { optional: false, shape: { kind: 'array', element: { kind: 'ref', name: 'PerceptClaim' } } },
       norms: { optional: false, shape: { kind: 'array', element: { kind: 'ref', name: 'NormTag' } } },
+      deedId: { optional: true, shape: { kind: 'scalar', name: 'Id' } },
+      threatOutcome: {
+        optional: true,
+        shape: {
+          kind: 'object',
+          fields: {
+            deedId: { optional: false, shape: { kind: 'scalar', name: 'Id' } },
+            safe: { optional: false, shape: { kind: 'boolean' } },
+          },
+        },
+      },
       threat: {
         optional: true,
         shape: {
           kind: 'object',
           fields: {
+            cue: { optional: true, shape: { kind: 'scalar', name: 'Id' } },
             severity: { optional: false, shape: { kind: 'scalar', name: 'Unit' } },
             chance: { optional: true, shape: { kind: 'scalar', name: 'Unit' } },
             sourceId: { optional: true, shape: { kind: 'scalar', name: 'Id' } },
@@ -1231,6 +1303,28 @@ export const DATA_SHAPES: Readonly<Record<string, DataShape>> = {
               affordanceId: { optional: true, shape: { kind: 'scalar', name: 'Id' } },
               strength: { optional: true, shape: { kind: 'scalar', name: 'Unit' } },
             },
+          },
+        },
+      },
+      signal: {
+        optional: true,
+        shape: {
+          kind: 'object',
+          fields: {
+            clarity: { optional: false, shape: { kind: 'scalar', name: 'Unit' } },
+            minimum: { optional: false, shape: { kind: 'scalar', name: 'Unit' } },
+            language: { optional: true, shape: { kind: 'scalar', name: 'Id' } },
+          },
+        },
+      },
+      witnessedAlive: { optional: true, shape: { kind: 'boolean' } },
+      modelsPractice: {
+        optional: true,
+        shape: {
+          kind: 'object',
+          fields: {
+            action: { optional: false, shape: { kind: 'scalar', name: 'Id' } },
+            endorsement: { optional: false, shape: { kind: 'scalar', name: 'Signed' } },
           },
         },
       },
@@ -2076,6 +2170,16 @@ export const DATA_SHAPES: Readonly<Record<string, DataShape>> = {
       roles: { optional: false, shape: { kind: 'array', element: { kind: 'string' } } },
       ledger: { optional: false, shape: { kind: 'number' } },
       lastInteraction: { optional: false, shape: { kind: 'scalar', name: 'Time' } },
+      deathReport: {
+        optional: true,
+        shape: {
+          kind: 'object',
+          fields: {
+            reporter: { optional: false, shape: { kind: 'scalar', name: 'Id' } },
+            evidenceId: { optional: false, shape: { kind: 'scalar', name: 'Id' } },
+          },
+        },
+      },
       deceasedAt: { optional: true, shape: { kind: 'scalar', name: 'Time' } },
       groups: { optional: true, shape: { kind: 'array', element: { kind: 'string' } } },
     },
@@ -3669,6 +3773,7 @@ export const DATA_SHAPES: Readonly<Record<string, DataShape>> = {
     fields: {
       id: { optional: false, shape: { kind: 'string' } },
       kind: { optional: false, shape: { kind: 'string' } },
+      reviewLabel: { optional: true, shape: { kind: 'string' } },
       label: { optional: true, shape: { kind: 'string' } },
       action: { optional: true, shape: { kind: 'string' } },
       toId: { optional: true, shape: { kind: 'ref', name: 'EntityId' } },
@@ -3746,6 +3851,7 @@ export const DATA_SHAPES: Readonly<Record<string, DataShape>> = {
   DayRecord: {
     kind: 'object',
     fields: {
+      routine: { optional: true, shape: { kind: 'literal', value: true } },
       day: { optional: false, shape: { kind: 'number' } },
       kept: {
         optional: false,
@@ -4012,6 +4118,8 @@ export const DATA_SHAPES: Readonly<Record<string, DataShape>> = {
   PromptingRecord: {
     kind: 'object',
     fields: {
+      reading: { optional: true, shape: { kind: 'ref', name: 'PromptingReading' } },
+      reviewedAt: { optional: true, shape: { kind: 'scalar', name: 'Time' } },
       at: { optional: false, shape: { kind: 'scalar', name: 'Time' } },
       action: { optional: false, shape: { kind: 'string' } },
       affordanceId: { optional: false, shape: { kind: 'string' } },
@@ -5122,6 +5230,7 @@ export const DATA_SHAPES: Readonly<Record<string, DataShape>> = {
   FamilyContactReceipt: {
     kind: 'object',
     fields: {
+      discussedPrompts: { optional: true, shape: { kind: 'boolean' } },
       person: { optional: false, shape: { kind: 'scalar', name: 'PersonId' } },
       caregiver: { optional: false, shape: { kind: 'scalar', name: 'PersonId' } },
       evidenceId: { optional: false, shape: { kind: 'scalar', name: 'Id' } },
@@ -5269,6 +5378,25 @@ export const DATA_SHAPES: Readonly<Record<string, DataShape>> = {
   Guardian: {
     kind: 'union',
     options: [
+      {
+        kind: 'object',
+        fields: {
+          kind: { optional: false, shape: { kind: 'literal', value: 'substitute' } },
+          id: { optional: false, shape: { kind: 'scalar', name: 'Id' } },
+          recognition: { optional: false, shape: { kind: 'ref', name: 'EvidenceRef' } },
+          stance: {
+            optional: false,
+            shape: {
+              kind: 'union',
+              options: [
+                { kind: 'literal', value: 'consented' },
+                { kind: 'literal', value: 'refused' },
+              ],
+            },
+          },
+          basis: { optional: false, shape: { kind: 'ref', name: 'EvidenceRef' } },
+        },
+      },
       {
         kind: 'object',
         fields: {
@@ -5629,6 +5757,7 @@ export const DATA_SHAPES: Readonly<Record<string, DataShape>> = {
           },
         },
       },
+      'experience.received': { optional: false, shape: experiencePayload },
       'ambient.received': {
         optional: false,
         shape: {
@@ -5805,6 +5934,7 @@ export const DATA_SHAPES: Readonly<Record<string, DataShape>> = {
             listener: { optional: false, shape: { kind: 'scalar', name: 'PersonId' } },
             topicIds: { optional: false, shape: { kind: 'array', element: { kind: 'scalar', name: 'Id' } } },
             maxClaims: { optional: false, shape: { kind: 'number' } },
+            contact: { optional: true, shape: { kind: 'ref', name: 'ContactWindow' } },
             confidentMin: { optional: true, shape: { kind: 'scalar', name: 'Unit' } },
             temptations: {
               optional: false,
@@ -5831,6 +5961,7 @@ export const DATA_SHAPES: Readonly<Record<string, DataShape>> = {
           fields: {
             teller: { optional: false, shape: { kind: 'scalar', name: 'PersonId' } },
             listener: { optional: false, shape: { kind: 'scalar', name: 'PersonId' } },
+            contact: { optional: true, shape: { kind: 'ref', name: 'ContactWindow' } },
             gistIds: { optional: true, shape: { kind: 'array', element: { kind: 'scalar', name: 'Id' } } },
             placeIds: { optional: true, shape: { kind: 'array', element: { kind: 'scalar', name: 'Id' } } },
             limit: { optional: true, shape: { kind: 'number' } },
@@ -6354,6 +6485,7 @@ export const DATA_SHAPES: Readonly<Record<string, DataShape>> = {
   Input: {
     kind: 'union',
     options: [
+      experienceInput,
       {
         kind: 'object',
         fields: {
@@ -6765,6 +6897,7 @@ export const DATA_SHAPES: Readonly<Record<string, DataShape>> = {
                   shape: { kind: 'array', element: { kind: 'scalar', name: 'Id' } },
                 },
                 maxClaims: { optional: false, shape: { kind: 'number' } },
+                contact: { optional: true, shape: { kind: 'ref', name: 'ContactWindow' } },
                 confidentMin: { optional: true, shape: { kind: 'scalar', name: 'Unit' } },
                 temptations: {
                   optional: false,
@@ -6800,6 +6933,7 @@ export const DATA_SHAPES: Readonly<Record<string, DataShape>> = {
               fields: {
                 teller: { optional: false, shape: { kind: 'scalar', name: 'PersonId' } },
                 listener: { optional: false, shape: { kind: 'scalar', name: 'PersonId' } },
+                contact: { optional: true, shape: { kind: 'ref', name: 'ContactWindow' } },
                 gistIds: {
                   optional: true,
                   shape: { kind: 'array', element: { kind: 'scalar', name: 'Id' } },
@@ -7455,11 +7589,45 @@ export const DATA_SHAPES: Readonly<Record<string, DataShape>> = {
       },
     ],
   },
+  TimePassage: {
+    kind: 'object',
+    fields: {
+      days: { optional: false, shape: { kind: 'number' } },
+      people: {
+        optional: false,
+        shape: {
+          kind: 'array',
+          element: {
+            kind: 'object',
+            fields: {
+              person: { optional: false, shape: { kind: 'scalar', name: 'PersonId' } },
+              workMs: { optional: false, shape: { kind: 'scalar', name: 'DurationMs' } },
+              effort: { optional: false, shape: { kind: 'scalar', name: 'Unit' } },
+              sleepMs: { optional: false, shape: { kind: 'scalar', name: 'DurationMs' } },
+              practice: {
+                optional: true,
+                shape: {
+                  kind: 'object',
+                  fields: {
+                    skill: { optional: false, shape: { kind: 'scalar', name: 'Id' } },
+                    durationMs: { optional: false, shape: { kind: 'scalar', name: 'DurationMs' } },
+                    difficulty: { optional: false, shape: { kind: 'scalar', name: 'Unit' } },
+                    quality: { optional: false, shape: { kind: 'scalar', name: 'Unit' } },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  },
   StepBatch: {
     kind: 'object',
     fields: {
       until: { optional: false, shape: { kind: 'scalar', name: 'Time' } },
       fidelity: { optional: true, shape: { kind: 'ref', name: 'Fidelity' } },
+      passage: { optional: true, shape: { kind: 'ref', name: 'TimePassage' } },
       inputs: { optional: false, shape: { kind: 'array', element: { kind: 'ref', name: 'Input' } } },
     },
   },
@@ -7763,6 +7931,11 @@ export const DATA_SHAPES: Readonly<Record<string, DataShape>> = {
             kind: 'union',
             options: [
               { kind: 'literal', value: 'current' },
+              { kind: 'literal', value: 'experience' },
+              { kind: 'literal', value: 'community' },
+              { kind: 'literal', value: 'qalb' },
+              { kind: 'literal', value: 'lifeStory' },
+              { kind: 'literal', value: 'imagination' },
               { kind: 'literal', value: 'control' },
               { kind: 'literal', value: 'summary' },
               { kind: 'literal', value: 'skills' },
@@ -7947,6 +8120,8 @@ export const DATA_SHAPES: Readonly<Record<string, DataShape>> = {
       negative: { optional: false, shape: { kind: 'array', element: { kind: 'string' } } },
       regulationExempt: { optional: false, shape: { kind: 'array', element: { kind: 'string' } } },
       regulationShortening: { optional: false, shape: { kind: 'number' } },
+      reframeGain: { optional: false, shape: { kind: 'number' } },
+      appreciateGain: { optional: false, shape: { kind: 'number' } },
       gainBase: { optional: false, shape: { kind: 'number' } },
       gainSlope: { optional: false, shape: { kind: 'number' } },
       fearGainBase: { optional: false, shape: { kind: 'number' } },
@@ -9131,6 +9306,7 @@ export const DATA_SHAPES: Readonly<Record<string, DataShape>> = {
     kind: 'object',
     fields: {
       maxRelationships: { optional: false, shape: { kind: 'number' } },
+      continuingBonds: { optional: false, shape: { kind: 'number' } },
       defaultTrust: { optional: false, shape: { kind: 'number' } },
       familyRoles: { optional: false, shape: { kind: 'array', element: { kind: 'string' } } },
       roleBaselines: {
@@ -9705,6 +9881,7 @@ export const DATA_SHAPES: Readonly<Record<string, DataShape>> = {
   SuggestionResolution: {
     kind: 'object',
     fields: {
+      commitmentLabel: { optional: true, shape: { kind: 'string' } },
       assentCost: {
         optional: true,
         shape: {
@@ -9956,6 +10133,17 @@ export const DATA_SHAPES: Readonly<Record<string, DataShape>> = {
     kind: 'union',
     options: [
       { kind: 'literal', value: 'habit' },
+      { kind: 'literal', value: 'evidence:inquiry' },
+      { kind: 'literal', value: 'evidence:contingent' },
+      { kind: 'literal', value: 'experience:recollection' },
+      { kind: 'literal', value: 'experience:purpose' },
+      { kind: 'literal', value: 'experience:load' },
+      { kind: 'literal', value: 'experience:recovery' },
+      { kind: 'literal', value: 'experience:skill' },
+      { kind: 'literal', value: 'experience:caution' },
+      { kind: 'literal', value: 'experience:precedent' },
+      { kind: 'literal', value: 'experience:resolve' },
+      { kind: 'literal', value: 'experience:rapport' },
       { kind: 'literal', value: 'effort' },
       { kind: 'literal', value: 'risk' },
       { kind: 'literal', value: 'expectation' },
@@ -10802,6 +10990,7 @@ export const DATA_SHAPES: Readonly<Record<string, DataShape>> = {
       until: { optional: false, shape: { kind: 'scalar', name: 'Time' } },
       inputs: { optional: false, shape: { kind: 'array', element: { kind: 'ref', name: 'Input' } } },
       fidelity: { optional: false, shape: { kind: 'ref', name: 'Fidelity' } },
+      passage: { optional: true, shape: { kind: 'ref', name: 'TimePassage' } },
       reachedAt: { optional: false, shape: { kind: 'scalar', name: 'Time' } },
       cursor: { optional: false, shape: { kind: 'ref', name: 'SchedulerCursor' } },
       boundary: {
@@ -11023,6 +11212,44 @@ export const DATA_SHAPES: Readonly<Record<string, DataShape>> = {
   SocialState: {
     kind: 'object',
     fields: {
+      deeds: {
+        optional: true,
+        shape: {
+          kind: 'array',
+          element: {
+            kind: 'object',
+            fields: {
+              id: { optional: false, shape: { kind: 'scalar', name: 'Id' } },
+              at: { optional: false, shape: { kind: 'scalar', name: 'Time' } },
+              receivedAt: { optional: false, shape: { kind: 'scalar', name: 'Time' } },
+              kind: { optional: false, shape: { kind: 'scalar', name: 'Id' } },
+              actor: { optional: true, shape: { kind: 'scalar', name: 'Id' } },
+              target: { optional: true, shape: { kind: 'scalar', name: 'Id' } },
+              threat: {
+                optional: true,
+                shape: {
+                  kind: 'object',
+                  fields: {
+                    cue: { optional: false, shape: { kind: 'scalar', name: 'Id' } },
+                    source: { optional: true, shape: { kind: 'scalar', name: 'Id' } },
+                    about: { optional: false, shape: { kind: 'scalar', name: 'Id' } },
+                    outcome: {
+                      optional: true,
+                      shape: {
+                        kind: 'object',
+                        fields: {
+                          at: { optional: false, shape: { kind: 'scalar', name: 'Time' } },
+                          safe: { optional: false, shape: { kind: 'boolean' } },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
       relationships: {
         optional: false,
         shape: { kind: 'array', element: { kind: 'ref', name: 'Relationship' } },
@@ -11151,6 +11378,7 @@ export const DATA_SHAPES: Readonly<Record<string, DataShape>> = {
   ActorState: {
     kind: 'object',
     fields: {
+      experience: { optional: false, shape: experienceState },
       id: { optional: false, shape: { kind: 'scalar', name: 'PersonId' } },
       name: { optional: false, shape: { kind: 'string' } },
       now: { optional: false, shape: { kind: 'scalar', name: 'Time' } },
@@ -13091,6 +13319,7 @@ export const DATA_SHAPES: Readonly<Record<string, DataShape>> = {
   },
 };
 export const ROOT_SHAPES = {
+  Lexicon: { kind: 'ref', name: 'Lexicon' },
   PortableRetainedState: { kind: 'ref', name: 'PortableRetainedState' },
   RunSpec: { kind: 'ref', name: 'RunSpec' },
   RunTuning: { kind: 'ref', name: 'RunTuning' },
@@ -13105,4 +13334,3 @@ export const ROOT_SHAPES = {
   CalendarProjection: { kind: 'ref', name: 'CalendarProjection' },
   PortablePersonEnvelope: { kind: 'ref', name: 'PortablePersonEnvelope' },
 } as const;
-export const DATA_SCHEMA_SOURCE_SHA256 = '5ccc2e20c0cb082825cb64fd91c7cff7c57c2907e6c93713780f9d0508d27001';

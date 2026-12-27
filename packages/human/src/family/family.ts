@@ -193,7 +193,13 @@ const contactMath = (
         from,
         to,
         contactEvidenceIds: [...new Set(active.map((x) => x.evidenceId))].sort(),
-        caregivers: copy<T.UpbringingExposure['caregivers']>(caregivers),
+        caregivers: copy<T.UpbringingExposure['caregivers']>(
+          caregivers.map(({ sharedReading, ...other }) =>
+            sharedReading && active.some((c) => c.caregiver === other.id && c.discussedPrompts)
+              ? { ...other, sharedReading }
+              : other,
+          ),
+        ),
       });
     }
   }

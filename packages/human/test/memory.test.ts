@@ -1,6 +1,13 @@
 import { expect, it } from 'vitest';
 import { GIST_DEFAULTS, MEMORY_DEFAULTS, memoryOwner } from '../src/memory/memory.ts';
-import type { EffectiveParameters, MemoryContext, MemoryOwnedState, SpanContext } from '../src/run-schema.ts';
+import { indexMemoryReference, joinedReferences } from '../src/run-references.ts';
+import type {
+  EffectiveParameters,
+  MemoryContext,
+  MemoryOwnedState,
+  Reference,
+  SpanContext,
+} from '../src/run-schema.ts';
 
 const effective = { builtins: { MEMORY_DEFAULTS, GIST_DEFAULTS } } as EffectiveParameters;
 const ctx: MemoryContext = {
@@ -21,6 +28,93 @@ const empty = (): MemoryOwnedState => ({
   gists: [],
   nextEpisode: 0,
   nextGist: 0,
+});
+it('the bounded identity index and full journal reject the same counter rewinds and malformed IDs', () => {
+  const journal: Reference[] = [];
+  for (let n = 0; n <= 1000; n++) {
+    journal.push({ kind: 'episode', id: `e${n}` });
+    if (n % 100 === 0) journal.push({ kind: 'gist', id: `g${n / 100}` });
+  }
+  journal.reverse(); // The greatest numeric ordinal is neither last nor lexicographically greatest.
+  const index: Reference[] = [];
+  for (const ref of journal) indexMemoryReference(index, ref);
+  expect(index).toHaveLength(2);
+  const valid = (nextEpisode: number, nextGist: number, refs: readonly Reference[]) =>
+    memoryOwner.validate({ ...empty(), nextEpisode, nextGist }, refs).length === 0;
+  for (const pair of [
+    [1000, 11],
+    [1001, 10],
+    [1001, 11],
+  ] as const)
+    expect(valid(pair[0], pair[1], index)).toBe(valid(pair[0], pair[1], journal));
+  const added: Reference[] = [];
+  indexMemoryReference(added, { kind: 'episode', id: 'e1001' });
+  expect(valid(1001, 11, joinedReferences(index, added))).toBe(false);
+  expect(valid(1001, 11, index)).toBe(true);
+  for (const malformed of ['e01', 'e-1', 'g8', 'e9007199254740992']) {
+    const poisoned = [...index];
+    indexMemoryReference(poisoned, { kind: 'episode', id: malformed });
+    indexMemoryReference(poisoned, { kind: 'episode', id: 'e1002' });
+    expect(valid(1003, 11, poisoned)).toBe(false);
+  }
+});
+
+it('retains checked episodes across receipts, detaches recalls and rechecks changed records', () => {
+  const episode = {
+    at: 0,
+    kind: 'observation' as const,
+    valence: 0.7,
+    salience: 0.2,
+    summary: 'A promise.',
+    tags: ['promise'],
+  };
+  const note = { kind: 'episode' as const, episode, receiptId: 'note' };
+  const first = memoryOwner.receive(empty(), note, ctx).state;
+  const prior = first.episodes[0];
+  if (!prior) throw new Error('Missing episode');
+  expect(Object.isFrozen(prior.tags)).toBe(true);
+  episode.tags.push('new');
+  expect(prior.tags).toEqual(['promise']);
+  const next = memoryOwner.receive(first, note, ctx).state;
+  expect(next.episodes[0]).toBe(prior);
+  expect(next.episodes[1]?.tags).toEqual(['promise', 'new']);
+  const recall = memoryOwner.receive(next, { kind: 'recall', episodeIds: [prior.id] }, ctx).state;
+  expect(recall.episodes[0]?.salience).toBeGreaterThan(prior.salience);
+  expect(prior.salience).toBe(0.2);
+  expect(memoryOwner.validate(structuredClone(recall), [])).toEqual([]);
+  expect(() =>
+    memoryOwner.receive(first, { ...note, episode: { ...episode, salience: NaN } }, ctx),
+  ).toThrow();
+  expect(() =>
+    memoryOwner.receive(first, note, { ...ctx, allocations: [{ kind: 'episode', id: 'e1' }] }),
+  ).toThrow();
+});
+
+it('checks a full detached copy after every retention eviction and gist update', () => {
+  let state = empty();
+  for (let i = 0; i < MEMORY_DEFAULTS.maxEpisodes + 5; i++) {
+    const note = {
+      kind: 'episode' as const,
+      receiptId: `receipt-${i}`,
+      episode: {
+        at: i,
+        kind: 'observation' as const,
+        valence: -0.9,
+        salience: 0.4,
+        summary: 'One field was lost.',
+        tags: ['loss'],
+      },
+    };
+    const before = state;
+    state = memoryOwner.receive(before, note, { ...ctx, at: i }).state;
+    if (i >= MEMORY_DEFAULTS.maxEpisodes) {
+      const cold = memoryOwner.receive(structuredClone(before), note, { ...ctx, at: i }).state;
+      expect(state).toStrictEqual(cold);
+      expect(memoryOwner.validate(structuredClone(state), [])).toEqual([]);
+    }
+  }
+  expect(state.episodes).toHaveLength(MEMORY_DEFAULTS.maxEpisodes);
+  expect(state.gists.map((g) => g.count)).toEqual([5]);
 });
 it('rejects duplicate identities and rewound counters, including evicted allocated IDs', () => {
   const state = empty();

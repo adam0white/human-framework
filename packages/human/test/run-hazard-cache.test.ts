@@ -3,14 +3,21 @@
  * its own physical conditions, and the complete export replays exactly.
  */
 import { expect, it, vi } from 'vitest';
-import { advanceHazard, newHazard } from '../src/body/span.ts';
+import { advanceHazard, evaluateCell, newHazard, rebaseHazard } from '../src/body/span.ts';
 import { exportRun, replay, step } from '../src/index.ts';
+import { probePhysiology, reachedHazardsQuiet } from '../src/run-advance.ts';
+import { readKernel } from '../src/run-kernel.ts';
 import { OWNERS } from '../src/run-owners.ts';
 import { benchRun } from './run-bench-fixture.ts';
 import { accepted, sleepOffer } from './run-numerical-fixture.ts';
 
 it('reuses quiet actors when a pending action changes another actor at the same clock', () => {
-  const run = benchRun(2);
+  // Named emotions require an owner probe for both actors. With no active
+  // emotion the cheap zero-rate check can answer even after accepting sleep,
+  // so skipping the per-actor cache entirely would pass this control.
+  const run = benchRun(2, ({ state }) => {
+    state.affect.emotions = [{ id: 'joy', intensity: 0.1, cause: 'smile', since: 0, halfLifeMs: 5400000 }];
+  });
   const waiting = accepted(
     step(run, {
       until: 1,
@@ -36,6 +43,12 @@ it('reuses quiet actors when a pending action changes another actor at the same 
   const request = waiting.boundary.requests[0];
   if (request?.kind !== 'action' || request.stage !== 'start') throw new Error('Expected sleep start');
   const before = exportRun(run);
+  const { current: paused, parameters } = readKernel(run);
+  for (const c of paused.continuations) {
+    const actor = paused.people[c.person];
+    if (!actor) throw new Error('Expected a paused actor');
+    expect(reachedHazardsQuiet(actor, c, paused.at, parameters.effective)).toBe(false);
+  }
   const probe = vi.spyOn(OWNERS.body, 'advance');
   try {
     accepted(
@@ -86,4 +99,110 @@ it('reports a reached threshold at the current clock without integrating a futur
   });
   expect(reached.boundary).toEqual({ key: hazard.key, at: 0, operation: 'fire' });
   expect(evaluations).toBe(0);
+});
+
+it('keeps an elapsed onset through zero-time revalidation with zero instantaneous rate', () => {
+  const unarmed = newHazard({ kind: 'crisis', channelId: 'onset' }, 0, 'open', 'a'.repeat(64));
+  const cell = {
+    originMs: 0,
+    leftOffsetMinutes: 0,
+    rightOffsetMinutes: 8192 / 60000,
+    coefficients: [0, 0, 1e-9, 0, 0] as [number, number, number, number, number],
+    estimatedError: 0,
+  };
+  const hazard = { ...unarmed, activeIntegralCell: cell, acceptedIntegral: 1e-9, acceptedThroughMs: 8192 };
+  // At 0 the trial cell extends into the future. At 1 the integral is
+  // already positive even if a point sample no longer sees pressure.
+  expect(advanceHazard(hazard, 0, 0, () => 0).boundary).toBeNull();
+  const event = advanceHazard(hazard, 0, 8192, () => 0);
+  expect(event.boundary).toMatchObject({ at: 1, operation: 'allocate' });
+  expect(advanceHazard(event.hazard, 1, 1, () => 0).boundary).toEqual(event.boundary);
+  const closed = rebaseHazard(event.hazard, 1, 'closed', 'a'.repeat(64));
+  expect(advanceHazard(closed, 1, 1, () => 0).boundary).toBeNull();
+});
+
+it('checks the current integral and same-clock eligibility against the full owner probe', () => {
+  const run = benchRun(1);
+  accepted(step(run, { until: 1, inputs: [] }));
+  const { current, parameters } = readKernel(run);
+  const c = current.continuations[0],
+    actor = current.people['numerical-person'];
+  const h = c?.life.hazards[0];
+  if (!c || !actor || !h?.activeIntegralCell || !h.threshold) throw new Error('Expected an armed life cell');
+  const at = current.at;
+  const inspect = (state = actor, continuation = c) => {
+    const before = structuredClone([state, continuation]);
+    const quiet = reachedHazardsQuiet(state, continuation, at, parameters.effective);
+    const full = probePhysiology(
+      { ...current, people: { [state.id]: state }, continuations: [continuation] },
+      at,
+      current.cursor.fidelity,
+      parameters.effective,
+      parameters.hash,
+      { [state.id]: [] },
+      { [state.id]: [] },
+      OWNERS,
+    );
+    expect([state, continuation]).toStrictEqual(before);
+    return { quiet, hazard: full.boundaries.find((b) => b.kind === 'hazard')?.boundary };
+  };
+  const prefix = evaluateCell(h.activeIntegralCell, at),
+    threshold = h.threshold;
+  expect(prefix).toBeLessThan(h.acceptedIntegral);
+  const withThreshold = (exponentialBudget: number) => ({
+    ...c,
+    life: {
+      ...c.life,
+      hazards: [{ ...h, threshold: { ...threshold, exponentialBudget } }, ...c.life.hazards.slice(1)],
+    },
+  });
+  expect(inspect(actor, withThreshold((prefix + h.acceptedIntegral) / 2))).toEqual({
+    quiet: true,
+    hazard: undefined,
+  });
+  expect(inspect(actor, withThreshold(prefix))).toMatchObject({
+    quiet: false,
+    hazard: { at, operation: 'fire', key: h.key },
+  });
+  const elapsed = {
+    ...c.crisis.hazard,
+    activeIntegralCell: h.activeIntegralCell,
+    acceptedIntegral: h.acceptedIntegral,
+    acceptedThroughMs: h.acceptedThroughMs,
+  };
+  expect(inspect(actor, { ...c, crisis: { ...c.crisis, hazard: elapsed } })).toMatchObject({
+    quiet: false,
+    hazard: { at, operation: 'allocate', key: { kind: 'crisis' } },
+  });
+  const upset = { ...actor, affect: { ...actor.affect, mood: { ...actor.affect.mood, valence: -0.9 } } };
+  expect(inspect(upset)).toMatchObject({
+    quiet: false,
+    hazard: { at, operation: 'allocate', key: { kind: 'crisis' } },
+  });
+  const unarmed = { ...c, doze: { ...c.doze, hazard: { ...c.doze.hazard, threshold: null } } };
+  expect(inspect(actor, unarmed)).toMatchObject({
+    quiet: false,
+    hazard: { at, operation: 'allocate', key: { kind: 'doze' } },
+  });
+});
+
+it('refuses repeated shortening before commit and can retry the same batch', () => {
+  const run = benchRun(1);
+  accepted(step(run, { until: 1, inputs: [] }));
+  const before = exportRun(run);
+  const original = OWNERS.body.advance;
+  const probe = vi.spyOn(OWNERS.body, 'advance').mockImplementation((state, ctx) => {
+    const output = original(state, ctx);
+    return ctx.to - ctx.from > 1 ? { ...output, nextBoundary: ctx.to - 1 } : output;
+  });
+  const batch = { until: 1000, inputs: [] };
+  try {
+    expect(step(run, batch)).toMatchObject({ ok: false, error: { code: 'limit-exceeded' } });
+    expect(exportRun(run)).toStrictEqual(before);
+  } finally {
+    probe.mockRestore();
+  }
+  expect(accepted(step(run, batch)).at).toBe(batch.until);
+  const archive = exportRun(run);
+  expect(accepted(replay(archive)).fullHash).toBe(archive.hashes.full);
 });

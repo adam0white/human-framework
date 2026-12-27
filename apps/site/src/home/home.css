@@ -125,23 +125,6 @@ p {
   margin-top: 16px;
 }
 
-/* A person's voice: handwritten. */
-.answers {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 18px;
-  font: 600 1.45rem / 1.3 var(--hand);
-  margin: 16px 0 20px;
-}
-.answer-yes {
-  color: var(--moss);
-}
-.answer-later {
-  color: var(--sky);
-}
-.answer-no {
-  color: var(--rope);
-}
 .cta {
   display: inline-block;
   padding: 10px 18px;
@@ -227,8 +210,8 @@ p {
   font-size: 0.9rem;
 }
 .ranking-link,
-.ctas > a:not(.cta),
-.foot > a {
+.foot > a,
+.ctas > a:not(.cta) {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -319,14 +302,6 @@ p {
     column-gap: 28px;
   }
 }
-.answers-label {
-  margin: 16px 0 0;
-  color: var(--ink-soft);
-  font-size: 0.85rem;
-}
-.answers-label + .answers {
-  margin-top: 4px;
-}
 .ctas {
   display: flex;
   flex-wrap: wrap;
@@ -338,4 +313,114 @@ p {
   display: block;
   margin-block: 0.5rem;
   font-size: 0.9rem;
+}
+
+summary {
+  cursor: pointer;
+  color: var(--sky);
+  padding-block: 0.62rem;
+  min-height: 44px;
+}
+:is(summary, button, input):focus-visible {
+  outline: 2px solid var(--rope);
+  outline-offset: 3px;
+}
+.about {
+  padding-inline: 0.6rem;
+  font-size: 0.92rem;
+}
+.try {
+  margin-block: 1.45rem;
+  border-block: 1.5px solid color-mix(in srgb, var(--ink) 25%, transparent);
+  padding-block: 0.5rem;
+}
+.chooser,
+.switches,
+.question {
+  display: flex;
+  align-items: center;
+  gap: 0 1.4rem;
+}
+.chooser button {
+  font: 600 1.05rem / 1.4 var(--text);
+  color: var(--ink-soft);
+  background: transparent;
+  cursor: pointer;
+  min-height: 44px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  padding: 0.4rem 0.1rem;
+}
+.chooser [aria-pressed="true"] {
+  color: var(--ink);
+  border-color: var(--rope);
+}
+.question {
+  margin-block: 0.9rem;
+}
+.question p {
+  margin: 0;
+}
+.vignette {
+  width: 27%;
+  flex-shrink: 0;
+}
+.switches {
+  flex-wrap: wrap;
+  font-size: 0.94rem;
+  background: var(--paper-2);
+  margin-bottom: 0.7rem;
+  padding: 0.15rem 0.7rem;
+}
+.switches label {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 0.45rem;
+  cursor: pointer;
+}
+.switches input {
+  width: 1.15rem;
+  height: 1.15rem;
+  margin: 0;
+  accent-color: var(--moss);
+}
+.verdict {
+  font: 600 1.6rem / 1.25 var(--hand);
+  color: var(--moss);
+  margin: 0 0 0.23rem;
+}
+.try p:last-child {
+  margin-bottom: 0;
+}
+.try details {
+  font-size: 0.94rem;
+}
+.try table {
+  margin-block: 1rem;
+  width: 100%;
+  border-collapse: collapse;
+  text-align: right;
+}
+.try th:first-child,
+.try caption {
+  text-align: left;
+}
+.try :is(th, td) {
+  padding: 0.32rem 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 25%, transparent);
+}
+@media (max-width: 480px) {
+  .question {
+    gap: 0.7rem;
+  }
+  .vignette {
+    width: 22%;
+  }
+  .switches {
+    gap: 0 1rem;
+  }
+  .try table {
+    font-size: 0.86rem;
+  }
 }

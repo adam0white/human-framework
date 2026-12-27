@@ -1,6 +1,6 @@
-/** SCOPE: internal read-only lens over retained evidence, held rules, mood and three
+/** SCOPE: host-only read-only lens over retained evidence, held rules, mood and three
  * distinct trust stores. Sources support this lens, not a diagnosis or acceptance score.
- * C0 applies perspective admission before invoking this projection.
+ * inspect applies perspective admission before invoking this projection.
  */
 
 import { displayName } from './narrate/lexicon.ts';
@@ -32,7 +32,7 @@ export function qalbReading(
     'attention',
     memories.length ? 'retained-evidence' : 'no-retained-evidence',
     renderProjection({ kind: 'attention', retained: memories.length > 0 }),
-    memories.map((e) => `memory:${e.id}:${e.kind}`),
+    memories.length ? memories.map((e) => `memory:${e.id}:${e.kind}`) : ['memory.episodes', 'memory.gists'],
   );
   if (!p.conscience.norms.length)
     add('held-norm', 'unrecorded', renderProjection({ kind: 'no-evidence', subject: 'held rules' }), [

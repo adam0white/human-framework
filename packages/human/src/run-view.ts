@@ -12,12 +12,15 @@ export function projectEvents(
   lexicon: T.DeepReadonly<T.Lexicon>,
   seed: number,
   communications: T.DeepReadonly<T.ReceiptLedger['communications']>,
+  requestContext: readonly T.DeepReadonly<T.RunEvent>[] = events,
 ): readonly T.DeepReadonly<T.VisibleEvent>[] {
   const visible: T.DeepReadonly<T.VisibleEvent>[] = [];
   const requests = new Map<T.Id, T.DeepReadonly<T.CommunicationRequest>>();
-  for (const event of events)
-    if (event.data.kind === 'communication-requested')
-      requests.set(event.data.request.id, event.data.request);
+  // A delivered claim can appear after the cursor even though its request precedes it.
+  if (perspective.kind !== 'host' && events.some((e) => e.data.kind === 'claim-told'))
+    for (const event of requestContext)
+      if (event.data.kind === 'communication-requested')
+        requests.set(event.data.request.id, event.data.request);
   for (const event of events) {
     const base = { id: event.id, at: event.at, causeIds: event.causeIds };
     if (perspective.kind === 'host') {

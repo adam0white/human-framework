@@ -1,3 +1,7 @@
+import { sameTask } from '../core/task.ts';
+import { experienceTerms, readExperience } from '../experience/experience.ts';
+import { inferBeliefs } from '../experience/inference.ts';
+import { inferProcedure } from '../experience/procedure.ts';
 /** SCOPE: one source of decision terms, composed from faculty-owned projections. */
 
 import * as affectModule from '../affect/affect.ts';
@@ -6,7 +10,7 @@ import { trustOf } from '../beliefs/beliefs.ts';
 import { bodyOwner } from '../body/body.ts';
 import { normTerms } from '../conscience/conscience.ts';
 import { cloneData } from '../core/clone.ts';
-import { clamp01, cmpStr, dexp, round } from '../core/index.ts';
+import { clamp01, cmpStr, dexp, round, sigmoid } from '../core/index.ts';
 import { keysOf } from '../core/keys.ts';
 import { curiosityTerms } from '../curiosity/curiosity.ts';
 import { type HabitContext, habitEase, habitPull } from '../habits/habits.ts';
@@ -16,7 +20,7 @@ import { levelOf, needThreshold, urgencyOf } from '../needs/needs.ts';
 import * as partneringModule from '../partnering/partnering.ts';
 import { persistenceTerms } from '../persistence/persistence.ts';
 import * as promptingModule from '../promptings/promptings.ts';
-import { bodyForecastTerm, receivedGoalRoute } from '../prospection/index.ts';
+import { bodyForecastTerm, receivedBodyCost, receivedGoalRoute } from '../prospection/index.ts';
 import * as reviewModule from '../review/review.ts';
 import { hashCanonical } from '../run-canonical.ts';
 import type {
@@ -81,9 +85,9 @@ const minuteOfDay = (at: number) => ((at % 86400000) + 86400000) % 86400000;
  * `need:safety` term. Borrowed shapes: diminishing marginal utility of wealth (the same sum weighs more to
  * someone who has less) and the scarcity account of Mullainathan & Shafir, where a shortfall captures
  * attention and raises the felt value of the scarce resource. Neither source is catalogued in
- * research/empirical-models.md yet; the coefficients are engineering defaults. It does not model the claimed
- * cognitive cost of scarcity ("bandwidth tax"), debt itself (a host ledger plus commitments), or present
- * bias; and because losses are amplified too, a host must carry the benefit of paying a debt (a commitment,
+ * research/empirical-models.md yet; the coefficients are engineering defaults. The beliefs owner reserves fewer
+ * discretionary attention slots under known scarcity. A host keeps the debt ledger. As losses are
+ * amplified too, the host must carry the benefit of paying a debt (a commitment,
  * an advertised `safety` gain) or paying looks only like a loss. The spec's "security need" is read as the
  * `safety` need: `security` is a value, not a need, and no need is added.
  *
@@ -230,7 +234,7 @@ function dutyTracking(
   aff: Offer,
   now: Time,
 ): 'open' | 'discharged' | 'untracked' {
-  const start = p.activity?.offer.id === aff.id ? p.activity.startedAt : now;
+  const start = p.activity !== null && sameTask(p.activity.offer, aff) ? p.activity.startedAt : now;
   let tracked = false;
   for (const c of p.agenda.commitments) {
     // A make-up (qada) is kept only by its own actions; it does not open the obligation itself (1.7.0).
@@ -340,6 +344,29 @@ function materialValue(p: CognitiveActor, material: number, scarcity: number): n
   const sat = Math.sign(material) * (1 - dexp(-Math.abs(material) / scale));
   return K.materialWeight * sat * 2 * weight * (1 + K.scarcityMaterialGain * scarcity);
 }
+// Value the difference from the same offer without the contingency. A
+// successful side payment and certain wages share one saturation curve.
+function inferred(p: CognitiveActor, prop: string) {
+  const readings = p.memory.beliefs.map((b) => ({ prop: b.prop, credence: sigmoid(b.logOdds) }));
+  return inferBeliefs(p.experience, readings).find((x) => x.prop === prop);
+}
+function contingentValue(p: CognitiveActor, offer: Offer, scarcity: number): number {
+  const c = offer.expected.contingent;
+  if (!c?.material) return 0;
+  const conclusion = inferred(p, c.prop);
+  if (conclusion?.status !== (c.value ? 'true' : 'false')) return 0;
+  const base = offer.expected.material ?? 0;
+  return (
+    conclusion.strength * (materialValue(p, base + c.material, scarcity) - materialValue(p, base, scarcity))
+  );
+}
+/** Material opportunity cost, independent of a goal's temporal discount.
+ * One clock starts at the initial attempt. A certain two-part route costs the
+ * same as a single action of equal total duration. No hidden outside wage. */
+function timeValue(p: CognitiveActor, offer: Offer, ms: number, scarcity: number): number {
+  const rate = offer.expected.forgonePerHour;
+  return rate ? materialValue(p, -rate * (ms / 3600000), scarcity) : 0;
+}
 /** Shared whole-route valuation for scoring and the read-only plan readout. @internal */
 export function prospectiveRoute(p: CognitiveActor, aff: Offer, ctx: ConsiderContext) {
   const scarcity = clamp01(Number.isFinite(ctx.scarcity) ? (ctx.scarcity as number) : 0);
@@ -348,9 +375,12 @@ export function prospectiveRoute(p: CognitiveActor, aff: Offer, ctx: ConsiderCon
     aff,
     ctx.now,
     0.5 + 0.5 * clamp01(ctx.mods.maturity),
-    (successor) =>
+    (successor, paidMs, elapsedMs, route) =>
       effortValue(p, successor, ctx) +
-      (successor.expected.material ? materialValue(p, successor.expected.material, scarcity) : 0),
+      receivedBodyCost(p.body, aff, route, { ...ctx.frame, ...ctx.bodyProjection }) +
+      (successor.expected.material ? materialValue(p, successor.expected.material, scarcity) : 0) +
+      contingentValue(p, successor, scarcity) +
+      (timeValue(p, aff, elapsedMs, scarcity) - timeValue(p, aff, paidMs, scarcity)),
     ctx.frame,
   );
 }
@@ -415,6 +445,25 @@ export function consider(p: CognitiveActor, aff: Offer, ctx: ConsiderContext): C
       voices: p.will.voices,
     }).terms)
       push(t.source, t.value);
+  if (
+    aff.methodContext !== undefined &&
+    p.experience.attempts.length >= 4 &&
+    p.body.alive &&
+    !p.body.asleep &&
+    !p.body.downed &&
+    p.methods.context?.id === aff.methodContext &&
+    ctx.frame.at - p.methods.context.at <= ctx.frame.effective.builtins.METHOD_DEFAULTS.contextMinutes * 60000
+  ) {
+    const observed = p.methods.context;
+    const reading = inferProcedure(p.experience.attempts, {
+      action: aff.actionId,
+      context: observed.id,
+      observedAt: observed.at,
+      cues: observed.cues,
+      at: ctx.frame.at,
+    });
+    if (reading.support) push('method:practice', reading.support);
+  }
   // Norms, commitments and goals. Planning terms scale with developmental maturity.
   let refractoryCache: number | undefined;
   const refractory = (): number => {
@@ -492,7 +541,7 @@ export function consider(p: CognitiveActor, aff: Offer, ctx: ConsiderContext): C
       push(t.source, t.value);
   // Promise inertia for the running activity (begin with { promise }).
   const act = p.activity;
-  if (act?.commitmentId !== undefined && act.offer.id === aff.id) {
+  if (act?.commitmentId !== undefined && sameTask(act.offer, aff)) {
     const c = p.agenda.commitments.find((x) => x.id === act.commitmentId);
     if (c?.status === 'pending') {
       const fade = clamp01((ctx.desperation - K.commitmentInertiaFrom) / K.commitmentInertiaFade);
@@ -502,6 +551,26 @@ export function consider(p: CognitiveActor, aff: Offer, ctx: ConsiderContext): C
   // Effort and mental load, read from the perceived body.
   const effort = effortValue(p, aff, ctx);
   if (effort < 0) push('effort', effort);
+  const lived = p.experience;
+  if (
+    lived.conditions ||
+    lived.practices.length ||
+    lived.encounters.length ||
+    lived.purposes.length ||
+    lived.recollections.length
+  ) {
+    const terms = experienceTerms(readExperience(lived, ctx.frame.at), {
+      actionId: aff.actionId,
+      place: aff.place,
+      target: aff.target,
+      tags: aff.tags,
+      effort: aff.demands.effort,
+      focus: aff.demands.focus,
+      mode: aff.demands.mode,
+      risk: aff.expected.risk ? aff.expected.risk.chance * aff.expected.risk.severity : 0,
+    });
+    for (const key of Object.keys(terms) as (keyof typeof terms)[]) push(`experience:${key}`, terms[key]);
+  }
   // Bodily forecast (2.5.0): only offers that declare known follow-on exertion.
   if (aff.expected.followedBy?.length) {
     const t = bodyForecastTerm(p.body, aff, { ...ctx.frame, ...ctx.bodyProjection });
@@ -529,6 +598,14 @@ export function consider(p: CognitiveActor, aff: Offer, ctx: ConsiderContext): C
   }
   // Material: saturating value of host units, scaled by security/achievement/power.
   if (aff.expected.material) push('material', materialValue(p, aff.expected.material, scarcity));
+  if (aff.investigation) {
+    const { prop, importance } = aff.investigation;
+    const uncertainty = 1 - (inferred(p, prop)?.strength ?? 0);
+    push('evidence:inquiry', 0.42 * importance * uncertainty, prop);
+  }
+  if (aff.expected.contingent)
+    push('evidence:contingent', contingentValue(p, aff, scarcity), aff.expected.contingent.prop);
+  if (aff.expected.forgonePerHour) push('prospection:time', timeValue(p, aff, aff.durationMs, scarcity));
   // Precommitments inside their daily window.
   const mod = minuteOfDay(ctx.now);
   for (const pc of p.will.precommitments) {

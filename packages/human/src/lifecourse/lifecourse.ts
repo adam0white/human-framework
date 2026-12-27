@@ -5,6 +5,7 @@ import {
   advanceHazard,
   ageYearsAt,
   arm,
+  boundaryReader,
   clip as clamp,
   clock,
   copy,
@@ -13,11 +14,10 @@ import {
   hazardIssues,
   issue,
   newHazard,
-  nextPathBoundary,
   output,
   rebaseHazard,
   required,
-  scalarAt,
+  scalarReader,
   smooth as smoothstep,
   validateNumbers,
   YEAR,
@@ -48,13 +48,36 @@ export function stageForAge(age: number): LifeStage {
   return 'elder';
 }
 
+/** Individual laws used by the integrators. Computing the other age-dependent
+ * readouts at every quadrature sample adds unnecessary exponentials. */
+export function metabolismForAge(age: number): number {
+  const a = Math.max(0, age);
+  return 1 + 0.5 * dexp(-a / 6) - 0.15 * smoothstep(50, 80, a);
+}
+export function maxFitnessForAge(age: number, params: DeepReadonly<Effective_LIFE_DEFAULTS>): number {
+  const a = Math.max(0, age);
+  return clamp(
+    a < 20
+      ? 0.3 + 0.7 * smoothstep(0, 20, a)
+      : 1 - params.fitnessDeclinePerYear * Math.max(0, a - params.fitnessPlateauEnd),
+    0.15,
+    1,
+  );
+}
+function mortalityForAge(age: number, params: DeepReadonly<Effective_LIFE_DEFAULTS>): number {
+  return Math.min(
+    1,
+    params.gompertzBase * dpow(2, (Math.max(0, age) - params.gompertzRefAge) / params.gompertzDoublingYears),
+  );
+}
+
 /** Modifiers for a given age in years. 1 = prime adult for each multiplier. */
 export function modifiersForAge(
   age: number,
   params: DeepReadonly<Effective_LIFE_DEFAULTS> = LIFE_DEFAULTS,
 ): LifeModifiers {
   const a = Math.max(0, age);
-  const metabolism = 1 + 0.5 * dexp(-a / 6) - 0.15 * smoothstep(50, 80, a);
+  const metabolism = metabolismForAge(a);
   const recovery = clamp(
     1.1 - 0.1 * smoothstep(15, 30, a) - params.recoveryDeclinePerYear * Math.max(0, a - 30),
     0.4,
@@ -62,17 +85,8 @@ export function modifiersForAge(
   );
   const learning = clamp(0.9 + 0.5 * dexp(-a / 10) - 0.003 * Math.max(0, a - 30), 0.5, 1.5);
   const maturity = 0.1 + 0.9 * smoothstep(2, 25, a);
-  const maxFitness = clamp(
-    a < 20
-      ? 0.3 + 0.7 * smoothstep(0, 20, a)
-      : 1 - params.fitnessDeclinePerYear * Math.max(0, a - params.fitnessPlateauEnd),
-    0.15,
-    1,
-  );
-  const mortalityPerYear = Math.min(
-    1,
-    params.gompertzBase * dpow(2, (a - params.gompertzRefAge) / params.gompertzDoublingYears),
-  );
+  const maxFitness = maxFitnessForAge(a, params);
+  const mortalityPerYear = mortalityForAge(a, params);
   return {
     ageYears: age,
     stage: stageForAge(age),
@@ -125,21 +139,39 @@ const advance: T.LifecycleOwner['advance'] = (state, ctx) => {
       clock: clock(ctx.from, conditionId, ctx.effectiveParametersHash),
       hazards: c.hazards.map((h) => rebaseHazard(h, ctx.from, conditionId, ctx.effectiveParametersHash)),
     };
-  const frozen = [...ctx.effective.fixedPriors.chronicConditions].sort((a, b) =>
-    a.kind < b.kind ? -1 : a.kind > b.kind ? 1 : 0,
-  );
-  const given = [...ctx.conditions].sort((a, b) => (a.kind < b.kind ? -1 : a.kind > b.kind ? 1 : 0));
-  if (JSON.stringify(frozen) !== JSON.stringify(given))
-    throw new RangeError('fixed chronic catalog mismatch');
-  const body = (component: T.BodyComponent, t: number) => {
-    const f = ctx.body.fields.find((f) => f.field.component === component && f.field.recordId === null);
-    if (!f) throw new RangeError(`missing life body trajectory ${component}`);
-    return scalarAt(f.path, t);
+  const frozen = ctx.effective.fixedPriors.chronicConditions;
+  if (ctx.conditions !== frozen) {
+    const sorted = (list: typeof frozen) =>
+      [...list].sort((a, b) => (a.kind < b.kind ? -1 : a.kind > b.kind ? 1 : 0));
+    if (JSON.stringify(sorted(frozen)) !== JSON.stringify(sorted(ctx.conditions)))
+      throw new RangeError('fixed chronic catalog mismatch');
+  }
+  const field = (component: T.BodyComponent) => {
+    const path = ctx.body.fields.find(
+      (f) => f.field.component === component && f.field.recordId === null,
+    )?.path;
+    return path && scalarReader(path);
   };
-  const severity = (t: number) =>
-    ctx.body.fields
-      .filter((f) => f.field.component === 'illness-severity')
-      .reduce((n, f) => n + scalarAt(f.path, t), 0);
+  const sleepDebt = field('sleep-debt-hours'),
+    fitness = field('fitness'),
+    health = field('health');
+  const illness = ctx.body.fields
+    .filter((f) => f.field.component === 'illness-severity')
+    .map((f) => scalarReader(f.path));
+  const severity = (t: number) => illness.reduce((n, read) => n + read(t), 0);
+  let boundaryAt: ReturnType<typeof boundaryReader> | undefined;
+  let boundaries: Map<number, number> | undefined;
+  const coverageAt = (t: number) => {
+    // Mortality and each chronic channel see the same forcing boundaries.
+    const known = boundaries?.get(t);
+    if (known !== undefined) return known;
+    boundaryAt ??= boundaryReader(ctx.body.fields.map((f) => f.path));
+    const next = boundaryAt(t);
+    boundaries ??= new Map();
+    boundaries.set(t, next);
+    return next;
+  };
+  const age = ageYearsAt(state.bornAt, ctx.from);
   const lambda = (key: T.HazardKey, t: number) => {
     if (!ctx.alive) return 0;
     if (key.kind === 'chronic') {
@@ -147,13 +179,13 @@ const advance: T.LifecycleOwner['advance'] = (state, ctx) => {
       const condition = frozen.find((c) => c.kind === key.channelId);
       if (!condition) throw new RangeError('unknown chronic channel');
       const exposure: T.Exposures = {
-        sleepDebtHours: body('sleep-debt-hours', t),
-        fitness: body('fitness', t),
+        sleepDebtHours: required(sleepDebt)(t),
+        fitness: required(fitness)(t),
       };
       if (ctx.smoking.kind !== 'unobserved') exposure.smoking = ctx.smoking.value;
       return (
         chronicHazard(
-          ageYearsAt(state.bornAt, ctx.from) + (t - ctx.from) / YEAR,
+          age + (t - ctx.from) / YEAR,
           condition,
           exposure,
           ctx.effective.builtins.HEALTH_DEFAULTS,
@@ -165,11 +197,8 @@ const advance: T.LifecycleOwner['advance'] = (state, ctx) => {
     return (
       Math.min(
         1,
-        modifiersForAge(
-          ageYearsAt(state.bornAt, ctx.from) + (t - ctx.from) / YEAR,
-          ctx.effective.builtins.LIFE_DEFAULTS,
-        ).mortalityPerYear *
-          (1 + p.healthMortality * (1 - body('health', t)) + p.illnessMortality * severity(t)) *
+        mortalityForAge(age + (t - ctx.from) / YEAR, ctx.effective.builtins.LIFE_DEFAULTS) *
+          (1 + p.healthMortality * (1 - required(health)(t)) + p.illnessMortality * severity(t)) *
           widowhoodMortality(ctx.bonds, state.sex, t, ctx.effective.builtins.PARTNERING_DEFAULTS),
       ) /
       (YEAR / 60000)
@@ -179,18 +208,7 @@ const advance: T.LifecycleOwner['advance'] = (state, ctx) => {
     boundary: T.HazardBoundary | null = null;
   const proposed: ReturnType<typeof advanceHazard>[] = [];
   for (const h of c.hazards) {
-    const r = advanceHazard(
-      h,
-      ctx.from,
-      ctx.to,
-      (t) => lambda(h.key, t),
-      ctx.body.to,
-      (t) =>
-        nextPathBoundary(
-          t,
-          ctx.body.fields.map((f) => f.path),
-        ),
-    );
+    const r = advanceHazard(h, ctx.from, ctx.to, (t) => lambda(h.key, t), ctx.body.to, coverageAt);
     proposed.push(r);
     if (r.boundary && (r.at < stop || (r.at === stop && boundary === null))) {
       stop = r.at;
@@ -203,18 +221,7 @@ const advance: T.LifecycleOwner['advance'] = (state, ctx) => {
       // channel shortened the span. Reusing it consumes no extra work or draw.
       (stop === ctx.to
         ? required(proposed[index])
-        : advanceHazard(
-            h,
-            ctx.from,
-            stop,
-            (t) => lambda(h.key, t),
-            ctx.body.to,
-            (t) =>
-              nextPathBoundary(
-                t,
-                ctx.body.fields.map((f) => f.path),
-              ),
-          )
+        : advanceHazard(h, ctx.from, stop, (t) => lambda(h.key, t), ctx.body.to, coverageAt)
       ).hazard,
   );
   c = { ...c, hazards, clock: { ...c.clock, advancedThroughMs: stop }, bodyTrajectoryId: ctx.body.id };

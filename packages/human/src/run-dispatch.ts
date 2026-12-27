@@ -1,8 +1,13 @@
+import { sameDuty } from './agenda/agenda.ts';
+import { sameTask } from './core/task.ts';
+import { recordAttempt, recordPurposeWork, rememberExperience } from './experience/experience.ts';
+import { learnReading, rehearsePrompts } from './promptings/promptings.ts';
 /** SCOPE: reached-frame composition. Only a faculty owner mutates its slice.
  * Journals remain append deltas until the complete transaction succeeds.
  */
 
 import { attendEvidence } from './beliefs/beliefs.ts';
+import { readCapacities } from './body/injury.ts';
 import { ageYearsAt } from './body/span.ts';
 import { projectChapterClock } from './chapter-clock.ts';
 import { cognitionOwner } from './cognition/cognition.ts';
@@ -11,6 +16,7 @@ import { conversationOwner } from './conversation/conversation.ts';
 import { cloneData } from './core/clone.ts';
 import { installPortable, preparePortable } from './portable-admission.ts';
 import { checkPersonAuthoring, classifyQueuedInput, PORTABLE_ADMISSION_REJECTED } from './run-admission.ts';
+import { skillLevel } from './skills/skills.ts';
 
 export function copyOffer(offer: T.DeepReadonly<T.Offer>): T.Offer {
   const { promise, ...rest } = offer;
@@ -60,7 +66,7 @@ import { RunLimitError } from './run-kernel.ts';
 import { knownKin as kinSnapshot } from './run-lifecycle.ts';
 import { OWNERS } from './run-owners.ts';
 import { bodyPerception, constructAuthoredActor, installPrayerCalendar } from './run-person.ts';
-import { joinedReferences } from './run-references.ts';
+import { indexMemoryReference, joinedReferences } from './run-references.ts';
 import type * as T from './run-schema.ts';
 import { constructionStream, personEntry } from './run-state.ts';
 import { applyWorldChange, consumeHostResolution } from './run-world.ts';
@@ -73,7 +79,9 @@ export class Frame {
   readonly decisions = new Map<T.PersonId, { treatment: 'ordinary' | 'reconsider'; causes: T.Id[] }>();
   readonly record: RunRecord;
   readonly stage: TransactionStage;
-  constructor(record: RunRecord, stage: TransactionStage) {
+  readonly recorder?: T.ChoiceRecorder;
+  constructor(record: RunRecord, stage: TransactionStage, recorder?: T.ChoiceRecorder) {
+    this.recorder = recorder;
     this.record = record;
     this.stage = stage;
     this.commonPeople = stage.current.people;
@@ -143,12 +151,7 @@ export class Frame {
     });
   }
   references(person: T.PersonId): readonly T.Reference[] {
-    let added = this.addedReferences.get(person);
-    if (!added) {
-      added = [];
-      this.addedReferences.set(person, added);
-    }
-    return joinedReferences(this.record.allocations.get(person) ?? [], added);
+    return joinedReferences(this.record.allocations.get(person), this.addedReferences.get(person));
   }
   evidence(person: T.PersonId, id: T.Id, inputId: T.InputId): void {
     const key = JSON.stringify([person, id]);
@@ -183,7 +186,7 @@ export class Frame {
       added = [];
       this.addedReferences.set(person, added);
     }
-    added.push(reference);
+    indexMemoryReference(added, reference);
     this.stage.receipts.allocated.push({
       scope: { kind: 'person', person },
       reference,
@@ -258,12 +261,68 @@ export class Frame {
       // The chronicle notes the break before its consequences.
       if (data.kind === 'commitment-changed' && data.after.status === 'broken' && data.before !== 'broken')
         this.missed(person, data.after, event.id, context);
+      if (
+        data.kind === 'commitment-changed' &&
+        data.before === 'pending' &&
+        data.after.kind === 'promise' &&
+        (data.after.status === 'kept' || data.after.status === 'broken')
+      )
+        this.promiseOutcome(person, data.after, event.id, context);
+      if (
+        data.kind === 'commitment-changed' &&
+        data.before === 'pending' &&
+        data.after.status === 'kept' &&
+        data.after.sharedDutyId !== undefined
+      ) {
+        // Participation is explicit in each live member's own agenda. A release
+        // cites the one result. It grants no work, practice or reputation.
+        const kept = data.after;
+        for (const peer of Object.keys(this.state.people).sort()) {
+          if (peer === person) continue;
+          const member = this.actor(peer);
+          if (!member.body.alive) continue;
+          const duty = member.agenda.commitments.find((c) => c.status === 'pending' && sameDuty(kept, c));
+          if (duty)
+            this.agenda(
+              peer,
+              { type: 'covered', commitmentId: duty.id, by: person },
+              this.context(peer, context.phase, [event.id]),
+            );
+        }
+      }
     }
     return event;
   }
+  /** A named promise is a shared undertaking. The addressee learns only
+   * whether it was kept, by whom, and its weight. Jobs, private intentions,
+   * releases and duties never imply a report to a second actor. */
+  promiseOutcome(
+    maker: T.PersonId,
+    c: T.DeepReadonly<T.Commitment>,
+    cause: T.Id,
+    context: T.FrameContext,
+  ): void {
+    const other = c.toId;
+    if (!other || other === 'self' || other === maker || !this.actor(maker).body.alive) return;
+    const kind = c.status === 'kept' ? 'promise-kept' : 'promise-broken';
+    const report = (person: T.PersonId, peer: T.PersonId, byMe: boolean) => {
+      const evidenceId = hashCanonical('hf-run5/promise-outcome', cause, person);
+      this.social(
+        person,
+        {
+          kind: 'event',
+          data: { person, other: peer, evidenceId, event: { kind, byMe, magnitude: c.importance } },
+        },
+        this.context(person, context.phase, [cause]),
+      );
+    };
+    report(maker, other, true);
+    if (Object.hasOwn(this.state.people, other) && this.actor(other).body.alive) report(other, maker, false);
+  }
+
   /**
    * A broken commitment leaves a trace (3.x person.ts recordMissed): a 'missed' episode, distress and an
-   * esteem cost scaled by importance; a breach when it is linked to a held norm; a broken promise to another.
+   * esteem cost scaled by importance; a breach when it is linked to a held norm.
    */
   missed(person: T.PersonId, c: T.DeepReadonly<T.Commitment>, cause: T.Id, context: T.FrameContext): void {
     const actor = this.actor(person);
@@ -323,7 +382,7 @@ export class Frame {
       { kind: 'realized-outcome', evidenceId, needs: { esteem: -defaults.missedEsteemCost * c.importance } },
       context,
     );
-    // 3.x: only a commitment linked to a norm is a deed, a breach and, when owed to another, a broken promise.
+    // Social standing and a personally held norm have independent consequences.
     if (c.normId === undefined) return;
     this.conscience(
       person,
@@ -336,20 +395,6 @@ export class Frame {
       },
       context,
     );
-    if (other !== undefined)
-      this.social(
-        person,
-        {
-          kind: 'event',
-          data: {
-            person,
-            evidenceId,
-            other,
-            event: { kind: 'promise-broken', byMe: true, magnitude: c.importance },
-          },
-        },
-        context,
-      );
   }
   output<S>(person: T.PersonId, owner: T.FacultyId, output: T.OwnerOutput<S>, context: T.FrameContext): void {
     if (output.advancedThrough !== this.state.at)
@@ -399,6 +444,7 @@ export class Frame {
         person: effect.person,
         continuation: continuation.affect,
         traits: actor.traits,
+        style: actor.experience.appraisal,
       });
       this.install(effect.person, { affect: { ...out.state, crisis } }, { affect: out.continuation });
       this.output(effect.person, 'affect', out, context);
@@ -775,7 +821,7 @@ export class Frame {
       continuation = this.continuation(person);
     const out = OWNERS.methods.receive(actor.methods, input, {
       ...context,
-      available: actor.body.alive && !actor.body.asleep,
+      available: actor.body.alive && !actor.body.asleep && !actor.body.downed,
       sourceTrust: Object.entries(actor.memory.sourceTrust).map(([sourceId, trust]) => ({ sourceId, trust })),
     });
     this.install(
@@ -792,6 +838,7 @@ export class Frame {
   }
   review(person: T.PersonId, context: T.FrameContext): void {
     const actor = this.actor(person);
+    if (!actor.body.alive) return;
     const out = OWNERS.review.review(actor.review, {
       ...context,
       agenda: actor.agenda,
@@ -811,6 +858,10 @@ export class Frame {
       },
     );
     this.output(person, 'review', out, context);
+    if (out.state.style === 'accounting' && out.events.some((e) => e.kind === 'review')) {
+      const prompts = rehearsePrompts(actor.promptings, context.at);
+      if (prompts) this.installPrompts(person, prompts, context.at, context.causes[0] ?? person);
+    }
     for (const receipt of out.affectReceipts) this.affect(person, receipt, context);
   }
   requestDecision(person: T.PersonId, treatment: 'ordinary' | 'reconsider', cause: T.Id): void {
@@ -1012,6 +1063,10 @@ export class Frame {
       values: actor.values,
     });
     const continuation = this.continuation(person);
+    // A live command displaces the issuer's ordinary suggestion before scoring.
+    // The command's outcome (including a refusal) belongs only to that order.
+    const queued = personEntry(this.state.community.queued, person) ?? [];
+    const commander = actor.will.command?.voiceId;
     const cognitive: T.CognitionContext = {
       ...context,
       actor,
@@ -1019,7 +1074,7 @@ export class Frame {
       body,
       needs,
       life: OWNERS.life.modifiers(actor.life, context),
-      suggestions: personEntry(this.state.community.queued, person) ?? [],
+      suggestions: commander === undefined ? queued : queued.filter((s) => s.voiceId !== commander),
       treatment,
       scarcity: actor.context.scarcity,
       bodyProjection: {
@@ -1033,13 +1088,17 @@ export class Frame {
     };
     const terms = cognitionOwner.terms(cognitive);
     for (const effect of terms.terms) this.effect(effect, context);
-    const out = OWNERS.will.decide(actor.will, {
-      ...cognitive,
-      terms: this.state.effects.filter(
-        (effect): effect is T.TermEffect => 'term' in effect && effect.person === person,
-      ),
-      rng: { words: actor.rng, identity: actor.randomIdentity },
-    });
+    const out = OWNERS.will.decide(
+      actor.will,
+      {
+        ...cognitive,
+        terms: this.state.effects.filter(
+          (effect): effect is T.TermEffect => 'term' in effect && effect.person === person,
+        ),
+        rng: { words: actor.rng, identity: actor.randomIdentity },
+      },
+      this.recorder,
+    );
     this.install(
       person,
       { will: out.state, rng: out.rng.words, randomIdentity: out.rng.identity },
@@ -1071,10 +1130,10 @@ export class Frame {
     );
     // A review that goes on with the running activity is a review, not a fresh decision (3.x `reviewed`).
     const running = this.actor(person).activity;
+    const chosen = offers.find((offer) => offer.id === out.decision.chosenAffordanceId);
     const decision: T.DecisionRecord = {
       ...out.decision,
-      ...(running &&
-      (out.decision.chosenAffordanceId === null || out.decision.chosenAffordanceId === running.offer.id)
+      ...(running && (out.decision.chosenAffordanceId === null || sameTask(running.offer, chosen))
         ? { review: true }
         : {}),
       intention:
@@ -1085,6 +1144,31 @@ export class Frame {
           this.record.spec.seed,
         )[0]?.text ?? '',
     };
+    if (this.recorder) {
+      const selection = this.recorder.selection;
+      if (!selection) throw new Error('Missing replay selection');
+      this.recorder.rows.push({
+        task: chosen
+          ? {
+              id: chosen.id,
+              actionId: chosen.actionId,
+              durationMs: chosen.durationMs,
+              participants: [...chosen.participants],
+              ...(chosen.place === undefined ? {} : { place: chosen.place }),
+              ...(chosen.target === undefined ? {} : { target: chosen.target }),
+              ...(chosen.jointId === undefined ? {} : { jointId: chosen.jointId }),
+              ...(chosen.methodContext === undefined ? {} : { methodContext: chosen.methodContext }),
+            }
+          : null,
+        person,
+        at: context.at,
+        decision,
+        selection,
+        before: { words: actor.rng, identity: actor.randomIdentity },
+        after: out.rng,
+      });
+      this.recorder.selection = undefined;
+    }
     const now = this.actor(person);
     if (!Number.isSafeInteger(now.nextDecision + 1)) throw new RunLimitError('Decision counter exhausted');
     this.install(person, {
@@ -1132,10 +1216,10 @@ export class Frame {
     );
     this.output(person, 'promptings', prompting, context);
     for (const receipt of prompting.affectReceipts) this.affect(person, receipt, context);
-    const chosen = offers.find((offer) => offer.id === decision.chosenAffordanceId);
     const active = this.actor(person).activity;
     if (active) {
-      if (chosen && active.offer.id !== chosen.id) this.interrupt(person, active.id, 'reconsidered', context);
+      if (chosen && !sameTask(active.offer, chosen))
+        this.interrupt(person, active.id, 'reconsidered', context);
       else this.armReview(person, active, out.nextBoundary, decision.id);
       return;
     }
@@ -1175,7 +1259,13 @@ export class Frame {
         : {}),
     };
     this.install(person, { activity });
-    this.issueAction(person, 'start', context);
+    const startRequest = this.issueAction(person, 'start', context);
+    if (this.recorder) {
+      const row = this.recorder.rows.at(-1);
+      if (!row || row.person !== person || row.decision.id !== activity.decisionId)
+        throw new Error('Missing private decision for issued activity');
+      row.startRequest = { id: startRequest.id, activityId: activity.id };
+    }
   }
   /**
    * When a running activity is next reviewed (3.x `reviewed`): after the review interval (the sleep
@@ -1232,7 +1322,23 @@ export class Frame {
       },
     ];
   }
+  private actionObservations(input: T.DeepReadonly<T.Input<'action.resolved'>>, context: T.FrameContext) {
+    // An arrival, a refused admission or a terminal outcome can be witnessed
+    // independently. Each recipient uses their own body, memories and attention.
+    for (const observed of input.payload.observations)
+      this.observe(
+        observed.person,
+        observed.percepts,
+        input.payload.outcome?.evidenceId ?? input.id,
+        input.source.id,
+        this.context(observed.person, context.phase, context.causes),
+      );
+  }
   settleAction(input: T.DeepReadonly<T.Input<'action.resolved'>>, context: T.FrameContext): void {
+    if (this.phase === 2 && input.payload.stage === 'start') {
+      this.actionObservations(input, context);
+      return;
+    }
     const resolution = input.payload,
       person = resolution.person,
       actor = this.actor(person);
@@ -1251,6 +1357,7 @@ export class Frame {
         ...(resolution.outcome ? { outcomeEvidenceId: resolution.outcome.evidenceId } : {}),
       });
       if (resolution.stage === 'start') {
+        if (resolution.observations.length) this.ingress.push({ phase: 2, input });
         if (resolution.disposition === 'rejected') {
           const book = personEntry(this.state.offers, person);
           if (book)
@@ -1287,10 +1394,12 @@ export class Frame {
             );
           if (activity.offer.promise)
             this.agenda(person, { type: 'commit', commitment: activity.offer.promise }, context);
-          if (activity.offer.demands.mode === 'awake' && this.actor(person).body.asleep)
+          const mode = activity.offer.demands.mode;
+          const body = this.actor(person).body;
+          if (mode === 'sleep' ? !body.asleep || body.doze.since !== undefined : body.asleep)
             this.body(
               person,
-              { kind: 'activity-started', activityMode: activity.offer.demands.mode, evidenceId: input.id },
+              { kind: 'activity-started', activityMode: mode, evidenceId: input.id },
               context,
             );
           this.will(person, { kind: 'action-started', activity, evidenceId: input.id }, context);
@@ -1387,6 +1496,7 @@ export class Frame {
             event.data.activityId === work.activity.id
           ),
       );
+      this.actionObservations(input, context);
       return;
     }
     if (outcome.actual.psychological)
@@ -1517,7 +1627,49 @@ export class Frame {
     this.install(person, { curiosity: curiosity.state });
     this.output(person, 'curiosity', curiosity, context);
     if (curiosity.needReward) this.need(person, curiosity.needReward, context);
+    if (
+      activity.offer.methodContext !== undefined &&
+      activity.offer.demands.focus > 0 &&
+      activity.offer.demands.mode === 'awake' &&
+      activity.dozedAt === undefined &&
+      (outcome.status === 'completed' || outcome.status === 'failed') &&
+      outcome.end > outcome.start
+    ) {
+      const pupil = this.actor(person),
+        observation = pupil.methods.context;
+      if (
+        pupil.body.alive &&
+        !pupil.body.asleep &&
+        !pupil.body.downed &&
+        observation?.id === activity.offer.methodContext &&
+        observation.at <= outcome.start &&
+        outcome.end - observation.at <= context.effective.builtins.METHOD_DEFAULTS.contextMinutes * 60000
+      ) {
+        const experience = recordAttempt(pupil.experience, {
+          context: observation.id,
+          observedAt: observation.at,
+          cues: observation.cues,
+          evidence: outcome.evidenceId,
+          start: outcome.start,
+          end: outcome.end,
+          action: outcome.actionId,
+          success: outcome.status === 'completed',
+        });
+        this.install(person, { experience });
+      }
+    }
     if (outcome.status === 'completed') {
+      const life = this.actor(person).experience;
+      if (life.purposes.length) {
+        const experience = recordPurposeWork(
+          life,
+          outcome.actionId,
+          outcome.start,
+          outcome.end,
+          outcome.evidenceId,
+        );
+        if (experience) this.install(person, { experience });
+      }
       for (const other of activity.offer.participants)
         if (other !== person)
           this.social(
@@ -1582,8 +1734,7 @@ export class Frame {
         ),
     );
     this.scheduleDecision(person, input.id);
-    for (const observed of resolution.observations)
-      this.observe(observed.person, observed.percepts, outcome.evidenceId, input.source.id, context);
+    this.actionObservations(input, context);
   }
   issueCommunication(
     speaker: T.PersonId,
@@ -1922,6 +2073,7 @@ export class Frame {
               0,
               caregiver.social.relationships.find((tie) => tie.otherId === person)?.affection ?? 0,
             ),
+            sharedReading: caregiver.promptings.reading,
             values: caregiver.values,
             norms: caregiver.conscience.norms,
             breaches: caregiver.conscience.breaches.map((breach) => ({
@@ -1943,6 +2095,19 @@ export class Frame {
       this.upbringing(person, out.upbringing, context);
     }
     this.contacts.length = 0;
+  }
+  private installPrompts(person: T.PersonId, prompts: T.PromptingsState, at: T.Time, conditionId: T.Id) {
+    const current = this.continuation(person);
+    this.install(
+      person,
+      { promptings: prompts },
+      {
+        narrative: {
+          ...current.narrative,
+          promptings: { anchor: { at, conditionId }, state: prompts },
+        },
+      },
+    );
   }
   upbringing(
     person: T.PersonId,
@@ -1989,6 +2154,8 @@ export class Frame {
         },
       );
       this.output(person, 'will', will, context);
+      const prompts = learnReading(current.promptings, exposure, ageYearsAt(current.life.bornAt, context.at));
+      if (prompts) this.installPrompts(person, prompts, context.at, exposure.id);
     }
   }
   private applyOwnedInput(input: T.DeepReadonly<T.Input>): void {
@@ -2107,6 +2274,36 @@ export class Frame {
           },
         };
         if (!this.actor(data.person).activity) this.requestDecision(data.person, 'ordinary', input.id);
+        return;
+      }
+      case 'experience.received': {
+        const { person, evidenceId, experience } = input.payload;
+        // The run owns this projection. A new carrier is not a second lesson.
+        this.receipt(person, 'run', evidenceId, input.id, input.payload);
+        const actor = this.actor(person);
+        const lived = rememberExperience(
+          actor.experience,
+          this.state.at,
+          evidenceId,
+          experience,
+          actor.memory,
+        );
+        if (experience.kind === 'humour') {
+          if (actor.body.asleep || !actor.body.alive) throw new RangeError('Play needs an awake listener');
+          const response = lived.play.at(-1);
+          if (response?.amusement)
+            this.affect(
+              person,
+              { kind: 'felt', id: 'joy', cause: evidenceId, intensity: response.amusement },
+              context,
+            );
+        }
+        if (experience.kind === 'recollection') {
+          const source = lived.recollections.at(-1);
+          if (!source) throw new RangeError('Missing reconstructed source');
+          this.memory(person, { kind: 'recall', episodeIds: [source.retrieved] }, context);
+        }
+        this.install(person, { experience: lived });
         return;
       }
       case 'context.received': {
@@ -2539,13 +2736,13 @@ export class Frame {
       throw new RangeError('Routine offer is absent from the current host snapshot');
     this.requestDecision(person, 'ordinary', cause);
   }
-  closeDay(person: T.PersonId, cause: T.Id): void {
+  closeDay(person: T.PersonId, cause: T.Id, routine = false): void {
     const actor = this.actor(person),
       context = this.context(person, 4, [cause]);
-    if (actor.chronicleDay.day >= Math.floor(context.at / 86400000)) return;
+    if (!actor.body.alive || actor.chronicleDay.day >= Math.floor(context.at / 86400000)) return;
     const out = OWNERS.chronicle.close(
       { days: actor.chronicle, years: actor.chronicleYears, open: actor.chronicleDay },
-      { ...context, snapshot: actor },
+      { ...context, snapshot: actor, routine },
     );
     const prior = this.continuation(person);
     this.install(
@@ -3009,7 +3206,34 @@ export class Frame {
     const actor = this.actor(person);
     if (!actor.body.alive || attention <= 0) return;
     const body = OWNERS.body.read(actor.body, { ...context, perception: bodyPerception(actor, context.at) });
-    const selected = attendEvidence(actor, percepts, {
+    // One delivery has one set of sensory conditions. An audible warning
+    // can wake a sleeper, but it cannot reveal a simultaneous unseen image.
+    let sight: number | undefined;
+    const legible = percepts.filter((p) => {
+      if (p.channel !== 'saw' && !p.signal) return true;
+      let clarity = p.signal?.clarity ?? 1;
+      if (p.channel === 'saw') {
+        if (actor.body.asleep) return false;
+        sight ??= readCapacities(actor.body).sight;
+        clarity *= sight;
+      }
+      if (p.signal?.language !== undefined) {
+        const competence = skillLevel(
+          {
+            skills: actor.skills,
+            skillRetention: actor.skillRetention,
+            now: context.at,
+            effective: context.effective,
+          },
+          p.signal.language,
+        );
+        clarity *= competence;
+      }
+      return clarity > 0 && clarity >= (p.signal?.minimum ?? 0);
+    });
+    if (!legible.length) return;
+    const selected = attendEvidence(actor, legible, {
+      scarcity: actor.context.scarcity.kind === 'known' ? actor.context.scarcity.value : 0,
       focus: actor.activity?.offer.demands.focus ?? 0,
       fatigue: body.perceived.fatigue,
       fear: actor.affect.emotions.find((emotion) => emotion.id === 'fear')?.intensity ?? 0,
@@ -3047,6 +3271,27 @@ export class Frame {
       );
       this.output(person, 'prospection', prospect, context);
       this.projects(person, { kind: 'attended', percept }, context);
+      if (
+        percept.modelsPractice &&
+        percept.actorId &&
+        percept.actorId !== person &&
+        percept.actorId !== 'self'
+      ) {
+        const observer = this.actor(person);
+        // A speaker can model their own practice. Never count witnesses, the
+        // receiver, or people mentioned in their report as additional votes.
+        const trust = observer.social.relationships.find((r) => r.otherId === percept.actorId)?.trust ?? 0.5;
+        this.install(person, {
+          experience: rememberExperience(observer.experience, context.at, percept.id, {
+            kind: 'example',
+            model: percept.actorId,
+            action: percept.modelsPractice.action,
+            endorsement: percept.modelsPractice.endorsement,
+            credibility: clamp01(attention * (0.25 + 0.75 * trust)),
+            observedAt: percept.occurredAt,
+          }),
+        });
+      }
       if (percept.channel === 'told' && percept.advice.length)
         this.will(person, { kind: 'advice', percept, evidenceId }, context);
       if (

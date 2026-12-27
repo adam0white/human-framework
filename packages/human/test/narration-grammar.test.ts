@@ -146,3 +146,39 @@ it('renders suggestion verdicts as grammatical first-person outcomes and inflect
     expect(variants.join(' ')).not.toMatch(/God (?:accepted|rejected)|divine ruling/i);
   }
 });
+
+it('uses the actor’s recorded vocabulary, including interpretations held when the thought occurred', () => {
+  const render = (reading: 'whisper' | 'inclination' | 'intrusion' | 'fault' | 'none') => {
+    const line = describeWording(
+      {
+        kind: 'prompting',
+        record: {
+          reading,
+          at: 0,
+          action: 'leave',
+          affordanceId: 'door',
+          opposedBy: 'duty',
+          source: 'habit',
+          outcome: 'passed',
+        },
+      },
+      lex,
+    );
+    if (!line) throw Error('Missing narration');
+    return line.templates.map((t) => fillTemplate(t, line.slots));
+  };
+  for (const [reading, phrase] of [
+    ['whisper', 'whisper'],
+    ['inclination', 'inclination'],
+    ['intrusion', 'intrusive thought'],
+    ['fault', 'blamed myself'],
+  ] as const) {
+    const lines = render(reading);
+    expect(new Set(lines).size).toBe(4);
+    for (const line of lines) {
+      expect(line).toContain(phrase);
+      expect(line).toContain('leave');
+    }
+  }
+  expect(render('none').join(' ')).not.toMatch(/whisper|blamed myself|intrusive thought/);
+});
