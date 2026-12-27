@@ -226,7 +226,26 @@ export function readCharacterTrait(path: CharacterPath, at: number, key: keyof T
   const years = yearsOf((from - path.bornAt) / YEAR, (at - path.bornAt) / YEAR, K, end);
   return maturedTrait(state, key, years, K);
 }
-/** One source law. Only a retained materialization writes Character metadata. */
+function maturationAt(state: DeepReadonly<State>, bornAt: number, at: number, K: Maturation) {
+  const c = state.character;
+  if (!Number.isFinite(at) || at < c.agedTo) throw new RangeError('Character clock rewound');
+  const fromAge = (c.agedTo - bornAt) / YEAR,
+    toAge = (at - bornAt) / YEAR;
+  const years = yearsOf(fromAge, toAge, K, K.maturationTo),
+    cyears = yearsOf(fromAge, toAge, K, Math.min(K.maturationTo, K.conscientiousnessUntil));
+  const crossed = fromAge < K.maturationFrom && toAge >= K.maturationFrom;
+  return { years, cyears, crossed, base: crossed ? state.values : c.baseValues };
+}
+function maturedValue(
+  state: DeepReadonly<State>,
+  key: keyof Values,
+  years: number,
+  base: DeepReadonly<Values>,
+  K: Maturation,
+): number {
+  return bounded(state.values[key] + K.valuePerYear[key] * years, base[key], K.maxDrift);
+}
+/** Only a retained materialization writes Character metadata. */
 function scoresAt(
   state: DeepReadonly<State>,
   bornAt: number,
@@ -234,12 +253,7 @@ function scoresAt(
   K: Maturation,
   retained?: State,
 ): Scores {
-  const c = state.character;
-  if (!Number.isFinite(at) || at < c.agedTo) throw new RangeError('Character clock rewound');
-  const fromAge = (c.agedTo - bornAt) / YEAR,
-    toAge = (at - bornAt) / YEAR;
-  const years = yearsOf(fromAge, toAge, K, K.maturationTo),
-    cyears = yearsOf(fromAge, toAge, K, Math.min(K.maturationTo, K.conscientiousnessUntil));
+  const { years, cyears, crossed, base } = maturationAt(state, bornAt, at, K);
   const out = retained ?? { traits: { ...state.traits }, values: { ...state.values } };
   for (const key of TRAIT_KEYS)
     out.traits[key] = maturedTrait(
@@ -249,10 +263,7 @@ function scoresAt(
       K,
       retained?.character,
     );
-  const crossed = fromAge < K.maturationFrom && toAge >= K.maturationFrom;
-  const base = crossed ? state.values : c.baseValues;
-  for (const key of VALUE_KEYS)
-    out.values[key] = bounded(state.values[key] + K.valuePerYear[key] * years, base[key], K.maxDrift);
+  for (const key of VALUE_KEYS) out.values[key] = maturedValue(state, key, years, base, K);
   if (retained) {
     if (crossed) retained.character.baseValues = { ...state.values };
     retained.character.agedTo = at;
@@ -331,17 +342,34 @@ export function readCharacterTrajectory(path: CharacterPath, at: number): Scores
 }
 const readings = new WeakMap<object, Map<number, Scores>>();
 
-/** Exact affine pieces of the existing doubly clipped trait law, for rate integration.
- * Boundaries are source age/clipping changes, never a compulsory execution grid. */
-export function characterTraitSegments(
-  path: DeepReadonly<import('../run-schema.ts').CharacterTrajectory>,
-  key: keyof Traits,
-  from: number,
-  to: number,
-): import('../run-schema.ts').ScalarTrajectory {
+/** Satisfaction needs only these eight scores at each interpolation sample.
+ * Outside maturation the existing full reading is constant and already shared. */
+export function scoreNeedInputs(path: CharacterPath, at: number) {
+  const state = path.continuation.state,
+    K = path.parameters;
+  const age = (at - path.bornAt) / YEAR;
+  if (age < K.maturationFrom || age >= K.maturationTo) return readCharacterTrajectory(path, at);
+  const { years, cyears, base } = maturationAt(state, path.bornAt, at, K);
+  return {
+    traits: {
+      emotionality: maturedTrait(state, 'emotionality', years, K),
+      extraversion: maturedTrait(state, 'extraversion', years, K),
+      conscientiousness: maturedTrait(state, 'conscientiousness', cyears, K),
+      openness: maturedTrait(state, 'openness', years, K),
+    },
+    values: {
+      achievement: maturedValue(state, 'achievement', years, base, K),
+      selfDirection: maturedValue(state, 'selfDirection', years, base, K),
+      tradition: maturedValue(state, 'tradition', years, base, K),
+      stimulation: maturedValue(state, 'stimulation', years, base, K),
+    },
+  };
+}
+
+function traitPieces(path: CharacterPath, key: keyof Traits, from: number) {
   const s = path.continuation.state,
     k = path.parameters;
-  if (from < s.character.agedTo || to < from) throw new RangeError('Invalid character path interval');
+  if (from < s.character.agedTo) throw new RangeError('Invalid character path interval');
   const startAge = (s.character.agedTo - path.bornAt) / YEAR;
   const endAge =
     key === 'conscientiousness' ? Math.min(k.maturationTo, k.conscientiousnessUntil) : k.maturationTo;
@@ -351,26 +379,55 @@ export function characterTraitSegments(
     offset = s.character.experience[key] ?? 0;
   const lo = Math.max(0, base - k.maxDrift),
     hi = Math.min(1, base + k.maxDrift);
-  const points = [from, to, path.bornAt + k.maturationFrom * YEAR, path.bornAt + endAge * YEAR];
+  const points = [path.bornAt + k.maturationFrom * YEAR, path.bornAt + endAge * YEAR];
   if (rate !== 0)
     for (const level of [lo, hi, lo - offset, hi - offset]) {
       const age = activeFrom + (level - (s.traits[key] - offset)) / rate;
       if (age >= activeFrom && age <= endAge) points.push(path.bornAt + age * YEAR);
     }
+  const slope = (a: number, b: number) => {
+    const age = (a + (b - a) / 2 - path.bornAt) / YEAR;
+    const raw = s.traits[key] - offset + rate * Math.max(0, Math.min(age, endAge) - activeFrom);
+    const inner = clamp(raw, lo, hi);
+    return age > activeFrom &&
+      age < endAge &&
+      raw > lo &&
+      raw < hi &&
+      inner + offset > lo &&
+      inner + offset < hi
+      ? (rate * 60000) / YEAR
+      : 0;
+  };
+  return { points, slope };
+}
+/** Until the next maturation or clipping boundary a reader needs just one
+ * segment. Use the same midpoint as a full read even very near a boundary. */
+export function traitLine(path: CharacterPath, key: keyof Traits, from: number) {
+  const { points, slope } = traitPieces(path, key, from);
+  return {
+    until: Math.min(...points.filter((t) => t > from)),
+    line: (to: number) => slope(from, to),
+  };
+}
+
+/** Exact affine pieces of the existing doubly clipped trait law, for rate integration.
+ * Boundaries are source age/clipping changes, never a compulsory execution grid. */
+export function characterTraitSegments(
+  path: DeepReadonly<import('../run-schema.ts').CharacterTrajectory>,
+  key: keyof Traits,
+  from: number,
+  to: number,
+): import('../run-schema.ts').ScalarTrajectory {
+  if (to < from) throw new RangeError('Invalid character path interval');
+  const { points, slope } = traitPieces(path, key, from);
+  points.push(from, to);
   const boundaries = [...new Set(points.filter((t) => t >= from && t <= to))].sort((a, b) => a - b);
   const segments: import('../run-schema.ts').ScalarTrajectory['segments'][number][] = [];
   for (let i = 1; i < boundaries.length; i++) {
     const a = required(boundaries[i - 1]),
       b = required(boundaries[i]);
     const initial = readCharacterTrajectory(path, a).traits[key];
-    const age = (a + (b - a) / 2 - path.bornAt) / YEAR;
-    const raw = s.traits[key] - offset + rate * Math.max(0, Math.min(age, endAge) - activeFrom);
-    const inner = clamp(raw, lo, hi);
-    const slope =
-      age > activeFrom && age < endAge && raw > lo && raw < hi && inner + offset > lo && inner + offset < hi
-        ? (rate * 60000) / YEAR
-        : 0;
-    segments.push({ kind: 'linear', from: a, to: b, initial, ratePerMinute: slope });
+    segments.push({ kind: 'linear', from: a, to: b, initial, ratePerMinute: slope(a, b) });
   }
   if (from === to)
     segments.push({ kind: 'constant', from, to, value: readCharacterTrajectory(path, from).traits[key] });

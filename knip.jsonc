@@ -8,7 +8,7 @@
   "workspaces": {
     ".": {
       "entry": [
-        "scripts/{api-doc,bench-calendar,bench-checkpoint,bench-decisions,bench-population,check-runtime,bench-compare,bench-frontier,bench-pair,bench-g7,bench-journal,bench-residents,bench-run,bench-timing,continue-old-engine,deploy,lane,lockfile-sync,pack-smoke,release,site-smoke,suite-lock}.ts",
+        "scripts/{api-doc,bench-calendar,bench-checkpoint,bench-decisions,bench-population,check-runtime,bench-compare,bench-frontier,bench-pair,bench-g7,bench-journal,bench-residents,bench-run,bench-timing,bench-transitions,bench-workshop,continue-old-engine,deploy,lane,lockfile-sync,pack-smoke,release,site-smoke,suite-lock}.ts",
         "scripts/**/*.test.ts",
         // Read by `vite build` and `cf deploy` at the root (scripts/deploy.ts), not imported by source.
         "cloudflare.config.ts"
