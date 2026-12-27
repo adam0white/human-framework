@@ -34,6 +34,8 @@ import {
   characterTraitSegments,
   readCharacterTrait,
   readCharacterTrajectory,
+  scoreNeedInputs,
+  traitLine,
 } from '../character/character.ts';
 import { cloneData } from '../core/clone.ts';
 import { clamp, clamp01, dexp, dpow } from '../core/index.ts';
@@ -226,32 +228,40 @@ type NeedKernelContext = Pick<
     >;
   };
 };
-/** Integrated trait-dependent coefficient. Each piece is affine, possibly capped by minHalfLife. */
-function belongingExposure(context: NeedKernelContext, at: number): number {
+/** Integrate the clipped affine rate. Keep the anchor and first boundary
+ * for one proposal. Longer reads follow every subsequent trait segment. */
+function belongingReader(context: NeedKernelContext, anchorValue: number) {
   const d = context.effective.builtins.NEEDS_DEFAULTS;
-  const path = characterTraitSegments(context.character, 'extraversion', context.continuation.anchor.at, at);
+  const from = context.continuation.anchor.at;
   const scale = LN2 * (context.asleep ? d.asleepRate : 1);
-  let integral = 0;
-  for (const segment of path.segments) {
-    if (segment.kind !== 'linear' && segment.kind !== 'constant')
-      throw new RangeError('Expected affine Character law');
-    const duration = (segment.to - segment.from) / 60000;
-    const initial = segment.kind === 'constant' ? segment.value : segment.initial;
-    const slope = segment.kind === 'constant' ? 0 : segment.ratePerMinute;
+  const { line, until } = traitLine(context.character, 'extraversion', from);
+  const cap = 1 / d.minHalfLife;
+  const accumulate = (integral: number, duration: number, initial: number, slope: number) => {
     const a = (0.5 + initial) / d.belongingAloneHalfLife;
     const b = slope / d.belongingAloneHalfLife;
-    const cap = 1 / d.minHalfLife;
     const split = b === 0 ? duration : Math.max(0, Math.min(duration, (cap - a) / b));
-    const points = [0, split, duration];
-    for (let i = 1; i < points.length; i++) {
-      const left = required(points[i - 1]),
-        right = required(points[i]);
-      const middle = a + b * (left + (right - left) / 2);
-      integral +=
-        middle >= cap ? cap * (right - left) : (right - left) * (a + b * (left + (right - left) / 2));
+    // Preserve the left-to-right sum across both sides and every segment.
+    const left = a + b * (split / 2);
+    const right = a + b * (split + (duration - split) / 2);
+    integral += left >= cap ? cap * split : split * left;
+    integral += right >= cap ? cap * (duration - split) : (duration - split) * right;
+    return integral;
+  };
+  return (at: number) => {
+    if (at >= from && at <= until)
+      return scale * accumulate(0, (at - from) / 60000, anchorValue, at === from ? 0 : line(at));
+    const path = characterTraitSegments(context.character, 'extraversion', from, at);
+    let integral = 0;
+    for (const segment of path.segments) {
+      if (segment.kind !== 'linear' && segment.kind !== 'constant')
+        throw new RangeError('Expected affine Character law');
+      const duration = (segment.to - segment.from) / 60000;
+      const initial = segment.kind === 'constant' ? segment.value : segment.initial;
+      const slope = segment.kind === 'constant' ? 0 : segment.ratePerMinute;
+      integral = accumulate(integral, duration, initial, slope);
     }
-  }
-  return scale * integral;
+    return scale * integral;
+  };
 }
 /** Every interpolation sample in a proposal uses the same semantic anchor.
  * Keep the canonical cells already integrated for varying forcing. A read
@@ -295,11 +305,13 @@ function reservoirReader(context: NeedKernelContext) {
     const varyingRate = id === 'belonging' && !together && !social;
     const varyingForce = id === 'autonomy' && (context.environment.percept.crowding ?? 0) > 0;
     const initial = context.continuation.state[id];
-    if (varyingRate && force === 0)
+    if (varyingRate && force === 0) {
+      const exposure = belongingReader(context, live.traits.extraversion);
       return {
         id,
-        read: (at: number) => target + (initial - target) * dexp(-belongingExposure(context, at)),
+        read: (at: number) => target + (initial - target) * dexp(-exposure(at)),
       };
+    }
     if (!varyingRate && !varyingForce) {
       const equilibrium = target + force / rate;
       return {
@@ -405,7 +417,7 @@ function satisfactionReader(
   return (at: number) => {
     const sleepy = sleep(at);
     const current = read(at, scratch);
-    const { traits: t, values: v } = readCharacterTrajectory(context.character, at),
+    const { traits: t, values: v } = scoreNeedInputs(context.character, at),
       k = d.traitCoefficient;
     let num = 0,
       den = 0;
@@ -462,10 +474,23 @@ function projection(context: NeedKernelContext, read?: ReturnType<typeof reservo
   ]);
   // A field name is a string, a frozen segment serial a number and a
   // mutable segment an object. Their JSON encodings cannot overlap.
+  const daily = dailyPolicy(context.fidelity);
   const readout: (string | number | object)[] = [];
   for (const { field, path } of context.body.readout) {
     readout.push(field);
-    for (const s of path.segments) readout.push(Object.isFrozen(s) ? serial(s) : s);
+    for (const s of path.segments) {
+      // A complete daily cell has no reusable readout identity. A shallow
+      // freeze cannot give a quartic one either, at any resolution.
+      const frozen = Object.isFrozen(s);
+      if (
+        (!frozen && daily) ||
+        (frozen &&
+          s.kind === 'quartic' &&
+          (!Object.isFrozen(s.cell) || !Object.isFrozen(s.cell.coefficients)))
+      )
+        return buildNeedTrajectory(context, premises, read, false);
+      readout.push(frozen ? serial(s) : s);
+    }
   }
   return needPaths.get(`${premises}${JSON.stringify(readout)}`, () =>
     buildNeedTrajectory(context, premises, read),
@@ -482,6 +507,7 @@ function buildNeedTrajectory(
   context: NeedKernelContext,
   premises: string,
   read?: ReturnType<typeof reservoirReader>,
+  reuseFits = true,
 ): import('../run-schema.ts').NeedTrajectory {
   // Body descriptors retain full canonical cells even when materialized inside one.
   // Fit those cells, never a caller-clipped subinterval under the same identity.
@@ -554,20 +580,26 @@ function buildNeedTrajectory(
       }
     const boundaries = [...cuts].sort((a, b) => a - b);
     // Samples at a shared endpoint read the earlier segment.
-    const readers = Object.values(inputs).map((path) => {
-      const ids = path.segments.map((s) => keyOf(s));
-      let first = 0;
-      return (a: number, b: number) => {
-        while (first < ids.length && required(path.segments[first]).to < a) first++;
-        let limit = first;
-        while (limit < ids.length && required(path.segments[limit]).from <= b) limit++;
-        return ids.slice(first, limit);
-      };
-    });
+    const readers =
+      reuseFits &&
+      Object.values(inputs).map((path) => {
+        const ids = path.segments.map((s) => keyOf(s));
+        let first = 0;
+        return (a: number, b: number) => {
+          while (first < ids.length && required(path.segments[first]).to < a) first++;
+          let limit = first;
+          while (limit < ids.length && required(path.segments[limit]).from <= b) limit++;
+          return ids.slice(first, limit);
+        };
+      });
     for (let i = 1; i < boundaries.length; i++) {
       const a = boundaries[i - 1],
         b = boundaries[i];
       if (a === undefined || b === undefined) continue;
+      if (!readers) {
+        fit(a, b);
+        continue;
+      }
       const read = readers.map((scan) => scan(a, b));
       let fitted = false;
       const known = needFits.get(`${premises}${a},${b}${JSON.stringify(read)}`, () => {

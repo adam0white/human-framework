@@ -1,5 +1,9 @@
 # HF 5 performance and replay
 
+For the next solver and its full per-operation trade-offs see
+[continuous stepping against 5.0.0](continuous-5.md). The original
+comparisons below use the released 5.0.0 engine.
+
 ## Measurements on 27 December 2026
 
 HF 5 reduced the median and the 95th percentile in all 25 paired
@@ -425,6 +429,21 @@ with the longer one that requested it. The derivative tolerance now scales
 with the cell. The [recliner case](../packages/human/test/run-doze-crossing.test.ts)
 brackets the old reversal. Both step schedules must allocate the same
 single draw and reproduce the same random cursor.
+
+For the package-level reproduction on December 27, use lab-xqg8 and the authoring
+helpers in the games checkout at `80a7e2f6`. Call `watchSpec(7, {})` with id
+`doze` and seed 7. Create `watchPerson('a', 'A', 'male', 30)`, clear relationships
+and voices, set sleep pressure to `0.38363037109375` and choose a reclined posture
+with stimulation 0.2. Issue empty steps from `WATCH_START` for fourteen hours.
+
+| Step size  | Games' patched HF 4.17.0 | Registry HF 5.0.0   |
+| ---------- | ------------------------ | ------------------- |
+| 60 minutes | Throws on step 9         | Completed 14 steps  |
+| 15 minutes | Throws on step 36        | Completed 56 steps  |
+| 1 minute   | Throws on step 531       | Completed 840 steps |
+
+This forcing differs from an ordinary Watch session. This verifies the public
+engine repair. It leaves the existing games' runtime and their archive identities intact.
 
 In a [five-day run without meals](../packages/human/test/run-body-branches.test.ts),
 the crisis integral first reached `1.2643e-17` at 203,852,511 ms. A

@@ -1,7 +1,17 @@
-# HF 5 candidate · 2026-12-27
+# HF 5.0.1 solver candidate · 2026-12-27
 
-The remaining release gates are in [the roadmap](docs/roadmap.md). The local candidate identifies
-itself as `@adam0white/human-framework@5.0.0`, build `e26d24ee387fd476a3ca9b9e7e5f9f2d28b37ecae930386860073ecaf54981db`.
+The [paired controls](docs/continuous-5.md) cut three-year stepping by 26–28%
+on this host. Export got slower. Leave Watch on ordinary time and all existing
+worlds on their original runtimes. Release 5.0.1 only after the
+[delivery checks](docs/roadmap.md#current-work--2026-12-27).
+The home and Exile use 5.0.0. Their versions can remain independently pinned.
+
+## HF 5.0.0 published · 2026-12-27
+
+The [release receipt](docs/releases.md) covers the source, npm provenance, cold consumer,
+replay and live home at [7a770290](https://github.com/adam0white/human-framework/commit/7a7702901a0af2214b3747b5f4a2a03b4ac993b9).
+The [roadmap](docs/roadmap.md) retains the continuous three-year target and outside measurements.
+The release is `@adam0white/human-framework@5.0.0`, build `e26d24ee387fd476a3ca9b9e7e5f9f2d28b37ecae930386860073ecaf54981db`.
 See [performance](docs/performance-5.md), [the time experiment](docs/time-passage.md) and
 [the decision control](docs/decision-evidence.md). Keep Watch on ordinary time. The local
 replay comparator returned 0 for a cold copy, 1 for changed advice and 2 for a damaged archive.

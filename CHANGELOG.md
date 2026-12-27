@@ -11,6 +11,23 @@ version, stamped with build and schema hashes in `RUN_ENGINE`. See the version p
 Each released section opens with `Engine: X.Y.Z.` matching `ENGINE_VERSION`; the script refuses otherwise. Use
 absolute links in sections, since they are copied into the release page.
 
+## [5.0.1] — 2026-12-27
+
+Engine: 5.0.1.
+
+### Changed
+
+- Reuse body readings across columns of the same numerical fit. Each column still decides
+  independently when to subdivide. The needs solver reads only the character scores it uses.
+
+### Fixed
+
+- Freezing a polynomial object alone leaves its coefficient arrays mutable.
+  A later reading can now observe a corrected coefficient instead of reusing a stale result.
+
+Start a new run with 5.0.1. Restore and replay each existing archive with the exact build
+that wrote it. The archive schema is unchanged. The new engine has a distinct build stamp.
+
 ## [5.0.0] — 2026-12-27
 
 Engine: 5.0.0.

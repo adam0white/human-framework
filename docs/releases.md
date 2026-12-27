@@ -4,6 +4,14 @@ Moved verbatim from HANDOFF.md on 2026-10-20 (owner: "Trim handoff and other doc
 
 > Each receipt records its release-time state. Historical site pins, “latest” labels and follow-up instructions are not current deployment or queue status. Package publication, SDK artifacts, game deployment and owner acceptance are separate outcomes. See [HANDOFF](../HANDOFF.md) for the current coordination state.
 
+## HF 5.0.0 · 2026-12-27
+
+[Release v5.0.0](https://github.com/adam0white/human-framework/releases/tag/v5.0.0) names signed main [7a770290](https://github.com/adam0white/human-framework/commit/7a7702901a0af2214b3747b5f4a2a03b4ac993b9). [PR 241](https://github.com/adam0white/human-framework/pull/241) resolved the hosted review finding on double credit for a retained evidence ID. [Main CI](https://github.com/adam0white/human-framework/actions/runs/52164992172) passed before the tag. The local release ran 806 tests in 209 files. [The npm publisher](https://github.com/adam0white/human-framework/actions/runs/52175524377) succeeded at 21:42 UTC.
+
+A fresh consumer installed `@adam0white/human-framework@5.0.0` from the registry at 21:47 UTC. `npm audit signatures` verified one registry signature and one attestation. The registry and GitHub archives decompress to identical bytes, SHA-256 `97bc0913bf353aae44f0a65e863e8c022b2141456a5a332f4e79a5b54fa5cefb`. The npm integrity is `sha512-mXtF5+joBjmcpBxOGv3EL+QSvX4KPXbkB27YnLBLE5Jrf4cFepYoGjbLMKC0oJIagaxtc1OebjCm4O57zD5HFA==`. The [minimal example](../packages/human/examples/minimal.ts) completed three actions and replayed with full hash `b6c1f18232db0357b182bc31aa880bf0264d8760fa9f340fc5ef75b8a9d98b3c`. Engine build `e26d24ee387fd476a3ca9b9e7e5f9f2d28b37ecae930386860073ecaf54981db`, schema `76b1f1029ef2c426292a6df4bea35046971e320a0a5fd265513771e63fac6546`.
+
+The [home manifest](https://human.adamwhite.work/release.json) named this commit after deployment to `hf-home`, Cloudflare version `a98cc4d3-10db-4f04-87e2-1c6dc8262eb0`. The two demonstrations use 5.0.0. The six story games retain 4.17.0. For older runs and exports, keep their matching runtime or begin a new run.
+
 ## HF 4.19.0 — 2026-12-23
 
 [Release v4.19.0](https://github.com/adam0white/human-framework/releases/tag/v4.19.0) names source [`13051569`](https://github.com/adam0white/human-framework/commit/1305156977cb3770f2f2832501247300a9704c3b), the merge of [PR 238](https://github.com/adam0white/human-framework/pull/238). [Main CI 51342675168](https://github.com/adam0white/human-framework/actions/runs/51342675168) passed on that commit before the tag, and [npm publish 51344446100](https://github.com/adam0white/human-framework/actions/runs/51344446100) succeeded. The behaviour was merged in [PR 237](https://github.com/adam0white/human-framework/pull/237); its hosted review reported no findings.

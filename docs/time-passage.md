@@ -398,3 +398,20 @@ trial restored harvest to first place. The reverse substitution left
 harvest first in the ordinary scores. These are arithmetic checks on
 recorded choices. They cannot establish a season-long counterfactual.
 Watch continues to run ordinary days.
+
+### First disagreements on both held-out seeds
+
+The [Watch record](https://github.com/adam0white/games/blob/main/games/watch/docs/time-passage-2026-12-27.md)
+extends the comparison to the three residents outside the tolerance.
+A read-only observer reproduced all four dusk saves and separate actor,
+world and queue records from the earlier development snapshot. The
+available actions and vetoes agreed on all 402 paired resident-days.
+The chosen action differed on 206 of them.
+
+On the first disagreement for each resident the ordinary choice was
+sling practice. The trial choice was craft. Swapping only the count of
+craft samples in the uncertainty term reversed all three winners in
+both directions. On seed 11 Idris had practised for 120 hours in both
+runs. Only the ordinary schedule produced a second observed outcome.
+This isolates a change in expectation despite equal recorded hours.
+The later effect on a full season of practice remains unresolved.

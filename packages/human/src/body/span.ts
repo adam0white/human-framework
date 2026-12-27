@@ -461,6 +461,13 @@ export function quarticCoefficients(values: readonly number[]): ScalarCell['coef
   }
   return [q0, q1, q2, q3, q4];
 }
+type SampleColumn<Row> = {
+  project: (row: Row) => number;
+  work: { fits: number };
+  pieces: ScalarTrajectory['segments'][number][];
+};
+const readoutDepth = (span: number) => Math.max(20, halvingsToOneMs(span) + 1);
+
 /** Quartic interpolation for closed readout algebra; refine by midpoint residual.
  * A kink (a clip or a max) is isolated by bisection down to the 1 ms floor, so the depth
  * limit scales with the span: 20 levels reach 1 ms only for spans up to 2^20 ms, and a
@@ -471,48 +478,91 @@ export function sampledPath(
   to: number,
   f: (at: number) => number,
   depth = 0,
-  maxDepth = Math.max(20, halvingsToOneMs(to - from) + 1),
+  maxDepth = readoutDepth(to - from),
   work = { fits: 0 },
   tolerance = 1e-12,
   beforeFit?: () => void,
 ): ScalarTrajectory['segments'] {
-  if (to === from) return [{ kind: 'constant', from, to, value: f(from) }];
-  beforeFit?.();
-  if (++work.fits > 8192) throw new EngineLimitError('limit-exceeded: readout interpolation');
+  const column: SampleColumn<number> = { project: (n) => n, work, pieces: [] };
+  fitColumns(from, to, [column], f, tolerance, depth, maxDepth, beforeFit);
+  return column.pieces;
+}
+
+/** Sample coincident paths once per time. Each path keeps its own subdivision
+ * decisions, errors and work limit, exactly as if fitted in isolation. */
+export function sampledColumns<Row>(
+  from: number,
+  to: number,
+  columns: readonly ((row: Row) => number)[],
+  evaluate: (at: number) => Row,
+  tolerance: number,
+): ScalarTrajectory['segments'][] {
+  const paths = columns.map((project): SampleColumn<Row> => ({ project, work: { fits: 0 }, pieces: [] }));
+  fitColumns(from, to, paths, evaluate, tolerance, 0, readoutDepth(to - from));
+  return paths.map((column) => column.pieces);
+}
+function fitColumns<Row>(
+  from: number,
+  to: number,
+  active: readonly SampleColumn<Row>[],
+  evaluate: (at: number) => Row,
+  tolerance: number,
+  depth: number,
+  maxDepth: number,
+  beforeFit?: () => void,
+): void {
+  if (!active.length) return;
+  if (to === from) {
+    const row = evaluate(from);
+    for (const { project, pieces } of active)
+      pieces.push({ kind: 'constant', from, to, value: project(row) });
+    return;
+  }
+  for (const { work } of active) {
+    beforeFit?.();
+    if (++work.fits > 8192) throw new EngineLimitError('limit-exceeded: readout interpolation');
+  }
   const span = to - from;
-  const q = quarticCoefficients([
-    f(from),
-    f(from + 0.25 * span),
-    f(from + 0.5 * span),
-    f(from + 0.75 * span),
-    f(to),
-  ]);
+  const a = evaluate(from),
+    b = evaluate(from + 0.25 * span),
+    c = evaluate(from + 0.5 * span),
+    d = evaluate(from + 0.75 * span),
+    e = evaluate(to);
   const minutes = span / 60000;
-  let error = 0;
-  for (const x of [0.125, 0.375, 0.625, 0.875]) {
+  const checks = [0.125, 0.375, 0.625, 0.875].map((x) => {
     const at = from + x * span;
     // Reconstruct the coordinate as evaluateCell does. Using x directly
     // would change rounded values near wide or fractional sample clocks.
-    const t = (at - from) / 60000 / minutes;
-    const predicted = (((q[4] * t + q[3]) * t + q[2]) * t + q[1]) * t + q[0];
-    error = Math.max(error, Math.abs(f(at) - predicted));
+    return { row: evaluate(at), t: (at - from) / 60000 / minutes };
+  });
+  const retry: SampleColumn<Row>[] = [];
+  for (const column of active) {
+    const project = column.project;
+    const q = quarticCoefficients([project(a), project(b), project(c), project(d), project(e)]);
+    let error = 0;
+    for (const { row, t } of checks) {
+      const predicted = (((q[4] * t + q[3]) * t + q[2]) * t + q[1]) * t + q[0];
+      error = Math.max(error, Math.abs(project(row) - predicted));
+    }
+    if (error > tolerance && span > 1) {
+      if (depth >= maxDepth) throw new EngineLimitError('limit-exceeded: readout interpolation');
+      retry.push(column);
+      continue;
+    }
+    const cell = {
+      originMs: from,
+      leftOffsetMinutes: 0,
+      rightOffsetMinutes: minutes,
+      coefficients: q,
+      estimatedError: error,
+    };
+    column.pieces.push({ kind: 'quartic', from, to, cell });
   }
-  if (error > tolerance && span > 1) {
-    if (depth >= maxDepth) throw new EngineLimitError('limit-exceeded: readout interpolation');
+  if (retry.length) {
     const mid = from + Math.floor(span / 2);
-    return [
-      ...sampledPath(from, mid, f, depth + 1, maxDepth, work, tolerance, beforeFit),
-      ...sampledPath(mid, to, f, depth + 1, maxDepth, work, tolerance, beforeFit),
-    ];
+    fitColumns(from, mid, retry, evaluate, tolerance, depth + 1, maxDepth, beforeFit);
+    fitColumns(mid, to, retry, evaluate, tolerance, depth + 1, maxDepth, beforeFit);
   }
-  const cell = {
-    originMs: from,
-    leftOffsetMinutes: 0,
-    rightOffsetMinutes: minutes,
-    coefficients: q,
-    estimatedError: error,
-  };
-  return [{ kind: 'quartic', from, to, cell }];
 }
 /** Detached data clone; DeepReadonly maps tuple arrays to readonly arrays in v3. */
 export function copy<T>(value: DeepReadonly<T>): T {

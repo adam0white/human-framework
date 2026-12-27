@@ -12,7 +12,7 @@ meets that game's requirements. The new Exile world can start fresh.
 **Release acceptance.** Require the full local lane, independent hosted behaviour review,
 a signed revision, green aggregate CI on the exact revision, published package and source
 artifacts, a consumer installed from the package, successful replay and a checked home
-manifest. Source results below apply to the HF 5 candidate. Consult [HANDOFF](../HANDOFF.md)
+manifest. HF 5.0.0 met these gates on December 27. See the [release receipt](releases.md)
 for publication and deployment evidence. The [inventory review](faculty-inventory.md) covers
 the 23 missing and 34 partial rows of the original 142-row census, including simulation limits.
 
@@ -45,11 +45,15 @@ the 23 missing and 34 partial rows of the original 142-row census, including sim
 
 ### Evidence still needed
 
-| Checkpoint                         | Evidence needed                                                                                                                                                                                                                                                              |
-| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2027-01-10                         | Identify the first post-passage decision that changes subsequent practice in Watch 3 and 11. Retain the held-out failures. Use a fresh seed for any new adoption decision. Recheck the cost of ordinary years in a maintained recipient before recommending a long-run port. |
-| 2027-01-17                         | Recheck dated device-only and host-only receipts with the games ledger. A physical device, an eligible participant or an actual delivery must be available for those claims. No fabricated acknowledgement.                                                                  |
-| First outside cohort or 2027-03-01 | Adam's previously reserved decision on prediction availability and opening labels. No automatic date-based release of labels.                                                                                                                                                |
+The [next continuous solver](continuous-5.md) meets the relative timing
+gate in both run orders. The best three-year step still took 20.038 s.
+The two-second targets for stepping and restore remain open.
+
+| Checkpoint                         | Evidence needed                                                                                                                                                                                                                                                                                         |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2027-01-10                         | Test how the [first changed practice](time-passage.md#first-disagreements-on-both-held-out-seeds) propagates to autumn. Retain the held-out failures. Use a fresh seed for any new adoption decision. Recheck the cost of ordinary years in a maintained recipient before recommending a long-run port. |
+| 2027-01-17                         | Recheck dated device-only and host-only receipts with the games ledger. A physical device, an eligible participant or an actual delivery must be available for those claims. No fabricated acknowledgement.                                                                                             |
+| First outside cohort or 2027-03-01 | Adam's previously reserved decision on prediction availability and opening labels. No automatic date-based release of labels.                                                                                                                                                                           |
 
 The tables below preserve their original dates, terminology and earlier acceptance criteria.
 The review above supersedes expired assignments. The original dates do not place a new

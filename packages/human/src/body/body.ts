@@ -46,6 +46,7 @@ import {
   positiveInterval,
   rebaseHazard,
   required,
+  sampledColumns,
   sampledPath,
   scalarAt,
   smooth,
@@ -184,7 +185,15 @@ export function circadianAlertness(at: number, peakMs: number): number {
   const d = ((((m - (peak - 120) + 720) % 1440) + 1440) % 1440) - 720;
   return clip(0.5 + 0.5 * dcos((2 * Math.PI * (m - peak)) / 1440) - 0.12 * dexp((-d * d) / (2 * 60 * 60)));
 }
-function readSleep(b: T.DeepReadonly<T.BodyState>, at: number, p: T.DeepReadonly<T.Effective_BODY_DEFAULTS>) {
+type SleepAndBladder = Pick<
+  T.BodyState,
+  'asleep' | 'circadianPeakMs' | 'sleepPressure' | 'sleepDebtHours' | 'bladder'
+>;
+function readSleep(
+  b: T.DeepReadonly<SleepAndBladder>,
+  at: number,
+  p: T.DeepReadonly<T.Effective_BODY_DEFAULTS>,
+) {
   const alertness = circadianAlertness(at, b.circadianPeakMs),
     debt = p.sleepinessDebtWeight * (1 - dexp(-b.sleepDebtHours / 8));
   const sleepiness = clip(
@@ -192,13 +201,20 @@ function readSleep(b: T.DeepReadonly<T.BodyState>, at: number, p: T.DeepReadonly
   );
   return { alertness, debt, sleepiness };
 }
+function perceivedSleepiness(
+  sleep: ReturnType<typeof readSleep>,
+  p: T.DeepReadonly<T.Effective_BODY_DEFAULTS>,
+) {
+  return clip(sleep.sleepiness - p.debtUnderperception * sleep.debt);
+}
 export function readBody(
   b: T.DeepReadonly<T.BodyState>,
   at: number,
   p: T.DeepReadonly<T.Effective_BODY_DEFAULTS>,
   perception: T.DeepReadonly<T.BodyPerceptionContext> = { fasting: false, fastingDays: 0 },
 ): T.BodyReadout {
-  const { alertness, debt, sleepiness } = readSleep(b, at, p);
+  const sleep = readSleep(b, at, p);
+  const { alertness, sleepiness } = sleep;
   const fatigueOf = (s: number) =>
     clip(1 - (1 - b.exertion) * (1 - 0.5 * s) * (1 - p.depletionFatigueWeight * clip(b.depletion)));
   const fatigue = fatigueOf(sleepiness),
@@ -221,7 +237,7 @@ export function readBody(
     : 0;
   const damp = (v: number, k: number) =>
     clip(k * fa * smooth(required(p.fastingBreakthrough[0]), required(p.fastingBreakthrough[1]), v));
-  const ps = clip(sleepiness - p.debtUnderperception * debt);
+  const ps = perceivedSleepiness(sleep, p);
   return {
     hunger: 1 - b.satiety,
     thirst: 1 - b.hydration,
@@ -371,11 +387,14 @@ function sourcePain(b: T.DeepReadonly<T.BodyState>, p: T.DeepReadonly<T.Effectiv
   safe *= 1 - 0.5 * smooth(0.15, 0, b.hydration);
   return clip(1 - safe);
 }
-const analyticComponents: Partial<Record<T.BodyComponent, (b: T.BodyState, id: string | null) => number>> = {
+const storeComponents: Partial<Record<T.BodyComponent, (b: SleepAndBladder) => number>> = {
   'sleep-pressure': (b) => b.sleepPressure,
   'sleep-debt-hours': (b) => b.sleepDebtHours,
   'bladder-fill': (b) => b.bladder.fill,
   'bladder-pending': (b) => b.bladder.pending,
+};
+const analyticComponents: Partial<Record<T.BodyComponent, (b: T.BodyState, id: string | null) => number>> = {
+  ...storeComponents,
   'exposure-recent': (b, id) => required(b.exposures[required(id)]).recent,
   'exposure-cumulative-dose': (b, id) => required(b.exposures[required(id)]).cumulative,
   'injury-bleeding-per-day': (b, id) => required(b.injuries.find((i) => i.id === id)?.bleeding),
@@ -500,22 +519,18 @@ const branchGate = (
     return code;
   };
 };
-function exactState(
-  b: T.BodyState,
+function exactStores(
+  b: SleepAndBladder,
   base: T.DeepReadonly<T.BodyVector>,
-  start: number,
-  at: number,
+  t: number,
   ctx: T.DeepReadonly<T.BodyKernelSpan>,
-): T.BodyState {
-  const t = (at - start) / 60000,
-    p = ctx.effective.builtins.BODY_DEFAULTS,
+): SleepAndBladder {
+  const p = ctx.effective.builtins.BODY_DEFAULTS,
     e = ctx.effective.builtins.ENVIRONMENT_DEFAULTS,
     q = ctx.effective.builtins.BLADDER_DEFAULTS;
   const tau = b.asleep
     ? p.sleepTau * (1 + e.coldSleep * (ctx.environment.cold ?? 0))
     : p.wakeTau * (1 - e.darkWake * (ctx.environment.dark ?? 0));
-  const age = ageYearsAt(ctx.life.birthAt, start) + (at - start) / YEAR;
-  b.fitness = Math.min(b.fitness, maxFitnessForAge(age, ctx.effective.builtins.LIFE_DEFAULTS));
   const s0 = base.sleepPressure;
   b.sleepPressure = b.asleep ? s0 * dexp(-t / tau) : 1 - (1 - s0) * dexp(-t / tau);
   if (b.asleep) {
@@ -533,6 +548,20 @@ function exactState(
   }
   b.bladder.pending = base.bladderPending * dexp((-LN2 * t) / q.halfLife);
   b.bladder.fill = clip(base.bladderFill + q.basePerMinute * t + base.bladderPending - b.bladder.pending);
+  return b;
+}
+function exactState(
+  b: T.BodyState,
+  base: T.DeepReadonly<T.BodyVector>,
+  start: number,
+  at: number,
+  ctx: T.DeepReadonly<T.BodyKernelSpan>,
+): T.BodyState {
+  const t = (at - start) / 60000,
+    p = ctx.effective.builtins.BODY_DEFAULTS;
+  const age = ageYearsAt(ctx.life.birthAt, start) + (at - start) / YEAR;
+  b.fitness = Math.min(b.fitness, maxFitnessForAge(age, ctx.effective.builtins.LIFE_DEFAULTS));
+  exactStores(b, base, t, ctx);
   for (const i of b.injuries) {
     const x = base.injuries.find((x) => x.id === i.id);
     if (x?.bleedingPerDay !== null && x?.bleedingPerDay !== undefined)
@@ -553,6 +582,114 @@ function exactState(
     }
   }
   return b;
+}
+/** Interpolation and boundary searches in one canonical cell can share
+ * read-only samples. The retained state always gets a fresh bodyAt(stop). */
+function cellReader(
+  source: T.BodyState,
+  keys: readonly T.BodyFieldKey[],
+  cells: readonly T.DeepReadonly<T.ScalarCell>[],
+  base: T.DeepReadonly<T.BodyVector>,
+  start: number,
+  end: number,
+  ctx: T.DeepReadonly<T.BodyKernelSpan>,
+) {
+  type Sample = {
+    at: number;
+    body?: T.BodyState;
+    stores?: SleepAndBladder;
+    sleep?: ReturnType<typeof readSleep>;
+    readout?: T.BodyReadout;
+    capacities?: ReturnType<typeof readCapacities>;
+  };
+  const samples = new Map<number, Sample>();
+  const sample = (at: number) => {
+    let row = samples.get(at);
+    if (!row) {
+      row = { at };
+      samples.set(at, row);
+    }
+    return row;
+  };
+  const bodyAt = (at: number) =>
+    exactState(
+      materialize(
+        source,
+        keys,
+        cells.map((cell) => evaluateCell(cell, at)),
+      ),
+      base,
+      start,
+      at,
+      ctx,
+    );
+  const body = (row: Sample) => (row.body ??= bodyAt(row.at));
+  const viewAt = (at: number) => body(sample(at));
+  const buildPaths = (): CellPaths => {
+    const p = ctx.effective.builtins.BODY_DEFAULTS;
+    const fixedCapacity = source.injuries.length ? undefined : readCapacities(source);
+    // After other fields meet tolerance, sleep and bladder need no numerical
+    // body or record copies. They use the same analytic law as exactState.
+    const stores = (row: Sample) => {
+      if (row.body) return row.body;
+      row.stores ??= exactStores(
+        {
+          asleep: source.asleep,
+          circadianPeakMs: source.circadianPeakMs,
+          sleepPressure: 0,
+          sleepDebtHours: 0,
+          bladder: { fill: 0, pending: 0 },
+        },
+        base,
+        (row.at - start) / 60000,
+        ctx,
+      );
+      return row.stores;
+    };
+    const sleep = (row: Sample) => (row.sleep ??= readSleep(stores(row), row.at, p));
+    const read = (row: Sample) => (row.readout ??= readBody(body(row), row.at, p, ctx.perception));
+    type Name = (typeof readoutNames)[number];
+    type Column = (row: Sample) => number;
+    const project = (name: Name): Column => {
+      if (name === 'moving' || name === 'manipulation' || name === 'sight')
+        return (row) => {
+          row.capacities ??= fixedCapacity ?? readCapacities(body(row));
+          return row.capacities[name];
+        };
+      if (name === 'sleepiness' || name === 'alertness')
+        return (row) => row.readout?.[name] ?? sleep(row)[name];
+      if (name === 'perceived-sleepiness')
+        return (row) => row.readout?.perceived.sleepiness ?? perceivedSleepiness(sleep(row), p);
+      if (name.startsWith('perceived-')) {
+        const field = name.slice(10) as keyof T.BodyReadout['perceived'];
+        return (row) => read(row).perceived[field];
+      }
+      return (row) => read(row)[name as Exclude<keyof T.BodyReadout, 'perceived'>];
+    };
+    const columns: Column[] = [];
+    const indices: Partial<Record<Name, number>> = {};
+    const readout = readoutNames.map((name) => {
+      // These clipped source laws coincide over the entire cell.
+      if (!ctx.perception.fasting && name === 'perceived-hunger') name = 'hunger';
+      if (!ctx.perception.fasting && name === 'perceived-thirst') name = 'thirst';
+      if (fixedCapacity && name === 'perceived-pain') name = 'pain';
+      if (fixedCapacity && (name === 'manipulation' || name === 'sight')) name = 'moving';
+      indices[name] ??= columns.push(project(name)) - 1;
+      return required(indices[name]);
+    });
+    const fields = keys.map(({ component, recordId }) => {
+      const store = storeComponents[component];
+      if (store) return columns.push((row) => store(stores(row))) - 1;
+      const field = analyticComponents[component];
+      return field ? columns.push((row) => field(body(row), recordId)) - 1 : null;
+    });
+    const paths = sampledColumns(start, end, columns, sample, numericalTolerance(ctx.fidelity));
+    return {
+      fields: fields.map((i) => (i === null ? null : required(paths[i]))),
+      readout: readout.map((i) => required(paths[i])),
+    };
+  };
+  return { bodyAt, viewAt, buildPaths };
 }
 const trainingRate = (effort: number, kd: number, p: T.DeepReadonly<T.Effective_BODY_DEFAULTS>) =>
   effort > p.trainingEffort ? (kd * p.trainingRatio * (effort - p.trainingEffort)) / 0.6 : 0;
@@ -1110,23 +1247,6 @@ function constantBodyTrajectory(
   ctx: T.DeepReadonly<T.BodyKernelSpan>,
 ): T.BodyTrajectory {
   const v = flatten(bodyVector(b));
-  const names = [
-    'hunger',
-    'thirst',
-    'sleepiness',
-    'fatigue',
-    'pain',
-    'capacity',
-    'alertness',
-    'perceived-hunger',
-    'perceived-thirst',
-    'perceived-sleepiness',
-    'perceived-fatigue',
-    'perceived-pain',
-    'moving',
-    'manipulation',
-    'sight',
-  ] as const;
   return {
     // A zero-length probe follows the same condition as the full span.
     // Only the trajectory ID includes the anchor. Changing the condition
@@ -1139,7 +1259,7 @@ function constantBodyTrajectory(
       field,
       path: { from, to, segments: [{ kind: 'constant', from, to, value: required(v.values[i]) }] },
     })),
-    readout: names.map((field) => {
+    readout: readoutNames.map((field) => {
       const f = (at: number) => {
         if (field === 'moving' || field === 'manipulation' || field === 'sight')
           return readCapacities(b)[field];
@@ -1614,28 +1734,7 @@ const advance: T.BodyOwner['advance'] = (state, ctx) => {
       }
     }
     const keys = c.cells.map((x) => x.field);
-    const bodyAt = (t: number) =>
-      exactState(
-        materialize(
-          b,
-          keys,
-          cells.map((cell) => evaluateCell(cell, t)),
-        ),
-        c.anchor,
-        start,
-        t,
-        ctx,
-      );
-    // Read-only views share one materialization per sample time: the 15 readouts,
-    // analytic paths and boundary searches sample the same cell at the same times.
-    const views = new Map<number, T.BodyState>();
-    const viewAt = (t: number) => {
-      const hit = views.get(t);
-      if (hit) return hit;
-      const v = bodyAt(t);
-      views.set(t, v);
-      return v;
-    };
+    const { bodyAt, viewAt, buildPaths } = cellReader(b, keys, cells, c.anchor, start, end, ctx);
     const integral = (t: number) => (hazardCell ? evaluateCell(hazardCell, t) : d.hazard.acceptedIntegral);
     let stop = Math.min(ctx.to, end);
     let physical = false;
@@ -1658,59 +1757,17 @@ const advance: T.BodyOwner['advance'] = (state, ctx) => {
       stop = eligibleAt;
       boundary = { key: h.key, at: stop, operation: 'allocate' };
     }
-    // Cells cover the full canonical numerical dependency, not just the caller target.
-    // The sampled paths are a pure function of the cell and the body's non-integrated
-    // fields, so every probe of this cell reuses them (see core/memo.ts).
-    const readPaths = () =>
-      cellPaths.get(premisesOf(keys) + JSON.stringify([c.cells, c.anchor, start, end]), () => {
-        const fixedCapacity = b.injuries.length ? undefined : readCapacities(b);
-        const reads = new Map<number, T.BodyReadout>();
-        const read = (t: number) => {
-          const hit = reads.get(t);
-          if (hit) return hit;
-          const r = readBody(viewAt(t), t, ctx.effective.builtins.BODY_DEFAULTS, ctx.perception);
-          reads.set(t, r);
-          return r;
-        };
-        type Name = (typeof readoutNames)[number];
-        const fitted: Partial<Record<Name, T.ScalarTrajectory['segments']>> = {};
-        const fit = (name: Name) => {
-          // The source laws coincide exactly on these whole cells. All
-          // materialized stores and pain are clipped to the unit interval.
-          if (!ctx.perception.fasting && name === 'perceived-hunger') name = 'hunger';
-          if (!ctx.perception.fasting && name === 'perceived-thirst') name = 'thirst';
-          if (fixedCapacity && name === 'perceived-pain') name = 'pain';
-          if (fixedCapacity && (name === 'manipulation' || name === 'sight')) name = 'moving';
-          fitted[name] ??= numericalPath(
-            start,
-            end,
-            (t) => {
-              if (name === 'moving' || name === 'manipulation' || name === 'sight')
-                return (fixedCapacity ?? readCapacities(viewAt(t)))[name];
-              if (name.startsWith('perceived-'))
-                return read(t).perceived[name.slice(10) as keyof T.BodyReadout['perceived']];
-              return read(t)[name as Exclude<keyof T.BodyReadout, 'perceived'>];
-            },
-            ctx.fidelity,
-          );
-          return required(fitted[name]);
-        };
-        return {
-          fields: keys.map((field) => {
-            const project = analyticComponents[field.component];
-            return project
-              ? numericalPath(start, end, (t) => project(viewAt(t), field.recordId), ctx.fidelity)
-              : null;
-          }),
-          readout: readoutNames.map(fit),
-        };
-      });
+    // A full daily cell has no suffix for the next probe. Keep using any
+    // existing fit, but avoid serializing and retaining a new one in that case.
+    const wholeDayCell = dailyPolicy(ctx.fidelity) && at === start && stop === end;
     const seen = pathsOfCells.get(c.cells);
     const derived =
       seen && seen.anchor === c.anchor && seen.end === end && seen.premises === premisesOf(keys)
         ? seen.paths
-        : readPaths();
-    if (derived !== seen?.paths)
+        : wholeDayCell
+          ? buildPaths()
+          : cellPaths.get(premisesOf(keys) + JSON.stringify([c.cells, c.anchor, start, end]), buildPaths);
+    if (!wholeDayCell && derived !== seen?.paths)
       pathsOfCells.set(c.cells, { premises: premisesOf(keys), anchor: c.anchor, end, paths: derived });
     coverageTo = end;
     for (let i = 0; i < keys.length; i++) {
