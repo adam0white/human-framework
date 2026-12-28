@@ -5,7 +5,7 @@
 import { cloneData } from '../core/clone.ts';
 import { dcos, dexp, dlog } from '../core/libm.ts';
 import { EngineLimitError } from '../core/limit.ts';
-import { keyOf, Memo } from '../core/memo.ts';
+import { keyOf } from '../core/memo.ts';
 import { maxFitnessForAge, metabolismForAge, modifiersForAge } from '../lifecourse/lifecourse.ts';
 import { hashCanonical } from '../run-canonical.ts';
 import type * as T from '../run-schema.ts';
@@ -416,11 +416,10 @@ const readoutNames = [
   'manipulation',
   'sight',
 ] as const;
-const cellPaths = new Memo<{
+type CellPaths = {
   fields: readonly (readonly T.ScalarTrajectory['segments'][number][] | null)[];
   readout: readonly (readonly T.ScalarTrajectory['segments'][number][])[];
-}>(256);
-type CellPaths = ReturnType<(typeof cellPaths)['get']>;
+};
 /** What the integration of one canonical cell set leaves in the continuation. */
 type CellStep = {
   anchor: T.BodyVector;
@@ -1757,17 +1756,18 @@ const advance: T.BodyOwner['advance'] = (state, ctx) => {
       stop = eligibleAt;
       boundary = { key: h.key, at: stop, operation: 'allocate' };
     }
-    // A full daily cell has no suffix for the next probe. Keep using any
-    // existing fit, but avoid serializing and retaining a new one in that case.
-    const wholeDayCell = dailyPolicy(ctx.fidelity) && at === start && stop === end;
+    // A full cell has no suffix for the next probe. Reuse any existing
+    // fit. Only a partial cell needs to keep a new fit, keyed by the
+    // immutable cell set and all its non-numerical premises.
+    const whole = at === start && stop === end;
     const seen = pathsOfCells.get(c.cells);
     const derived =
       seen && seen.anchor === c.anchor && seen.end === end && seen.premises === premisesOf(keys)
         ? seen.paths
-        : wholeDayCell
+        : whole
           ? buildPaths()
-          : cellPaths.get(premisesOf(keys) + JSON.stringify([c.cells, c.anchor, start, end]), buildPaths);
-    if (!wholeDayCell && derived !== seen?.paths)
+          : freezeData(buildPaths());
+    if (!whole && derived !== seen?.paths)
       pathsOfCells.set(c.cells, { premises: premisesOf(keys), anchor: c.anchor, end, paths: derived });
     coverageTo = end;
     for (let i = 0; i < keys.length; i++) {
@@ -2288,22 +2288,18 @@ function forecast(
       };
       let width = initialWidth(20);
       while (at < end && b.alive) {
-        const base = copy<T.BodyState>(b),
+        // Each sample materializes a detached body. Hold the preceding endpoint and
+        // the caller's read-only frame while we solve this cell, including its boundary search.
+        const base = b,
           anchor = bodyVector(base),
           flat = flatten(anchor);
-        const context: T.BodyKernelSpan = {
+        const context: T.DeepReadonly<T.BodyKernelSpan> = {
           ...ctx,
           from: at,
           to: end,
           phase: 1,
           priorWorldRevision: ctx.worldRevision,
-          load: copy<T.BodyLoad>(span.load),
-          life: copy<{ birthAt: number }>(ctx.life),
-          environment: copy<T.AmbientPercept>(ctx.environment),
-          continuation: copy<T.BodyContinuation>(ctx.continuation),
-          dozeContinuation: copy<T.DozeContinuation>(ctx.dozeContinuation),
-          perception: copy<T.BodyPerceptionContext>(ctx.perception),
-          ...(ctx.pregnancy ? { pregnancy: copy<T.Pregnancy>(ctx.pregnancy) } : {}),
+          load: span.load,
         };
         const r = integrateCell(
           at,
@@ -2318,13 +2314,14 @@ function forecast(
         calls += r.calls;
         if (calls > 8192) return failure('forecast numerical work exhausted; shorten the declared spans');
         const start = at;
+        const cells = r.cells.slice(0, -1);
         let stop = Math.min(end, r.to);
         const bodyAt = (t: number) =>
           exactState(
             materialize(
               base,
               flat.keys,
-              r.cells.slice(0, -1).map((c) => evaluateCell(c, t)),
+              cells.map((c) => evaluateCell(c, t)),
             ),
             anchor,
             start,
@@ -2345,7 +2342,7 @@ function forecast(
         const physicalAt = firstPhysicalBoundary(
           start,
           stop,
-          r.cells.slice(0, -1),
+          cells,
           flat.keys,
           base,
           (t) => viewAt(t).body,
@@ -2386,7 +2383,8 @@ function forecast(
             result.worstOf = key;
           }
         }
-        b = bodyAt(stop);
+        // No reader survives the cell. Reuse its detached endpoint when already sampled.
+        b = viewAt(stop).body;
         at = stop;
         width = physical ? initialWidth(20) : r.nextWidth;
         if (b.health <= 0) {

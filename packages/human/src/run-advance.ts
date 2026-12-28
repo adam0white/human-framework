@@ -4,7 +4,7 @@
  * Caller targets do not create decisions, semantic events or random draws.
  */
 
-import { passAffect } from './affect/affect.ts';
+import { passAffect, reachedValence } from './affect/affect.ts';
 import { crisisPressure, passCrisis } from './affect/crisis.ts';
 import { passBody } from './body/body.ts';
 import { dozeIntensity } from './body/doze.ts';
@@ -319,7 +319,7 @@ export function physiologyContinuation(c: T.DeepReadonly<T.ActorContinuation>) {
  * threshold already reached. Rebasing preserves the integral at this clock.
  * Check the actual prefix, never the cell's (possibly future) end value.
  * Retain a full probe for unarmed life channels, changing sleep mode, and
- * any mood to which a named emotion contributes. */
+ * possible onsets. Include named emotions when checking mood pressure. */
 export function reachedHazardsQuiet(
   actor: T.DeepReadonly<T.ActorState>,
   c: T.DeepReadonly<T.ActorContinuation>,
@@ -345,11 +345,9 @@ export function reachedHazardsQuiet(
   )
     return false;
   if (c.crisis.hazard.threshold) return below(c.crisis.hazard);
-  return (
-    !positiveInterval(c.crisis.hazard, at) &&
-    affect.emotions.length === 0 &&
-    crisisPressure(affect.mood.valence, affect.crisis.stress, effective.builtins.CRISIS_DEFAULTS) === 0
-  );
+  if (positiveInterval(c.crisis.hazard, at)) return false;
+  const valence = reachedValence(affect, c.affect, at, effective.builtins.AFFECT_DEFAULTS);
+  return crisisPressure(valence, affect.crisis.stress, effective.builtins.CRISIS_DEFAULTS) === 0;
 }
 export function probePhysiology(
   state: T.DeepReadonly<Pick<T.RunState, 'at' | 'people' | 'continuations' | 'world'>>,

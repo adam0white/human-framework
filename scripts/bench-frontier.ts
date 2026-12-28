@@ -3,6 +3,7 @@
  *   node scripts/bench-frontier.ts [all|frames|minutes|batch|day|crowd|choices|copies] [rounds]
  *   node scripts/bench-frontier.ts aged [rounds]      (same older checkpoint, excluded from all)
  *   node scripts/bench-frontier.ts passage [rounds]   (HF 5 only, excluded from all)
+ *   node scripts/bench-frontier.ts residents [rounds] (14 active people, excluded from all)
  * For a comparison put this script and bench-timing.ts beside an older checkout's
  * unchanged bench-g7-child-host.ts. Run both under the same full-suite lock.
  * Startup, construction and final correctness checks are outside timed calls.
@@ -27,12 +28,14 @@ import { measure, report, type Timings } from './bench-timing.ts';
 const [which = 'all', count = '5'] = process.argv.slice(2);
 const rounds = Number(count);
 const common = ['frames', 'minutes', 'batch', 'day', 'crowd', 'choices', 'copies'] as const;
-const modes = [...common, 'passage'] as const;
+const modes = [...common, 'passage', 'residents'] as const;
 if (!Number.isSafeInteger(rounds) || rounds < 1 || !['all', 'aged', ...modes].includes(which))
-  throw new Error('use [all|frames|minutes|batch|day|crowd|choices|copies|passage|aged] [positive rounds]');
+  throw new Error(
+    'use [all|frames|minutes|batch|day|crowd|choices|copies|passage|residents|aged] [positive rounds]',
+  );
 const host = { type: 'host', id: 'world' } as const;
 const ids = (n: number) => Array.from({ length: n }, (_, i) => `actor-${i}`);
-function open(n: number, variant: number, workshop = false) {
+function open(n: number, variant: number, workshop = false, residents = false) {
   const spec = exampleSpec(29);
   if (workshop) spec.definitions.skills = [{ id: 'clay', label: 'Pottery', domain: 'motor' }];
   const names = ids(n);
@@ -49,6 +52,16 @@ function open(n: number, variant: number, workshop = false) {
     // between otherwise identical fresh runs, even with the same tuning.
     p.state.body.sleepPressure = 0.2 + i / 100 + (variant % 10000) * 1e-6;
     p.state.traits.extraversion = 0.35 + i / 100;
+    if (residents)
+      p.state.affect.emotions = [
+        {
+          id: i % 2 ? 'hope' : 'distress',
+          intensity: 0.15 + i / 100,
+          cause: 'news',
+          since: START,
+          halfLifeMs: 90 * MINUTE,
+        },
+      ];
     if (workshop) {
       p.state.skills = [{ id: 'clay', level: 0.4, practicedMs: 3600000, lastPracticed: START }];
       if (i % 6 === 0)
@@ -141,11 +154,12 @@ function advance(mode: 'frames' | 'minutes' | 'batch' | 'day' | 'crowd', times: 
   return coverage(run);
 }
 /** Twelve offers, including competing work, rest and wait options. Resolve
- * actual chosen actions for two people and keep their changing activities. */
-function choices(times: Timings, run: ReturnType<typeof open>, perPerson = 24) {
+ * actual chosen actions and keep their changing activities. The larger
+ * resident run also asks each worker to plan for the walk home. */
+function choices(times: Timings, run: ReturnType<typeof open>, perPerson = 24, people = 2) {
   const book = new Map<string, Offer>();
   const inputs: Input[] = [];
-  for (const person of ids(2)) {
+  for (const person of ids(people)) {
     const offers: Offer[] = [];
     for (const actionId of ['work', 'rest', 'wait'])
       for (let i = 0; i < 4; i++) {
@@ -168,7 +182,10 @@ function choices(times: Timings, run: ReturnType<typeof open>, perPerson = 24) {
           norms: [],
           expected: {
             needs: actionId === 'rest' ? { rest: 0.1 + i / 50 } : { competence: i / 50 },
-            followedBy: [],
+            followedBy:
+              people > 2 && actionId === 'work'
+                ? [{ label: 'Walk home', durationMs: 15 * MINUTE, effort: 0.25 }]
+                : [],
             provenance: ['bench'],
           },
           fulfills: [],
@@ -207,7 +224,7 @@ function choices(times: Timings, run: ReturnType<typeof open>, perPerson = 24) {
     );
     if (i === 0) {
       assert.equal(result.at, START);
-      assert.equal(result.events.filter((e) => e.data.kind === 'decision').length, 2);
+      assert.equal(result.events.filter((e) => e.data.kind === 'decision').length, people);
     }
     if (result.boundary.type === 'until') {
       assert(result.at === until && result.reachedUntil);
@@ -259,8 +276,8 @@ function choices(times: Timings, run: ReturnType<typeof open>, perPerson = 24) {
     });
   }
   assert(
-    completed === 2 * (perPerson - 1) && starts === 2 * perPerson && active.size === 2,
-    'expected every action to complete except the two open ones',
+    completed === people * (perPerson - 1) && starts === people * perPerson && active.size === people,
+    'expected every action to complete except one open action per person',
   );
   return { run, completed, starts };
 }
@@ -366,6 +383,13 @@ function passage(times: Timings, variant: number) {
 function runOne(mode: (typeof modes)[number], times: Timings, variant: number) {
   if (mode === 'passage') return passage(times, variant);
   if (mode === 'copies') return copies(times, variant);
+  if (mode === 'residents') {
+    const run = open(14, variant, false, true);
+    const { completed, starts } = measure(times, mode, () => choices(times, run, 6, 14));
+    const archive = exportRun(run);
+    assert.equal(need(replay(archive)).fullHash, archive.hashes.full);
+    return { ...coverage(run), completed, starts };
+  }
   if (mode === 'choices') {
     const run = open(2, variant);
     const { completed, starts } = measure(times, mode, () => choices(times, run));
@@ -375,7 +399,7 @@ function runOne(mode: (typeof modes)[number], times: Timings, variant: number) {
 }
 if (which === 'aged') aged();
 for (const mode of modes) {
-  if (which === 'all' ? mode === 'passage' : which !== mode) continue;
+  if (which === 'all' ? mode === 'passage' || mode === 'residents' : which !== mode) continue;
   const control = runOne(mode, new Map(), 0);
   const times: Timings = new Map();
   const samples = Array.from({ length: rounds }, (_, i) => runOne(mode, times, i + 1));

@@ -12,11 +12,12 @@ import { benchRun } from './run-bench-fixture.ts';
 import { accepted, sleepOffer } from './run-numerical-fixture.ts';
 
 it('reuses quiet actors when a pending action changes another actor at the same clock', () => {
-  // Named emotions require an owner probe for both actors. With no active
-  // emotion the cheap zero-rate check can answer even after accepting sleep,
-  // so skipping the per-actor cache entirely would pass this control.
+  // Both actors sit quietly with low sleep pressure. Their unarmed doze
+  // channels require an owner probe, so the cheap rate check alone cannot
+  // pass this control if the per-actor cache is missing.
   const run = benchRun(2, ({ state }) => {
-    state.affect.emotions = [{ id: 'joy', intensity: 0.1, cause: 'smile', since: 0, halfLifeMs: 5400000 }];
+    state.body.sleepPressure = 0.1;
+    state.body.sleepDebtHours = 0;
   });
   const waiting = accepted(
     step(run, {
@@ -176,6 +177,24 @@ it('checks the current integral and same-clock eligibility against the full owne
   });
   const upset = { ...actor, affect: { ...actor.affect, mood: { ...actor.affect.mood, valence: -0.9 } } };
   expect(inspect(upset)).toMatchObject({
+    quiet: false,
+    hazard: { at, operation: 'allocate', key: { kind: 'crisis' } },
+  });
+  // A mood that is quiet in isolation can still face onset from retained distress.
+  // Compare both sides to the full owner with an authored, naturally decaying emotion.
+  const named = benchRun(1, ({ state }) => {
+    state.affect.emotions = [
+      { id: 'distress', intensity: 0.5, cause: 'loss', since: 0, halfLifeMs: 3600000 },
+    ];
+  });
+  accepted(step(named, { until: at, inputs: [] }));
+  const other = readKernel(named).current;
+  const person = other.people[actor.id],
+    prior = other.continuations[0];
+  if (!person || !prior) throw new Error('Expected the actor with retained distress');
+  expect(inspect(person, prior)).toEqual({ quiet: true, hazard: undefined });
+  const low = { ...person, affect: { ...person.affect, mood: { ...person.affect.mood, valence: -0.2 } } };
+  expect(inspect(low, prior)).toMatchObject({
     quiet: false,
     hazard: { at, operation: 'allocate', key: { kind: 'crisis' } },
   });
