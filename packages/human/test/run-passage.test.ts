@@ -33,10 +33,11 @@ const work = {
 function batch(days: number, people: HF.TimePassage['people'] = [rest], at = START): HF.StepBatch {
   return { until: at + days * DAY, inputs: [], passage: { days, people } };
 }
-function workshop() {
+function workshop(health?: number) {
   const spec = exampleSpec();
   spec.definitions.skills = ['clay', 'wood'].map((id) => ({ id, label: id, domain: 'motor' as const }));
   const potter = authoredPerson('ada', 'Ada');
+  if (health !== undefined) potter.state.body.health = health;
   potter.state.skills = ['clay', 'wood'].map((id) => ({
     id,
     level: 0.4,
@@ -45,6 +46,17 @@ function workshop() {
   }));
   return setup([potter], spec);
 }
+
+test('a fall due at admission needs ordinary time and cannot earn a day of practice', () => {
+  const run = workshop(0.299);
+  const before = HF.exportRun(run);
+  expect(HF.step(run, batch(1, [work])).ok).toBe(false);
+  expect(HF.exportRun(run)).toStrictEqual(before);
+  need(HF.step(run, { until: START + 1, inputs: [] }));
+  expect(actor(run).body.downed?.since).toBe(START);
+  expect(actor(run).skills.clay?.practicedMs).toBe(HOUR);
+  expect(HF.step(run, batch(1, [work], START + 1)).ok).toBe(false);
+});
 
 test('ten days equal two fives at a non-midnight anchor, including after ordinary time resumes', () => {
   const a = workshop(),

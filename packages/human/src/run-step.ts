@@ -355,7 +355,20 @@ export function stepWithParticipantIds(
         );
         continue;
       }
-      if (to === stage.current.at) throw new EngineLimitError('Owner span failed to make progress');
+      if (to === stage.current.at) {
+        // An admitted body can already be due to fall, stand or clear a
+        // depleted store. Require an actual correction before committing
+        // the same instant. A passage may never earn practice at offset zero.
+        if (
+          passage ||
+          !physical.proposals.some(
+            ({ person, body }) =>
+              body.nextBoundary === to &&
+              canonicalJson(body.state) !== canonicalJson(stage.current.people[person]?.body),
+          )
+        )
+          throw new EngineLimitError('Owner span failed to make progress');
+      }
       const physicalResult = materializePhysiology(stage.current, physical);
       stage.current = physicalResult.state;
       const mentalResult = materializeRetained(stage.current, mental);

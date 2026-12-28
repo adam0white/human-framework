@@ -11,6 +11,28 @@ version, stamped with build and schema hashes in `RUN_ENGINE`. See the version p
 Each released section opens with `Engine: X.Y.Z.` matching `ENGINE_VERSION`; the script refuses otherwise. Use
 absolute links in sections, since they are copied into the release page.
 
+## [5.1.3] — 2026-12-28
+
+Engine: 5.1.3.
+
+### Fixed
+
+- An unchanged sleep debt could make `step` fail with `limit-exceeded: readout
+  interpolation`. At 46.57776 hours, cancellation in a quartic fit produced an
+  error larger than the ordinary tolerance. Splitting the interval repeated
+  the same error. HF now uses the exact constant when a fit misses tolerance
+  and all five fitting samples and four independent checks agree exactly.
+- The [regression tests](https://github.com/adam0white/human-framework/blob/v5.1.3/packages/human/test/daily-body-projection.test.ts)
+  cover stepping, restore and replay. Changing any one sample still forces
+  subdivision. The work limits and tolerances stay the same.
+- A newly authored person could already need to fall or stand at the opening
+  time. Ordinary steps now apply a physical change due at that instant once,
+  before advancing. A proposal that changes nothing still fails. The
+  [two-person test](https://github.com/adam0white/human-framework/blob/v5.1.3/packages/human/test/run-body-branches.test.ts)
+  checks a companion, a split step, save recovery and replay.
+
+Start fresh runs with 5.1.3. Reopen native archives with their original build.
+
 ## [5.1.2] — 2026-12-28
 
 Engine: 5.1.2.

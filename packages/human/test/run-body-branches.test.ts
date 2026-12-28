@@ -3,7 +3,7 @@
  * starve to death at any step size instead of wedging the run. */
 import { expect, test } from 'vitest';
 import { authoredPerson, DAY, exampleSpec, need, START } from '../examples/minimal.ts';
-import { createPerson, createRun, exportRun, restoreRun, step } from '../src/index.ts';
+import { createPerson, createRun, exportRun, replay, restoreRun, step } from '../src/index.ts';
 import { accepted, HOUR, numericalPerson, numericalSpec, PERSON } from './run-numerical-fixture.ts';
 
 test('a person below full health drains through the fed threshold without stalling', () => {
@@ -14,6 +14,36 @@ test('a person below full health drains through the fed threshold without stalli
   for (let h = 1; h <= 24; h++) accepted(step(run, { until: h * HOUR, inputs: [] }));
   expect(exportRun(run).current.people[PERSON]?.body.satiety).toBeLessThan(0.3);
 }, 60_000);
+
+test('a change due at admission is applied once, including when two people share the clock', () => {
+  const advance = (health: number, downed: boolean, split = false) => {
+    const run = need(createRun(exampleSpec()));
+    const person = authoredPerson('ada', 'Ada');
+    person.state.body.health = health;
+    if (downed) person.state.body.downed = { since: START, reason: 'health' };
+    need(createPerson(run, person));
+    need(createPerson(run, authoredPerson('ben', 'Ben')));
+    const times = split ? [START + 1, START + 57600] : [START + 57600];
+    const changes = times.flatMap((until) =>
+      need(step(run, { until, inputs: [] })).events.flatMap(({ at, data }) =>
+        data.kind === 'body-change' ? [[at, data.change.kind]] : [],
+      ),
+    );
+    const save = exportRun(run);
+    expect(need(replay(save)).fullHash).toBe(save.hashes.full);
+    expect(exportRun(need(restoreRun(structuredClone(save))))).toStrictEqual(save);
+    const { people, continuations, ownerClocks } = save.current;
+    return { changes, people, continuations, ownerClocks };
+  };
+  const first = advance(0.299, false);
+  expect(first.changes).toEqual([[START, 'downed']]);
+  expect(first).toStrictEqual(advance(0.299, false, true));
+  const prior = advance(0.299, true);
+  expect(prior.changes).toEqual([]);
+  expect(first.people.ben).toStrictEqual(prior.people.ben);
+  expect(advance(0.35, true).changes).toEqual([[START, 'stood']]);
+  expect(advance(0.3, false).changes).toEqual([]);
+});
 
 test('an acute illness whose trend falls to its floor keeps the run advancing', () => {
   const run = accepted(createRun(numericalSpec(1)));

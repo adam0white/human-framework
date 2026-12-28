@@ -160,6 +160,49 @@ test('shared samples preserve each scalar mesh and refusal at the original work 
   ).toThrow('readout interpolation');
 });
 
+test('an unchanged store survives cancellation in the quartic weights', () => {
+  const level = 46.57776;
+  const from = 30 * DAY + 8 * 60 * MINUTE;
+  const to = from + 30 * MINUTE;
+  const steady = () => level;
+  const paths = sampledColumns(from, to, [steady, (x: number) => x], (t) => (t - from) / (to - from), 1e-12);
+  const path = required(paths[0]);
+  expect(path).toStrictEqual(sampledPath(from, to, steady));
+  expect(path).toHaveLength(1);
+  for (const at of [from, from + 1, from + 37569, to - 1, to]) {
+    expect(scalarAt({ from, to, segments: path }, at)).toBe(level);
+    expect(scalarAt({ from, to, segments: required(paths[1]) }, at)).toBeCloseTo(
+      (at - from) / (to - from),
+      12,
+    );
+  }
+  // Change each node and each residual check separately. A split must
+  // preserve the pulse, even when the other eight samples are identical.
+  for (let at = 0; at <= 8; at++) {
+    const pulse = (t: number) => level + (t === at ? 0.25 : 0);
+    const changed = sampledPath(0, 8, pulse);
+    expect(changed.length).toBeGreaterThan(1);
+    expect(scalarAt({ from: 0, to: 8, segments: changed }, at)).toBeCloseTo(level + 0.25, 11);
+    expect(() => sampledPath(0, 8, pulse, 0, 0)).toThrow('readout interpolation');
+  }
+});
+
+test('ordinary stepping, restore and replay accept a long sleep debt', () => {
+  // A six-seat Exile run reached 47.83623586825102 on day 31.
+  // One ordinary adult with that debt is enough to reproduce the failure.
+  for (const sleepDebtHours of [46, 46.57776, 47.83623586825102, 48]) {
+    const run = need(createRun(exampleSpec()));
+    const p = authoredPerson('ada', 'Ada');
+    p.state.body.sleepDebtHours = sleepDebtHours;
+    need(createPerson(run, p));
+    const until = START + 57600;
+    expect(need(step(run, { until, inputs: [] })).at).toBe(until);
+    const save = exportRun(run);
+    expect(exportRun(need(restoreRun(structuredClone(save))))).toStrictEqual(save);
+    expect(need(replay(save)).fullHash).toBe(save.hashes.full);
+  }
+});
+
 test('an observed injury changes the next work choice and survives native recovery', () => {
   function choose(injured: boolean) {
     const run = need(createRun(exampleSpec()));
