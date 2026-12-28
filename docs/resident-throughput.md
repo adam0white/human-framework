@@ -52,16 +52,16 @@ baseline in that order. Each invocation used a fresh process. Every control
 and sample matched, including accepted history and current-state digests,
 across residents and the seven existing `all` workloads.
 
-| Workload | Samples per version | 5.1.0 mean thread CPU (ms) | Candidate (ms) | Change |
-| --- | ---: | ---: | ---: | ---: |
-| Residents | 8 | 238.115 | 187.761 | −21.1% |
-| Frames | 1,440 | 0.315 | 0.309 | −1.9% |
-| Minutes | 360 | 3.079 | 3.059 | −0.6% |
-| Batch | 6 | 78.969 | 68.178 | −13.7% |
-| Day | 6 | 18.559 | 15.760 | −15.1% |
-| Crowd | 6 | 34.724 | 25.322 | −27.1% |
-| Choices | 6 | 50.274 | 48.909 | −2.7% |
-| Restore, step and copy | 6 | 5.577 | 5.849 | +4.9% |
+| Workload               | Samples per version | 5.1.0 mean thread CPU (ms) | Candidate (ms) | Change |
+| ---------------------- | ------------------: | -------------------------: | -------------: | -----: |
+| Residents              |                   8 |                    238.115 |        187.761 | −21.1% |
+| Frames                 |               1,440 |                      0.315 |          0.309 |  −1.9% |
+| Minutes                |                 360 |                      3.079 |          3.059 |  −0.6% |
+| Batch                  |                   6 |                     78.969 |         68.178 | −13.7% |
+| Day                    |                   6 |                     18.559 |         15.760 | −15.1% |
+| Crowd                  |                   6 |                     34.724 |         25.322 | −27.1% |
+| Choices                |                   6 |                     50.274 |         48.909 |  −2.7% |
+| Restore, step and copy |                   6 |                      5.577 |          5.849 |  +4.9% |
 
 Resident CPU fell by 18.7% and 23.6% in the two orders. Mean elapsed time
 fell from 239.749 to 188.780 ms. These resident timings exclude construction,
@@ -82,24 +82,24 @@ version. The measurements include the host and digest instrumentation.
 The largest tick still exceeded a 50 ms frame in both larger groups.
 
 | Actors | 5.1.0 thread CPU (ms) | Candidate (ms) | Change | Mean peak tick elapsed (ms) |
-| --- | ---: | ---: | ---: | ---: |
-| 14 | 3,697.5 | 2,992.5 | −19.1% | 340.0 → 323.0 |
-| 7 + 6 | 2,223.5 | 1,769.0 | −20.4% | 37.5 → 37.0 |
-| 27 | 5,769.0 | 4,579.5 | −20.6% | 334.5 → 290.5 |
+| ------ | --------------------: | -------------: | -----: | --------------------------: |
+| 14     |               3,697.5 |        2,992.5 | −19.1% |               340.0 → 323.0 |
+| 7 + 6  |               2,223.5 |        1,769.0 | −20.4% |                 37.5 → 37.0 |
+| 27     |               5,769.0 |        4,579.5 | −20.6% |               334.5 → 290.5 |
 
 Each of the 4,165 calls contributed the JSON encoding of its input batch
 and complete public step result to a SHA-256 digest in execution order.
 At dawn the host also hashed the world and the paired recent actor images.
 All 18 digests matched in full. The table shows the first twelve hex digits.
 
-| Actors | Day | Calls | Events | Decisions | HF stream | World | Private copies |
-| --- | ---: | ---: | ---: | ---: | --- | --- | --- |
-| 14 | 1 | 505 | 3,976 | 704 | `1b2fd27ce0e4` | `32b43a9532b1` | `06bbcb1bdd0d` |
-| 14 | 2 | 439 | 2,800 | 616 | `a38747f82847` | `a734a4edfc4c` | `845ed8102bee` |
-| 7 + 6 | 1 | 506 | 3,081 | 660 | `e262f7827b17` | `0fa6676c83de` | `b0d3d81c66c4` |
-| 7 + 6 | 2 | 657 | 3,190 | 643 | `1e3b0ff21f1b` | `f71e9e9c37b2` | `d92c2da4eeb6` |
-| 27 | 1 | 959 | 6,275 | 1,331 | `9422431efea4` | `321d53001901` | `6f8876f183f5` |
-| 27 | 2 | 1,099 | 6,064 | 1,268 | `f77da5abcf32` | `adedaef6db36` | `766ca13c0996` |
+| Actors | Day | Calls | Events | Decisions | HF stream      | World          | Private copies |
+| ------ | --: | ----: | -----: | --------: | -------------- | -------------- | -------------- |
+| 14     |   1 |   505 |  3,976 |       704 | `1b2fd27ce0e4` | `32b43a9532b1` | `06bbcb1bdd0d` |
+| 14     |   2 |   439 |  2,800 |       616 | `a38747f82847` | `a734a4edfc4c` | `845ed8102bee` |
+| 7 + 6  |   1 |   506 |  3,081 |       660 | `e262f7827b17` | `0fa6676c83de` | `b0d3d81c66c4` |
+| 7 + 6  |   2 |   657 |  3,190 |       643 | `1e3b0ff21f1b` | `f71e9e9c37b2` | `d92c2da4eeb6` |
+| 27     |   1 |   959 |  6,275 |     1,331 | `9422431efea4` | `321d53001901` | `6f8876f183f5` |
+| 27     |   2 | 1,099 |  6,064 |     1,268 | `f77da5abcf32` | `adedaef6db36` | `766ca13c0996` |
 
 The baseline was 5.1.0 at `29754a32`. Both private comparisons held the
 engine identity fixed so an identity change could not mask a change to
