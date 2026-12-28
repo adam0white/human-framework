@@ -4,6 +4,38 @@ Moved verbatim from HANDOFF.md on 2026-10-20 (owner: "Trim handoff and other doc
 
 > Each receipt records its release-time state. Historical site pins, “latest” labels and follow-up instructions are not current deployment or queue status. Package publication, SDK artifacts, game deployment and owner acceptance are separate outcomes. See [HANDOFF](../HANDOFF.md) for the current coordination state.
 
+## HF 5.1.3 · 2026-12-28
+
+[Release v5.1.3](https://github.com/adam0white/human-framework/releases/tag/v5.1.3) names signed main `a2d32637a59179e8c6cfdc8d69c022f95cf7f671` from [PR 248](https://github.com/adam0white/human-framework/pull/248). The local release ran 831 tests in 213 files. [Push CI](https://github.com/adam0white/human-framework/actions/runs/52340094083) and [publication](https://github.com/adam0white/human-framework/actions/runs/52359299464) passed.
+
+A clean installation verified one registry signature and one attestation. Source, tag, workflow and release matched. The GitHub and npm tar streams decompressed to SHA-256 `8cb310e345408931b33978bed2be4e9b7bf6912eb26e6a6c17a7cc90fea73163`. The installed engine reported build `bad8c4a2d849898de111f2649608a6816b1cbc5e86bc34eca321b41a178ddcb5`.
+
+The [regression](../packages/human/test/daily-body-projection.test.ts) exercises a constant sleep debt of 46.57776 hours, restore and replay. A change at any one sample must still force subdivision. The tolerance and work limits stayed fixed.
+
+The [opening body tests](../packages/human/test/run-body-branches.test.ts) cover a second fix. A body can enter or leave a downed state at the opening instant. HF still refuses an unchanged step that makes no progress.
+
+On [Exile 5dc308d2](https://github.com/adam0white/games/tree/5dc308d27f6a20132521235afb96e8faa853d6e5) we held the host fixed and swapped the two HF bundles. Each run used Node 26.12.0, Road seed 1, six idle seats, 27 residents and four ordinary days of 6,000 ticks. HF 5.1.2 took 16.984 and 16.365 thread CPU seconds in the first and fourth runs. HF 5.1.3 took 16.387 and 16.432 seconds in the middle runs. The paired changes had opposite signs. We count this as a reliability fix. The [control](https://github.com/adam0white/games/blob/5dc308d27f6a20132521235afb96e8faa853d6e5/scripts/exile-market-copy.mjs) matched daily public state, markets and activity counts. For the post, civilian and road residents the final host records and private HF body bytes matched. The engine identities remained distinct.
+
+The [live home](https://human.adamwhite.work/release.json) reported this release commit, a clean build, library 5.1.3 and clock 4.17.0 at Worker version `a67a25e7-9754-4713-8085-f25e1108bc26`. Chromium and WebKit each opened The crossing at three viewport widths and switched to The kiln. [Exile](https://pocketpicnic.party/exile/) leads the examples. Its [trade lesson](https://pocketpicnic.party/exile/?lesson=barley) runs in a disposable world. The two actor bundles rebuilt byte for byte from the published package with esbuild 0.28.2.
+
+The [Exile release tests](https://github.com/adam0white/games/pull/1270) include a 96-day run with six players and 27 residents. Starting from the same dawn on day 81, the players each donated zero, one or two measures of barley. At dawn on day 97, 23, 27 and 27 residents survived respectively. Prices, harvests and jobs could still change. This comparison covers one seed.
+
+## HF 5.1.2 · 2026-12-28
+
+[Release v5.1.2](https://github.com/adam0white/human-framework/releases/tag/v5.1.2) names signed main `e9475c33cc03fd54008b09f7e81ad5231f20a38b` from [PR 247](https://github.com/adam0white/human-framework/pull/247). The local release ran 827 tests in 213 files. [Push CI](https://github.com/adam0white/human-framework/actions/runs/52306654657) and [publication](https://github.com/adam0white/human-framework/actions/runs/52312768551) passed.
+
+A clean installation verified one registry signature and one attestation. Source, tag, workflow and release matched. The GitHub and npm tar streams decompressed to SHA-256 `cc01fadef5427025e7af9d164df4bf789618bd5e03967a5f3b1722060f9c7bb6`. The installed engine reported build `0cb632ae54328339ec05bf16fe89d2418cd104a03f62206138fbc6497cd18be1`.
+
+In the [paired 48,000-tick study](forecast-reuse.md), ticks over 50 ms fell from 66 to 22. Both engines made the same 9,292 decisions. The host and private checkpoints matched at each measured dawn.
+
+## HF 5.1.1 · 2026-12-28
+
+[Release v5.1.1](https://github.com/adam0white/human-framework/releases/tag/v5.1.1) names signed main `a22e4b4e942b2313d6bfc465f2bd727ee5058bdf` from [PR 246](https://github.com/adam0white/human-framework/pull/246). The local release ran 825 tests in 212 files. [Push CI](https://github.com/adam0white/human-framework/actions/runs/52297367288) and [publication](https://github.com/adam0white/human-framework/actions/runs/52302909372) passed.
+
+A clean installation verified one registry signature and one attestation. Source, tag, workflow and release matched. The GitHub and npm tar streams decompressed to SHA-256 `cf089e8d83fa28c94bed3963da7543577dcce58676ad2f21f6937444b693d85b`. The installed engine reported build `891b5a5b4e0ee025d807b9c0df657932e152146c1a0f3acfcd5e6ee6c41e063c`.
+
+The [six-day comparison](resident-throughput.md) matched 5,222 decisions, the host worlds and the private copies at dawn. The new Exile example stayed in source until the game release.
+
 ## HF 5.1.0 · 2026-12-28
 
 [Release v5.1.0](https://github.com/adam0white/human-framework/releases/tag/v5.1.0) uses signed main `680631e504271177eb7a40b72395625ef0c10e08`. [PR 244](https://github.com/adam0white/human-framework/pull/244) passed hosted review. [Push CI](https://github.com/adam0white/human-framework/actions/runs/52265673611) and [publication](https://github.com/adam0white/human-framework/actions/runs/52266152992) both passed on that commit.
