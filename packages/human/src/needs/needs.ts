@@ -472,24 +472,19 @@ function projection(context: NeedKernelContext, read?: ReturnType<typeof reservo
     keyOf(d.NEEDS_DEFAULTS),
     keyOf(d.ENVIRONMENT_DEFAULTS),
   ]);
-  // A field name is a string, a frozen segment serial a number and a
-  // mutable segment an object. Their JSON encodings cannot overlap.
-  const daily = dailyPolicy(context.fidelity);
-  const readout: (string | number | object)[] = [];
+  // A full body cell needs no further reads. Compute its trajectory once
+  // without retaining a fit or serializing its coefficients. Only immutable
+  // segments can contribute identity serials to reusable paths.
+  const readout: (string | number)[] = [];
   for (const { field, path } of context.body.readout) {
     readout.push(field);
     for (const s of path.segments) {
-      // A complete daily cell has no reusable readout identity. A shallow
-      // freeze cannot give a quartic one either, at any resolution.
-      const frozen = Object.isFrozen(s);
       if (
-        (!frozen && daily) ||
-        (frozen &&
-          s.kind === 'quartic' &&
-          (!Object.isFrozen(s.cell) || !Object.isFrozen(s.cell.coefficients)))
+        !Object.isFrozen(s) ||
+        (s.kind === 'quartic' && (!Object.isFrozen(s.cell) || !Object.isFrozen(s.cell.coefficients)))
       )
         return buildNeedTrajectory(context, premises, read, false);
-      readout.push(frozen ? serial(s) : s);
+      readout.push(serial(s));
     }
   }
   return needPaths.get(`${premises}${JSON.stringify(readout)}`, () =>

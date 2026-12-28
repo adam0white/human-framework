@@ -8,7 +8,7 @@ HF 5 uses utility scoring and seeded randomness. The engine has no runtime depen
 Each person has the same faculties and can have different premises. The simulation stores plain JSON.
 Its parameters describe game behaviour. They have no clinical or predictive validity for real people.
 
-Start new runs in 5.1.0. Open an old archive with the build that wrote it. Use an explicit portable-person
+Start new runs in 5.1.1. Open an old archive with the build that wrote it. Use an explicit portable-person
 projection to carry bounded knowledge into a new world. Keep the original archive. A portable person
 cannot resume an old run or transport the host world. See the
 [migration notes](https://github.com/adam0white/human-framework/blob/main/CHANGELOG.md).

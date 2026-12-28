@@ -10,10 +10,7 @@ declare const __HF_LIBRARY_VERSION__: string;
 declare const __HF_PACKAGE_VERSION__: string;
 
 const ACTIVE_GAMES = PUBLIC_GAMES.filter((g) => g.status === 'active');
-const TOP_GAME = ACTIVE_GAMES[0] ?? {
-  name: 'Twice at the Well',
-  href: 'https://human.adamwhite.work/colony/',
-};
+const EXILE = 'https://pocketpicnic.party/exile/';
 
 const REPO = 'https://github.com/adam0white/human-framework';
 // The shape of packages/human/examples/minimal.ts, the complete host that the package tests run.
@@ -48,20 +45,38 @@ function Home() {
             weighs a decision.
           </p>
           <Try />
-          <p className="ctas">
-            <a className="cta" href={TOP_GAME.href}>
-              Play {TOP_GAME.name}
-            </a>
-            <a href="https://pocketpicnic.party/?who=story">All games</a>
-          </p>
+          <article className="valley" aria-labelledby="exile-title">
+            <img
+              loading="lazy"
+              src="/exile.webp"
+              width="320"
+              height="400"
+              alt="Riding to a broken bridge in Alder Valley"
+            />
+            <div>
+              <h2 id="exile-title">Exile</h2>
+              <span className="valley-meta">Alder Valley · 1–6 players</span>
+            </div>
+            <p>
+              At Lambing Hill, Oda needs breakfast, Lev needs grain and Dena needs straw. One extra bundle of
+              barley in your pack changes who can work.
+            </p>
+            <div className="ctas">
+              <a className="cta" href={EXILE}>
+                Play Exile
+              </a>
+              <a href={`${EXILE}?renderer=three`}>Three.js version</a>
+              <a href={`${EXILE}?lesson=barley`}>Try the trade</a>
+            </div>
+          </article>
         </section>
 
         <section id="play" aria-labelledby="play-title">
-          <h2 id="play-title">See it in play</h2>
+          <h2 id="play-title">More story games</h2>
           <GameList games={ACTIVE_GAMES.slice(0, 3)} />
           <p className="note">
             <a className="ranking-link" href="https://pocketpicnic.party/?who=story">
-              All games, ranked
+              All story games
             </a>
           </p>
         </section>
@@ -100,7 +115,10 @@ function Home() {
           <p>
             <a href={`${REPO}/blob/main/docs/api.md`}>Read the API</a> ·{' '}
             <a href={`${REPO}/blob/main/packages/human/examples/minimal.ts`}>full example</a> ·{' '}
-            <a href="https://www.npmjs.com/package/@adam0white/human-framework">npm</a>
+            <a href="https://github.com/adam0white/games/blob/main/experiments/exile/hf/KERNEL.md">
+              Exile’s resident simulation
+            </a>{' '}
+            · <a href="https://www.npmjs.com/package/@adam0white/human-framework">npm</a>
           </p>
         </section>
 
@@ -120,7 +138,7 @@ function Home() {
 
       <footer className="foot">
         <span>
-          <Decoration kind="diamond" /> human framework v{__HF_LIBRARY_VERSION__} · games v
+          <Decoration kind="diamond" /> human framework v{__HF_LIBRARY_VERSION__} · earlier games v
           {__HF_PACKAGE_VERSION__}
         </span>
         <span>

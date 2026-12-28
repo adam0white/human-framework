@@ -228,17 +228,32 @@ export function passAffect(state: T.DeepReadonly<State>, ctx: T.DeepReadonly<T.S
     continuation: reanchor(next, ctx.to, id, p, ctx.effectiveParametersHash),
   };
 }
+function emotionAnchor(c: T.DeepReadonly<T.AffectContinuation>, e: T.DeepReadonly<T.Emotion>) {
+  const id = key(e);
+  const anchor = c.emotions.find((x) => x.id === id);
+  if (!anchor) throw new RangeError('missing retained emotion anchor');
+  return anchor;
+}
+function intensityAt(anchor: ReturnType<typeof emotionAnchor>, elapsed: number) {
+  return anchor.intensityAtAnchor * dexp((-LN2 * elapsed) / 60000 / anchor.effectiveHalfLifeMinutes);
+}
 function emotionsAt(state: T.DeepReadonly<State>, c: T.DeepReadonly<T.AffectContinuation>, t: number) {
-  return state.emotions.map((e) => {
-    const anchor = c.emotions.find((x) => x.id === key(e));
-    if (!anchor) throw new RangeError('missing retained emotion anchor');
-    return {
-      ...e,
-      intensity:
-        anchor.intensityAtAnchor *
-        dexp((-LN2 * (t - c.clock.conditionAnchorMs)) / 60000 / anchor.effectiveHalfLifeMinutes),
-    };
-  });
+  return state.emotions.map((e) => ({
+    ...e,
+    intensity: intensityAt(emotionAnchor(c, e), t - c.clock.conditionAnchorMs),
+  }));
+}
+/** At zero duration the mood path starts at the held mood. The emotion paths
+ * still start at the decayed anchors from the incoming continuation, even when
+ * the next forcing changes. Use the same samples as the full trajectory. */
+export function reachedValence(
+  state: T.DeepReadonly<State>,
+  c: T.DeepReadonly<T.AffectContinuation>,
+  at: number,
+  p: T.DeepReadonly<T.Effective_AFFECT_DEFAULTS>,
+) {
+  if (state.emotions.length === 0) return state.mood.valence;
+  return feltAffect({ ...state, emotions: emotionsAt(state, c, at) }, p).valence;
 }
 const advance: T.AffectOwner['advance'] = (state, ctx) => {
   const p = ctx.effective.builtins.AFFECT_DEFAULTS;
@@ -368,7 +383,7 @@ const advance: T.AffectOwner['advance'] = (state, ctx) => {
       segments: pathsA.length ? pathsA : [{ kind: 'constant', from: ctx.from, to: end, value: mood.arousal }],
     },
     emotions: state.emotions.map((e) => {
-      const a = required(ctx.continuation.emotions.find((x) => x.id === key(e)));
+      const a = emotionAnchor(ctx.continuation, e);
       return {
         identity: {
           kind: e.id,
@@ -384,13 +399,7 @@ const advance: T.AffectOwner['advance'] = (state, ctx) => {
               kind: 'exponential',
               from: ctx.from,
               to: end,
-              initial:
-                a.intensityAtAnchor *
-                dexp(
-                  (-LN2 * (ctx.from - ctx.continuation.clock.conditionAnchorMs)) /
-                    60000 /
-                    a.effectiveHalfLifeMinutes,
-                ),
+              initial: intensityAt(a, ctx.from - ctx.continuation.clock.conditionAnchorMs),
               target: 0,
               ratePerMinute: LN2 / a.effectiveHalfLifeMinutes,
             },

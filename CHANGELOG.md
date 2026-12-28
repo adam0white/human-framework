@@ -11,6 +11,22 @@ version, stamped with build and schema hashes in `RUN_ENGINE`. See the version p
 Each released section opens with `Engine: X.Y.Z.` matching `ENGINE_VERSION`; the script refuses otherwise. Use
 absolute links in sections, since they are copied into the release page.
 
+## [5.1.1] — 2026-12-28
+
+Engine: 5.1.1.
+
+### Performance
+
+- Ordinary runs avoid serializing complete body trajectories for a cache lookup. A partial
+  step can reuse its immutable fit. Forecasts read the previous sample and the host frame directly.
+- A hazard check at the current time samples decayed emotions from their anchors. It skips a
+  longer probe only when pressure is zero and the other hazard checks agree.
+- The [resident benchmark](https://github.com/adam0white/human-framework/blob/v5.1.1/docs/resident-throughput.md)
+  covers small groups at ordinary resolution and compares their decisions with 5.1.0.
+
+The public API and numerical policy stay the same. Start fresh runs with 5.1.1.
+Reopen previous archives with the build that wrote them.
+
 ## [5.1.0] — 2026-12-28
 
 Engine: 5.1.0.

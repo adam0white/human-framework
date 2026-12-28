@@ -15,11 +15,11 @@ test('forecast is a pure conditional projection and requires an authored follow-
     ...plain,
     expected: { ...plain.expected, followedBy: [{ label: 'return', durationMs: 7200000, effort: 0.7 }] },
   };
-  const before = structuredClone(p.actor.body);
+  const before = structuredClone([p.actor.body, route, ctx]);
   const first = bodyForecastFor(p.actor.body, route, ctx);
   expect(first).toEqual(bodyForecastFor(p.actor.body, route, ctx));
   expect(first).toHaveLength(2);
-  expect(p.actor.body).toEqual(before);
+  expect([p.actor.body, route, ctx]).toStrictEqual(before);
 });
 
 test('the owner span cap counts the current action before follow-ons', () => {
