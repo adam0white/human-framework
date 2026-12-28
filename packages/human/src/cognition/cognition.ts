@@ -20,7 +20,12 @@ import { levelOf, needThreshold, urgencyOf } from '../needs/needs.ts';
 import * as partneringModule from '../partnering/partnering.ts';
 import { persistenceTerms } from '../persistence/persistence.ts';
 import * as promptingModule from '../promptings/promptings.ts';
-import { bodyForecastTerm, receivedBodyCost, receivedGoalRoute } from '../prospection/index.ts';
+import {
+  bodyForecastTerm,
+  compareForecasts,
+  receivedBodyCost,
+  receivedGoalRoute,
+} from '../prospection/index.ts';
 import * as reviewModule from '../review/review.ts';
 import { hashCanonical } from '../run-canonical.ts';
 import type {
@@ -193,6 +198,7 @@ export const COGNITION_DEFAULTS = {
 export interface ConsiderContext {
   frame: FrameContext;
   bodyProjection: BodyProjectionContext;
+  forecastTerm?: ReturnType<typeof compareForecasts>;
   effective: EffectiveParameters;
   noticed: import('../run-schema.ts').NoticedPrompt[];
   now: Time;
@@ -573,7 +579,9 @@ export function consider(p: CognitiveActor, aff: Offer, ctx: ConsiderContext): C
   }
   // Bodily forecast (2.5.0): only offers that declare known follow-on exertion.
   if (aff.expected.followedBy?.length) {
-    const t = bodyForecastTerm(p.body, aff, { ...ctx.frame, ...ctx.bodyProjection });
+    const t = ctx.forecastTerm
+      ? ctx.forecastTerm(aff)
+      : bodyForecastTerm(p.body, aff, { ...ctx.frame, ...ctx.bodyProjection });
     if (t) push(t.source, t.value);
   }
   // Risk: chance × severity × (fear + emotionality).
@@ -716,6 +724,9 @@ export const cognitionOwner: import('../run-schema.ts').CognitionOwner = {
       suggestions: context.suggestions.map((s) => ({ ...s })),
       scarcity,
     };
+    if (context.offers.reduce((n, o) => n + Number(o.expected.followedBy.length > 0), 0) > 1) {
+      ctx.forecastTerm = compareForecasts(actor.body, { ...ctx.frame, ...ctx.bodyProjection });
+    }
     for (const offer of [...context.offers].sort((a, b) => cmpStr(a.id, b.id))) {
       const result = consider(actor, offer as Offer, ctx);
       for (const [i, term] of result.terms.entries()) {

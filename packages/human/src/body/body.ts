@@ -2244,6 +2244,47 @@ export const bodyOwner: T.BodyOwner = {
     return issues;
   },
 };
+// A single decision may consider several routes that begin with the same
+// job and differ only in how long the final load lasts. Never share state
+// between decisions or observers.
+type ForecastAnchor = {
+  at: number;
+  through: number;
+  body: T.BodyState;
+  calls: number;
+  width: number;
+  worst: number;
+  worstOf: T.BodyForecastSpan['worstOf'];
+};
+
+export function forecastsAt(
+  state: T.DeepReadonly<T.BodyState>,
+  ctx: T.DeepReadonly<T.BodyKernelFrame & T.BodyProjectionContext>,
+) {
+  type Loads = T.DeepReadonly<readonly T.BodyForecastLoad[]>;
+  let last: Loads = [];
+  const anchors: ForecastAnchor[] = [];
+  return (spans: Loads) => {
+    if (
+      last.length !== spans.length ||
+      !last.every((span, i) => {
+        const other = required(spans[i]);
+        return (
+          (i === spans.length - 1 || span.durationMs === other.durationMs) &&
+          span.load.mode === other.load.mode &&
+          Object.is(span.load.focus, other.load.focus) &&
+          Object.is(span.load.effort, other.load.effort)
+        );
+      })
+    ) {
+      anchors.length = 0;
+      // A caller may reuse its schedule array when considering an alternative.
+      last = spans.map((s) => ({ ...s, load: { ...s.load } }));
+    }
+    return forecast(state, spans, ctx, undefined, undefined, anchors);
+  };
+}
+
 /** Conditional physical forecast: declared loads and held evidence, without a
  * prediction of future autonomous onset, illness or successful host actions.
  * Same exactState/rhs/DP cells as advance; this detached read commits no RNG/events.
@@ -2254,6 +2295,7 @@ function forecast(
   ctx: T.DeepReadonly<T.BodyKernelFrame & T.BodyProjectionContext>,
   budget?: ProjectionBudget,
   endpoints?: { fatigue: number; sleepiness: number }[],
+  anchors?: ForecastAnchor[],
 ): ReturnType<T.BodyOwner['forecast']> {
   const failure = (message: string): ReturnType<T.BodyOwner['forecast']> => ({
     ok: false,
@@ -2287,6 +2329,21 @@ function forecast(
         basis: 'conditional-load-projection',
       };
       let width = initialWidth(20);
+      let shared = out.length + 1 === spans.length ? anchors : undefined;
+      let cellsSeen = 0,
+        through = at;
+      // Recompute the endpoint with the exact declared horizon. Only
+      // complete cells strictly before both horizons can be reused.
+      const resume = shared?.findLast((q) => q.at < end && q.through <= end);
+      if (resume) {
+        b = copy<T.BodyState>(resume.body);
+        at = resume.at;
+        through = resume.through;
+        width = resume.width;
+        calls = resume.calls;
+        result.worst = resume.worst;
+        result.worstOf = resume.worstOf;
+      }
       while (at < end && b.alive) {
         // Each sample materializes a detached body. Hold the preceding endpoint and
         // the caller's read-only frame while we solve this cell, including its boundary search.
@@ -2393,6 +2450,33 @@ function forecast(
         }
         snapFloors(b, at, context);
         applyPhysical(b, at, context);
+        // A physical boundary can occur before the numerical cell ends.
+        // Reuse its search result only when both horizons include that
+        // whole cell. Never reuse a search cut short by an endpoint.
+        if (shared) {
+          if (r.to > end) shared = undefined;
+          else {
+            through = Math.max(through, r.to);
+            // Sparse checkpoints bound temporary storage. Restore the
+            // actual call count too, including rejected integration trials.
+            if (
+              shared.length < 64 &&
+              at < end &&
+              ++cellsSeen % 24 === 0 &&
+              at > (shared.at(-1)?.at ?? -Infinity)
+            ) {
+              shared.push({
+                at,
+                through,
+                width,
+                calls,
+                body: copy<T.BodyState>(b),
+                worst: result.worst,
+                worstOf: result.worstOf,
+              });
+            }
+          }
+        }
       }
       at = end;
       if (endpoints) {
