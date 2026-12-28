@@ -39,17 +39,17 @@
     "knip": "knip"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.11",
-    "@cloudflare/vite-plugin": "2.0.3",
+    "@biomejs/biome": "2.6.12",
+    "@cloudflare/vite-plugin": "2.2.3",
     "@types/node": "26.6.12",
-    "cf": "1.1.0",
+    "cf": "1.4.0",
     "happy-dom": "21.0.4",
-    "knip": "6.56.0",
-    "playwright": "1.66.0",
-    "typescript": "7.0.2",
-    "vite": "8.4.4",
+    "knip": "6.58.0",
+    "playwright": "1.66.1",
+    "typescript": "7.1.2",
+    "vite": "8.4.6",
     "vitest": "5.1.2",
-    "wrangler": "4.173.1"
+    "wrangler": "4.177.0"
   },
   "packageManager": "pnpm@12.16.1"
 }

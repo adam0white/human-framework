@@ -5,6 +5,7 @@ import {
   authoredPerson,
   exampleOffers,
   exampleSpec,
+  firstFixture,
   freshHost,
   MINUTE,
   need,
@@ -17,10 +18,10 @@ import {
 test('action and target separators cannot pool outcomes or curiosity errors', () => {
   const spec = exampleSpec();
   const id = 'worker';
-  const base = spec.definitions.actions[0]!;
+  const base = firstFixture(spec.definitions.actions);
   spec.definitions.actions = ['work', 'work@east'].map((action) => ({ ...base, id: action }));
   const run = setup([authoredPerson(id, 'Worker')], spec);
-  const work = exampleOffers(id, ['work'])[0]!;
+  const work = firstFixture(exampleOffers(id, ['work']));
   const first = { ...work, id: 'first', target: 'east@desk' };
   const second = { ...work, id: 'second', actionId: 'work@east', target: 'desk' };
   serve(run, freshHost(), new Map([[id, [first, second]]]), START + 31 * MINUTE, [

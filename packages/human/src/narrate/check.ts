@@ -10,5 +10,5 @@ export function wordingIssue(lexicon: unknown): ContractError | undefined {
   const data = validateData('Lexicon', lexicon);
   if (!data.ok) return data.error;
   const issue = issueInLexicon(data.value);
-  return issue ? { ...issue, path: '$' + issue.path } : undefined;
+  return issue ? { ...issue, path: `$${issue.path}` } : undefined;
 }

@@ -29,6 +29,8 @@ test('the public run contract has nine operations and archive identity matches t
       'verifyRunCopy',
       'compareChoices',
       'comparePlans',
+      'considerWork',
+      'workWindow',
       'matchAppointments',
       'compareRuns',
       'dutyOutlook',

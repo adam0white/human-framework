@@ -1,5 +1,23 @@
 # Roadmap
 
+## December 28 direction
+
+Adam retired the two-second three-year target on December 28. Preserve the whole person
+and the evidence for each decision. Measure repeated work with an existing game before
+changing representation. Stop when the improvement disappears on that workload.
+
+The [latest trial](projections-5.md) covers forecasts, recent events and repeated steps.
+The [household example](../packages/human/examples/host-projections.ts) models each day's
+request as a fresh choice around care, rest and prior commitments. A game can use it for
+shared work while keeping its own clock and local traditions. Existing replay editions keep
+their own engine. The Well and Watch need separate port trials.
+
+Any part of human life may eventually belong here. Revisit scale on 2027-03-01 if a host
+needs a city over a month. Test collective outcomes against cohorts of complete people
+before proposing a different resolution. Revisit finer bodily ecology on that date only if
+a colony game has a concrete decision that the current nutrition, illness and injury models
+miss. Neither study gates a release.
+
 ## Current work · 2026-12-27
 
 Adam set two goals on December 27. Speed up HF while retaining a single complete actor.
@@ -47,7 +65,7 @@ the 23 missing and 34 partial rows of the original 142-row census, including sim
 
 The [5.0.1 continuous solver](continuous-5.md) meets the relative timing
 gate in both run orders. The best three-year step still took 20.038 s.
-The two-second targets for stepping and restore remain open.
+Retain that result for comparison. The December 28 direction above supersedes the timing target.
 
 | Checkpoint                         | Evidence needed                                                                                                                                                                                                                                                                                         |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

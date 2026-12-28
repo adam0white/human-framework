@@ -1,4 +1,12 @@
-# HF 5.0.1 published · 2026-12-27
+# HF 5.1.0 candidate · 2026-12-28
+
+Check [publication receipts](docs/releases.md) before adopting this build.
+The [paired control](docs/projections-5.md) measures the forecast and read changes against
+5.0.1. The [household example](packages/human/examples/host-projections.ts) shows how
+a resident protects time and reconsiders a request. Keep older game replay engines pinned.
+The [roadmap](docs/roadmap.md#december-28-direction) retires the absolute three-year target.
+
+## HF 5.0.1 published · 2026-12-27
 
 The [paired controls](docs/continuous-5.md) cut three-year stepping by 26–28%
 on this host. Export got slower. Leave Watch on ordinary time and all existing

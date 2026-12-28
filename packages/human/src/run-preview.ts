@@ -20,18 +20,18 @@ export function preview(
 ): T.Result<T.DeepReadonly<T.PreviewResult>> {
   const parsed = validateData('PreviewQuery', input);
   if (!parsed.ok) return parsed;
+  const query = parsed.value;
   if (
-    input.select &&
-    new Set(input.select).size !== input.select.length &&
+    query.select &&
+    new Set(query.select).size !== query.select.length &&
     !(
-      input.bodyForecast !== undefined &&
-      input.perspective.kind === 'person' &&
-      input.perspective.observer !== input.person
+      query.bodyForecast !== undefined &&
+      query.perspective.kind === 'person' &&
+      query.perspective.observer !== query.person
     )
   )
     return { ok: false, error: { code: 'duplicate-id', path: '$.select', message: 'duplicate selection' } };
-  const query = parsed.value,
-    record = readKernel(run);
+  const record = readKernel(run);
   if (!record.current.people[query.person])
     return { ok: false, error: { code: 'unknown-id', path: '$.person', message: 'Unknown preview actor' } };
   // Only offer admission needs identities outside the simulated branch.
@@ -289,10 +289,10 @@ function simulatePreview(
       spans: forecast.value,
     };
   }
-  const fork = forkKernel(run);
-  const hypothetical = readKernel(fork);
-  hypothetical.spec = {
-    ...hypothetical.spec,
+  const fork = forkKernel(run, query.perspective.kind === 'person' ? query.person : undefined);
+  const branch = readKernel(fork);
+  branch.spec = {
+    ...branch.spec,
     id: hashCanonical(
       'hf-run4/preview-id',
       record.spec.id,
@@ -302,15 +302,11 @@ function simulatePreview(
     ),
   };
   if (query.perspective.kind === 'person') {
-    const branch = readKernel(fork),
-      observer = branch.current.people[query.person];
-    if (!observer) throw new TypeError('Preview observer disappeared');
     const pending = branch.current.pending.filter((request) => concernsPerson(request, query.person));
     // Others remain only as the observer's held ties, beliefs and impressions.
     // No omitted body, motive, RNG or future host evidence is filled from truth.
     branch.current = {
       ...branch.current,
-      people: { [query.person]: observer },
       pending,
       cursor: { ...branch.current.cursor, resolutionLane: pending.map((request) => request.id) },
       continuations: branch.current.continuations.filter((item) => item.person === query.person),
@@ -333,15 +329,16 @@ function simulatePreview(
   });
   if (!result.ok) return result;
   const current = readKernel(fork).current;
-  const allEvents = [...record.current.events, ...result.value.events];
-  const added = new Set(result.value.events.map((event) => event.id));
+  // A forecast only returns events from this step. Earlier requests still
+  // determine whether the observer heard a claim delivered during the step.
   const possibilities = projectEvents(
-    allEvents,
+    result.value.events,
     query.perspective,
     record.spec.definitions.lexicon,
     record.spec.seed,
     current.receipts.communications,
-  ).filter((event) => added.has(event.id));
+    current.events,
+  );
   const boundary: T.PreviewBoundary =
     result.value.boundary.type === 'until'
       ? { type: 'until' }
