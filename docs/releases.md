@@ -4,6 +4,14 @@ Moved verbatim from HANDOFF.md on 2026-10-20 (owner: "Trim handoff and other doc
 
 > Each receipt records its release-time state. Historical site pins, “latest” labels and follow-up instructions are not current deployment or queue status. Package publication, SDK artifacts, game deployment and owner acceptance are separate outcomes. See [HANDOFF](../HANDOFF.md) for the current coordination state.
 
+## HF 5.1.0 · 2026-12-28
+
+[Release v5.1.0](https://github.com/adam0white/human-framework/releases/tag/v5.1.0) uses signed main `680631e504271177eb7a40b72395625ef0c10e08`. [PR 244](https://github.com/adam0white/human-framework/pull/244) passed hosted review. [Push CI](https://github.com/adam0white/human-framework/actions/runs/52265673611) and [publication](https://github.com/adam0white/human-framework/actions/runs/52266152992) both passed on that commit.
+
+A fresh consumer installed `@adam0white/human-framework@5.1.0`. npm verified one registry signature and one attestation. Source, tag, workflow and release matched the provenance. The gzip files differ in size. Both decompressed tar streams have SHA-256 `f699f5913389ae87ce796fa798e7aa4ea68da2456db46c6accc501f9abf23bab`. The installed build is `bac1c352175e420cb42a06ea1ff7fc6213901b02ee72c5f409bf893f6bd273d2`.
+
+The [live home receipt](https://human.adamwhite.work/release.json) reported the release commit, `dirty: false`, library 5.1.0 and retained clock 4.17.0 at Worker version `cb82886c-0eda-4139-ba39-ed18427144ef`. [Paired measurements](projections-5.md) cover the forecast and reading paths. Measure archive cost separately for a host with a persistent population. Games choose their own upgrade dates.
+
 ## HF 5.0.1 · 2026-12-27
 
 [Release v5.0.1](https://github.com/adam0white/human-framework/releases/tag/v5.0.1) names signed main [483572e0](https://github.com/adam0white/human-framework/commit/483572e0dcca1a05e96962ed016cd7aa18f34a4a). [PR 242](https://github.com/adam0white/human-framework/pull/242) passed hosted review and all 14 checks. [Push CI](https://github.com/adam0white/human-framework/actions/runs/52182873732) and [publication](https://github.com/adam0white/human-framework/actions/runs/52187428122) passed. The local release suite passed 814 tests in 211 files.
