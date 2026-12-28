@@ -1,150 +1,179 @@
-# HF (Human Framework)
+# Human Framework
 
 [![CI](https://github.com/adam0white/human-framework/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/adam0white/human-framework/actions/workflows/ci.yml) [![npm](https://img.shields.io/npm/v/@adam0white/human-framework)](https://www.npmjs.com/package/@adam0white/human-framework)
 
-A TypeScript library for game characters who decide for themselves: you suggest, and each person weighs it against their body, needs, habits, duties and trust, then answers yes, not now, or no.
+Human Framework (HF) is a deterministic TypeScript library for game characters.
+Offer someone a job. They weigh the pay against fatigue, promises and trust in the person asking.
+You can inspect their reasons, change one fact and replay the decision.
 
-**Play now: [human.adamwhite.work](https://human.adamwhite.work)**
+**[Try The crossing](https://human.adamwhite.work/)** · **[Play Exile](https://pocketpicnic.party/exile/)** · [Package guide](packages/human/README.md) · [API reference](docs/api.md)
 
-Try **The crossing**. Remove a ferry ticket, change the river level or raise the value of staying at the mill. Open the route comparison to see which alternatives remain and what each costs. Switch to **The kiln** and record one exception to a pattern the potter has learned. Both use the published interfaces in the browser.
+<a href="https://human.adamwhite.work/">
+  <picture>
+    <source media="(max-width: 575px) and (prefers-color-scheme: dark)" srcset="docs/screenshots/home-phone-dark.webp">
+    <source media="(max-width: 575px)" srcset="docs/screenshots/home-phone.webp">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/home-dark.webp">
+    <img src="docs/screenshots/home.webp" alt="The crossing. Ada has a ferry ticket and 90 minutes to deliver bread. With the river high, she waits for the boat.">
+  </picture>
+</a>
 
-The game lab moved to [adam0white/games](https://github.com/adam0white/games) (folder `lab/`) on 2026-12-15 with its history. This repository holds the framework and the home page of human.adamwhite.work.
-
-![The Human Framework home page](docs/screenshots/home.webp)
-
-HF is a deterministic, explainable model of a simulated person (`@adam0white/human-framework`). A person has a body, needs, emotions, memory, beliefs, habits, relationships, values, a conscience and a will, and faculties for learning, aging, marriage, upbringing and death over decades, all always on. At each decision they weigh many urges, including suggestions from outside voices such as a player, and choose an action. Decision records expose scored terms and template narration, and a person may refuse a suggestion. Runs are seeded and replay exactly from their saves.
-
-## Games built on HF
-
-The games and the game lab live in the [games repository](https://github.com/adam0white/games). The story games are listed on [pocketpicnic.party](https://pocketpicnic.party/?who=story). The Day You Say Nothing and Twice at the Well have not moved to pocketpicnic.party yet; the game lab serves them on human.adamwhite.work.
-
-| Game                                                           | What you do                                                                                           | Source |
-| -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | ------ |
-| [The Two Voices](https://pocketpicnic.party/murmur/)           | Spend a week as one of two voices in a woman's head; each evening she reflects on her choices.        | games  |
-| [The Stairwell](https://pocketpicnic.party/stairwell/)         | Be the caretaker of a seven-flat building and decide what to share about the residents.               | games  |
-| [The Pass](https://pocketpicnic.party/pass/)                   | Run a small kitchen for four weeks; your staff can disagree with you.                                 | games  |
-| [The Glance](https://pocketpicnic.party/glance/)               | Run the night desk at a dam during a stormy week while tired keepers read the gauges.                 | games  |
-| [The Night Watch](https://pocketpicnic.party/watch/)           | Guide a walled village's watch through many winters as its people grow old and raise new generations. | games  |
-| [The Day You Say Nothing](https://human.adamwhite.work/voice/) | Be a voice in a widower's head during Ramadan; he may refuse you.                                     | games  |
-| [Twice at the Well](https://human.adamwhite.work/colony/)      | Guide two copies of one village side by side: one obeys, one decides.                                 | games  |
-| [The Warren](https://pocketpicnic.party/warren/)               | Mark where a village digs its refuge; the villagers decide when to come.                              | games  |
-| [The Rope](https://pocketpicnic.party/rope/)                   | Lead five people up a mountain and back. Every one of them can say no.                                | games  |
-| [His Word](https://pocketpicnic.party/word/)                   | Settle a tailor's conflicting promises by asking what each person needs.                              | games  |
-| [The Left Hand](https://pocketpicnic.party/lefthand/)          | Carry help through a snowy village over three nights.                                                 | games  |
-
-<img src="docs/screenshots/watch.webp" width="560" alt="The Night Watch"> <img src="docs/screenshots/home-phone.webp" width="200" alt="The home page on a phone">
-
-The [games repository](https://github.com/adam0white/games) also holds games that do not use HF, at [pocketpicnic.party](https://pocketpicnic.party/).
+Take away Ada’s ferry ticket. She walks to the bridge. Offer overtime at the mill and she stays.
+Open **Compare the routes** to see why.
 
 ## Quick start
 
-The package requires TypeScript 7 or later and Node 24 or later. The source is public on GitHub (code MIT, docs CC BY 4.0). Install from [npm](https://www.npmjs.com/package/@adam0white/human-framework):
+This example runs on [HF 5.1.3](https://github.com/adam0white/human-framework/releases/tag/v5.1.3) with Node 24 or later.
+TypeScript projects need TypeScript 7 or later. HF has no runtime dependencies.
 
 ```sh
 npm install @adam0white/human-framework
 ```
 
-Each [GitHub release](https://github.com/adam0white/human-framework/releases) also has the tarball attached, which installs by URL.
+Save this as `crossing.mjs` and run `node crossing.mjs`. Keep the river high and the ticket in hand.
+Only the mill wage changes.
 
-Or build one from a checkout:
+```js
+import { comparePlans } from '@adam0white/human-framework/experience';
 
-```sh
-npm pack -w packages/human   # writes adam0white-human-framework-<version>.tgz
-npm install ./adam0white-human-framework-<version>.tgz
-```
+const minute = 60_000;
+const route = { requires: [], grants: ['delivered'], chance: 1 };
+const steps = [
+  { ...route, id: 'boat', requires: ['ticket'], opensAt: 45 * minute, durationMs: 15 * minute, cost: 1 },
+  { ...route, id: 'bridge', durationMs: 90 * minute, cost: 1.5 },
+  { ...route, id: 'ford', durationMs: 20 * minute, chance: 0.3, cost: 0.5, loss: 3 },
+];
 
-```ts
-import {
-  createPerson,
-  createRun,
-  exportRun,
-  inspect,
-  replay,
-  restoreRun,
-  step,
-} from '@adam0white/human-framework';
-
-// Outline: spec, ada, offers, morningNote, until, world and resolve are host-authored.
-// need() is a three-line host helper (see examples/minimal.ts) that unwraps { ok, value } or throws on refusal.
-const run = need(createRun(spec)); // seed, start, definitions, lifecycle, world
-need(createPerson(run, ada)); // authored state: body, character, agenda, habits, norms...
-let result = need(step(run, { until, inputs: [offers, morningNote] }));
-while (result.boundary.type === 'world-required') {
-  // Ada chose an action. The host decides what actually happened and says so.
-  const resolutions = result.boundary.requests.map((request) => resolve(request, world));
-  result = need(step(run, { until, inputs: resolutions }));
+for (const costPerHour of [1, 6]) {
+  const { selected, decision } = comparePlans({
+    now: 0,
+    deadline: 90 * minute,
+    facts: ['ticket'],
+    goal: 'delivered',
+    reward: 6,
+    costPerHour,
+    steps,
+  });
+  console.log(selected?.steps[0]?.id ?? decision);
 }
-const view = need(
-  inspect(run, {
-    perspective: { kind: 'person', observer: 'ada' },
-    people: ['ada'],
-    select: ['summary', 'events'],
-  }),
-);
-const save = exportRun(run); // JSON; restoreRun(save) continues it, replay(save) verifies it
 ```
 
-The [package README](packages/human/README.md) covers the host contract (your `World` offers actions, HF chooses, your world resolves outcomes), saves, versions and runnable [examples](packages/human/examples).
+The two lines are `boat` and `decline`. At one coin an hour, Ada gains four coins after the fare
+and lost wages. At six coins an hour, even the best route loses money.
+[Lower the water](https://human.adamwhite.work/) or switch to **The kiln**. One cracked jar changes
+what Ada can infer about a glaze. [See both examples in TypeScript](apps/site/src/home/questions.ts).
+
+## Add a character to your game
+
+`comparePlans` compares known routes without changing a person. A full HF run tracks the body,
+memory, relationships, skills and commitments as time passes. The game supplies the world.
+
+1. [Start a seeded run](packages/human/examples/minimal.ts) with `createRun`. Add a person with `createPerson`.
+2. Give `step` the available actions and any [player suggestion](packages/human/examples/suggestions.ts).
+   The person can accept, defer or refuse.
+3. When HF requests an action, check the world. Return a receipt for what actually happened.
+   An interrupted shift can leave a promise unfulfilled and a shelf empty.
+4. Read the reasons with `inspect`. Save the world with its HF archive. Exact replay requires
+   the same engine build, inputs and host rules.
+
+The [workshop](packages/human/examples/host-loop.ts) saves two people mid-shift, interrupts them with
+rain and checks the restored result.
+
+[Host guide](docs/host-kit.md) · [Short sessions](docs/host-starter.md) · [All examples](packages/human/examples) · [Save and version policy](packages/human/README.md#versions)
+
+## Games built on HF
+
+[**Exile**](https://pocketpicnic.party/exile/) is a third-person RPG for one to six players.
+Residents share the same stalls and supplies. In [The fifth bundle](https://pocketpicnic.party/exile/?lesson=barley),
+buy five barley. Oda takes one for breakfast. Now decide whether to sell one back.
+
+[![Exile at 09:00. Dena and Lev need one more barley to finish both shifts. Keep the barley or sell one back for two crowns.](docs/screenshots/fifth-bundle.webp)](https://pocketpicnic.party/exile/?lesson=barley)
+
+Keep it and only Lev finishes. Sell one back and Dena makes three lengths of rope too.
+[Trace both mornings](https://github.com/adam0white/games/blob/main/experiments/exile/hf/ENSEMBLE.md)
+or [read how Exile runs its residents](https://github.com/adam0white/games/blob/main/experiments/exile/hf/KERNEL.md).
+Unity, [Three.js](https://pocketpicnic.party/exile/?renderer=three) and the map share one simulation.
+
+<details>
+<summary>More games with HF characters</summary>
+
+Each game pins its own engine. Find the [story games on Pocket Picnic Party](https://pocketpicnic.party/?who=story)
+and the [game sources](https://github.com/adam0white/games).
+
+| Game                                                           | Try this                                                               |
+| -------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| [The Two Voices](https://pocketpicnic.party/murmur/)           | Give Dilan the same advice twice. What does she remember that evening? |
+| [The Stairwell](https://pocketpicnic.party/stairwell/)         | Tell one neighbour a secret. Who else hears it?                        |
+| [The Pass](https://pocketpicnic.party/pass/)                   | Offer two cooks the same shift. Compare their reasons.                 |
+| [The Glance](https://pocketpicnic.party/glance/)               | Trust tired keepers to read the dam gauges during a storm.             |
+| [The Night Watch](https://pocketpicnic.party/watch/)           | Organise a village watch across generations.                           |
+| [The Rope](https://pocketpicnic.party/rope/)                   | Lead five climbers up a mountain. Each can say no.                     |
+| [The Day You Say Nothing](https://human.adamwhite.work/voice/) | Advise a widower during Ramadan.                                       |
+| [Twice at the Well](https://human.adamwhite.work/colony/)      | Compare two copies of a village. In one, people can refuse you.        |
+
+Retired games still have save pages for [The Warren](https://pocketpicnic.party/saves/warren/),
+[His Word](https://pocketpicnic.party/saves/word/) and [The Left Hand](https://pocketpicnic.party/saves/lefthand/).
+
+</details>
+
+## Evidence and limits
+
+| Question                                         | What we measured                                                                                                                                                                                              |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Did the advice change the decision?              | In [20 paired runs](docs/decision-evidence.md), changing the advice changed the chosen errand every time. Removing the advice from the scores reproduced the silent run’s ranking in all 40 cases.            |
+| Can we speed up decisions without changing them? | In [two Exile scenarios](docs/forecast-reuse.md), HF 5.1.2 matched all 9,292 decisions from 5.1.1. Of 48,000 ticks per build on an Apple M4, 22 exceeded 50 ms, down from 66.                                 |
+| Did donating food matter?                        | In [one valley](docs/releases.md#hf-513--2026-12-28), six players donated a total of zero, six or twelve barley on day 81. At dawn on day 97, the three runs had 23, 27 and 27 survivors out of 27 residents. |
+
+These tests cover fictional worlds. We haven’t validated HF for predicting real people’s behaviour.
+See [model coverage](docs/faculty-inventory.md), [other benchmarks](docs/performance-5.md),
+[time between visits](docs/time-passage.md) and [negative results](docs/findings.md).
 
 ## Norms and faith
 
-A person's conscience weighs norms from a catalog the host supplies. The bundled catalog (`DEFAULT_NORMS`) is Islam-guided, and a host can replace it with its own. HF models a person's _understanding_ of a norm, held with some conviction, not a ruling, and it never computes divine acceptance. The sources behind each norm and the decisions taken where schools differ are recorded in [research/](research), notably [norm-sources.md](research/norm-sources.md) and [decisions.md](research/decisions.md). In the games, prayer and fasting appear as quiet parts of a character's life, not as the theme.
-
-## Docs
-
-- [Host starter](docs/host-starter.md) and [host guide](docs/host-kit.md) cover installation, a playable turn, receipts and recovery.
-- [Performance measurements](docs/performance-5.md) compare the costs of live decisions, whole runs and replay. [Time between visits](docs/time-passage.md) describes the limits of advancing quiet days.
-- [Decision evidence](docs/decision-evidence.md) compares two branches with a third run from a saved checkpoint.
-- [docs/framework.md](docs/framework.md): architecture, modules and the state each owns, the utility terms, host protocols, determinism and saves.
-- [docs/api.md](docs/api.md): every export (generated: `npm run api-doc`).
-- [docs/faculty-inventory.md](docs/faculty-inventory.md): every human faculty HF aims to model, marked Done, Partial, Missing or Excluded against the code.
-- [docs/roadmap.md](docs/roadmap.md): deferred framework work, missing faculties and the games' deferred lists, each with a target.
-- [docs/findings.md](docs/findings.md): results that cut against expectations.
-- The game lab's working records (experiments, playtest evidence) and the game design docs moved with the lab: [lab/docs/lab](https://github.com/adam0white/games/tree/main/lab/docs/lab/README.md) and [lab/docs/games](https://github.com/adam0white/games/tree/main/lab/docs/games) in the games repository.
-- [research/](research): source records behind the norms and formulas, and [decisions on contested religious points](research/decisions.md).
-- [CHANGELOG.md](CHANGELOG.md), [HANDOFF.md](HANDOFF.md) (maintainers' working state), [docs/releases.md](docs/releases.md) (release receipts), [docs/history.md](docs/history.md), [AGENTS.md](AGENTS.md) (contributor rules, written for people and AI coding agents).
-
-## How it is built and repository layout
-
-The engine is plain TypeScript with no runtime dependencies on a model, a UI or a server: person state is plain JSON and all randomness is seeded RNG held in state, so a save replays exactly. The home page is React 19, built with Vite and served by a static-assets-only Cloudflare Worker (`hf-home`).
-
-| Path               | What                                                                                                 |
-| ------------------ | ---------------------------------------------------------------------------------------------------- |
-| `packages/human`   | the framework (`@adam0white/human-framework` on npm): `src/`, `test/`, `examples/`                   |
-| `apps/site`        | the home page of human.adamwhite.work and its list of games                                          |
-| `scripts`          | release, deploy, API doc and bench scripts                                                           |
-| `docs`, `research` | documentation and sources                                                                            |
-| `archive`          | the earlier v0 codebase (tag `v0.16-final`) and v0-era research; provenance, not built or maintained |
+Characters understand norms with varying conviction. A host can supply its own catalogue or use
+`DEFAULT_NORMS`, informed by Islamic teaching. HF never issues religious rulings or computes divine acceptance.
+The research notes distinguish [sources](research/norm-sources.md), [interpretations](research/decisions.md)
+and [modelling choices](research/reconciliation.md).
 
 ## Run it locally
 
-You need Node 26.12.0 exactly (`.node-version`; `pnpm install` refuses other versions) and pnpm 12.16.1. With [fnm](https://github.com/Schniz/fnm):
+This checkout uses Node 26.12.0 and pnpm 12.16.1. Run these commands from the repository root.
 
 ```sh
-fnm install && fnm use      # reads .node-version
-npm install -g pnpm@12.16.1 # if pnpm is missing
 pnpm install --frozen-lockfile
-npm run dev                 # the home page
-npm run examples            # builds the package and runs the headless examples
-npm run check:lane          # the checks for the files you changed
+npm run examples
+npm run dev
 ```
 
-## All commands
+`npm run examples` builds the package and runs six headless scenarios. `npm run dev` starts the interactive site.
+Run `npm run check:lane` before each commit. See [Contributing](CONTRIBUTING.md) and
+[private security reporting](SECURITY.md).
 
-- `npm run check`: lint (Biome), typecheck and tests, with no wall-clock assertions. `npm run check:lane` runs the checks for the files you changed; run it before every commit.
-- `npm run bench`: the timing budgets (`*.timing.ts`), one file at a time, printing each measurement; run it alone on a quiet machine (`BENCH_SCALE=3` multiplies every budget). `npm run bench:hyperfine` times `node scripts/bench-run.ts` with [hyperfine](https://github.com/sharkdp/hyperfine): a headless run of 6 fixture people for 6 hours in one-minute steps with no inputs, process startup included.
-- `npm run build`: the package and the home page. `npm run dev`: the home page locally.
-- `npm run deploy`: deploys the home page build to https://human.adamwhite.work (the `hf-home` Worker; the game lab's Worker answers its own paths on that address by route). It bundles with Vite and uploads with the Cloudflare `cf` CLI, configured by `cloudflare.config.ts` ([switch record](docs/roadmap.md#cf-cli-switch--2026-11-13)). `npm run deploy -- --wrangler` is the rollback path through the pinned Wrangler and `wrangler.jsonc`. After a deploy, check that the live `/release.json` names the commit you deployed. AGENTS.md, section Delivery, has the full procedure.
-- `npm run release`: from a clean checkout of pushed `origin/main`, checks versions and the changelog, runs `npm run check`, tags `vX.Y.Z` and creates the GitHub release with the tarball (`-- --dry-run` stops after packing). Versions follow [the version policy](packages/human/README.md#versions).
+<details>
+<summary>Repository layout and maintainer commands</summary>
 
-CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs the pieces of check and build in parallel (lint, typecheck and build in one job, the tests in shards) as the gate on pushes and pull requests to `main`; its `ci` job is the single check that passes when all of them pass. [bench.yml](.github/workflows/bench.yml) runs the bench at 3× budgets and hyperfine as information, skipped for prose-only changes. CI uses the Node version in `.node-version`.
+| Path                                  | Purpose                                                                                                   |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| [packages/human](packages/human)      | TypeScript engine, tests and examples. See the [architecture](docs/framework.md).                         |
+| [apps/site](apps/site)                | React and Vite site for [human.adamwhite.work](https://human.adamwhite.work/).                            |
+| [scripts](scripts)                    | Checks, benchmarks, API generation, deployment and release tools.                                         |
+| [docs](docs) and [research](research) | [Roadmap](docs/roadmap.md), [release receipts](docs/releases.md), [history](docs/history.md) and sources. |
+| [archive](archive)                    | Historical code and research outside the build.                                                           |
 
-## Contributing and security
+The [game lab](https://github.com/adam0white/games/tree/main/lab/docs/lab/README.md)
+and [game design notes](https://github.com/adam0white/games/tree/main/lab/docs/games)
+live in the games repository.
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
+- `npm run check` runs lint, type checks and tests. [CI](.github/workflows/ci.yml) also builds and checks a packed consumer.
+- `npm run build` builds the package and site. `npm run api-doc` updates the API reference.
+- `npm run bench` checks timing budgets on a quiet machine. `npm run bench:hyperfine` measures a run including startup. [Benchmark CI](.github/workflows/bench.yml) reports results separately.
+- `npm pack -w packages/human` builds a local tarball. [GitHub releases](https://github.com/adam0white/human-framework/releases) also include the package.
+- `npm run deploy` publishes the site through `cf`. `npm run deploy -- --wrangler` uses the fallback. Check the live [release record](https://human.adamwhite.work/release.json) against the deployed commit.
+- `npm run release` checks a clean checkout of the pushed main branch, tags it and creates the GitHub release. See the [changelog](CHANGELOG.md), [handoff](HANDOFF.md) and [project rules](AGENTS.md).
+
+</details>
 
 ## License
 
-- **Code** (everything outside the documentation directories, including `packages/human`, `apps/site`, `scripts` and the archived v0 code): [MIT](LICENSE).
-- **Documentation and research** (`docs/`, `research/`, and the archived prose in `archive/research/` and `archive/v0/docs/`): [CC BY 4.0](docs/LICENSE). Quotations from third-party sources keep their own terms.
-- **Third-party data**: the archived learning-pilot dataset under `archive/v0/artifacts/learning-pilot/data-access/` mirrors [OSF project xzm5c](https://osf.io/xzm5c/), which its authors released under [CC0 1.0](archive/v0/artifacts/learning-pilot/data-access/LICENSE-OSF-CC0.txt); credit Zhang, McDougle and Leonard (2025).
+- [MIT](LICENSE) covers the code, including the archived v0 code.
+- [CC BY 4.0](docs/LICENSE) covers `docs/`, `research/`, `archive/research/` and `archive/v0/docs/`. Third-party quotations retain their own terms.
+- The archived learning-pilot data from [Zhang, McDougle and Leonard (2025)](https://osf.io/xzm5c/) carry [CC0 1.0](archive/v0/artifacts/learning-pilot/data-access/LICENSE-OSF-CC0.txt).
