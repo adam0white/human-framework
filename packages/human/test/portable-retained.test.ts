@@ -25,6 +25,7 @@ import {
   authoredPerson,
   exampleOffers,
   exampleSpec,
+  firstFixture,
   need,
   openingInputs,
   START,
@@ -145,7 +146,7 @@ function destination(passport: PortablePerson) {
       ],
     },
   };
-  return { spec, opening, mapping: opening.portable.mapping };
+  return { spec, opening: { ...opening, portable: opening.portable }, mapping: opening.portable.mapping };
 }
 
 test('supported public projection admits remembered beliefs, trust, duties and sourced calendar into a third world and replays', () => {
@@ -195,14 +196,14 @@ test('retained expectations resolve complete action IDs containing @ before targ
   const { passport } = source('work@stairs');
   if (passport.version !== 2) throw Error('expected retained passport');
   passport.retained.memory.expectations.push({
-    ...passport.retained.memory.expectations[0]!,
+    ...firstFixture(passport.retained.memory.expectations),
     key: 'work@stairs@ada',
   });
   const { spec, opening } = destination(passport);
   spec.definitions.actions = spec.definitions.actions.map((a) =>
     a.id === 'help' ? { ...a, id: 'help@landing' } : a,
   );
-  opening.portable!.mapping.references = [
+  opening.portable.mapping.references = [
     { kind: 'action', source: 'work@stairs', target: 'help@landing' },
     { kind: 'source', source: 'world', target: 'third-world' },
   ];
@@ -400,8 +401,7 @@ test.each(['marriage', 'courtship', 'pregnancy', 'mourning'] as const)(
     expect(createPerson(run, opening)).toMatchObject({ ok: false, error: { path: '$.portable' } });
     expect(exportRun(run).hashes.full).toBe(before);
     // Authored local history is still allowed for a native opening.
-    const local = structuredClone(opening);
-    delete local.portable;
+    const { portable: _admission, ...local } = structuredClone(opening);
     need(createPerson(need(createRun(spec)), local));
     opening.state.bonds = { marriages: [], courtships: [] };
     delete opening.state.family.pregnancy;
@@ -726,13 +726,14 @@ test('missing skills, changed domain, future practice and a conflicting opening 
 test('future retained recall refuses atomically while a present recall restores and replays', () => {
   const { passport } = source();
   if (passport.version !== 2) throw Error('expected retained passport');
-  passport.retained.memory.episodes[0]!.recalledAt = passport.retained.at + 1;
+  const episode = firstFixture(passport.retained.memory.episodes);
+  episode.recalledAt = passport.retained.at + 1;
   const { spec, opening } = destination(passport);
   const run = need(createRun(spec)),
     before = exportRun(run).hashes.full;
   expect(createPerson(run, opening).ok).toBe(false);
   expect(exportRun(run).hashes.full).toBe(before);
-  passport.retained.memory.episodes[0]!.recalledAt = passport.retained.at;
+  episode.recalledAt = passport.retained.at;
   need(createPerson(run, opening));
   const archive = exportRun(run);
   expect(exportRun(need(restoreRun(JSON.parse(JSON.stringify(archive))))).hashes).toEqual(archive.hashes);
@@ -917,7 +918,7 @@ test('runtime portable arrival preserves prior history and refuses invalid admis
   const run = need(createRun(spec));
   need(createPerson(run, authoredPerson('resident', 'Resident')));
   need(step(run, { until: START + 1000, inputs: [] }));
-  opening.portable!.mapping.offsetMs = 0;
+  opening.portable.mapping.offsetMs = 0;
   const input = {
     id: 'retained-arrival',
     at: START + 1001,
@@ -927,15 +928,15 @@ test('runtime portable arrival preserves prior history and refuses invalid admis
   };
   const before = exportRun(run);
   const future = structuredClone(input);
-  future.payload.authored.portable!.mapping.offsetMs = 1002;
+  future.payload.authored.portable.mapping.offsetMs = 1002;
   expect(step(run, { until: START + 1001, inputs: [future] }).ok).toBe(false);
   expect(exportRun(run)).toEqual(before);
   const malformed = structuredClone(input);
-  malformed.payload.authored.portable!.person.castId = 'not a valid id';
+  malformed.payload.authored.portable.person.castId = 'not a valid id';
   expect(step(run, { until: START + 1001, inputs: [malformed] }).ok).toBe(false);
   expect(exportRun(run)).toEqual(before);
   const invalid = structuredClone(input);
-  invalid.payload.authored.portable!.mapping.references = [];
+  invalid.payload.authored.portable.mapping.references = [];
   expect(step(run, { until: START + 1001, inputs: [invalid] }).ok).toBe(false);
   expect(exportRun(run)).toEqual(before);
   need(step(run, { until: START + 1001, inputs: [input] }));
@@ -961,7 +962,7 @@ test('runtime portable arrival preserves prior history and refuses invalid admis
   const queued = structuredClone(input);
   queued.id = 'not-yet-arrived';
   queued.at = START + 2000;
-  queued.payload.authored.portable!.person.castId = 'forged';
+  queued.payload.authored.portable.person.castId = 'forged';
   const deciding = openingInputs([{ id: 'resident', offers: exampleOffers('resident') }]).map((entry) => ({
     ...entry,
     at: START + 1002,
@@ -990,12 +991,15 @@ test('portable admission refuses a legacy key that names both an action and a ta
   const { passport } = source();
   if (passport.version !== 2) throw Error('Missing retained memory');
   const key = `work@${passport.source.personId}`;
-  passport.retained.memory.expectations.push({ ...passport.retained.memory.expectations[0]!, key });
+  const targeted = { ...firstFixture(passport.retained.memory.expectations), key };
+  passport.retained.memory.expectations.push(targeted);
   const { spec, opening } = destination(passport);
-  spec.definitions.actions = [...spec.definitions.actions, { ...spec.definitions.actions[0]!, id: key }];
+  spec.definitions.actions = [
+    ...spec.definitions.actions,
+    { ...firstFixture(spec.definitions.actions), id: key },
+  ];
   const run = need(createRun(spec));
   expect(createPerson(run, opening).ok).toBe(false);
-  const targeted = passport.retained.memory.expectations.at(-1)!;
   targeted.actionLength = 'work'.length;
   need(createPerson(run, opening));
   expect(actor(run, opening.id).memory.expectations.at(-1)).toMatchObject({

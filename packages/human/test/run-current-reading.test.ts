@@ -147,7 +147,7 @@ test('headless current reads preserve native history, journals, RNG, cold replay
   const composedCopy = structuredClone(composed);
   expectDeepFrozen(composed);
   query.people.push('missing');
-  if (!query.lifecycle || query.lifecycle.query.kind !== 'age') throw new Error('Missing age query');
+  if (query.lifecycle?.query.kind !== 'age') throw new Error('Missing age query');
   query.lifecycle.query.person = 'missing';
   query.lifecycle.query.at++;
   expect(Reflect.set(composed, 'at', -1)).toBe(false);

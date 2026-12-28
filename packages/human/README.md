@@ -8,7 +8,7 @@ HF 5 uses utility scoring and seeded randomness. The engine has no runtime depen
 Each person has the same faculties and can have different premises. The simulation stores plain JSON.
 Its parameters describe game behaviour. They have no clinical or predictive validity for real people.
 
-Start new runs in 5.0.1. Open an old archive with the build that wrote it. Use an explicit portable-person
+Start new runs in 5.1.0. Open an old archive with the build that wrote it. Use an explicit portable-person
 projection to carry bounded knowledge into a new world. Keep the original archive. A portable person
 cannot resume an old run or transport the host world. See the
 [migration notes](https://github.com/adam0white/human-framework/blob/main/CHANGELOG.md).
@@ -178,6 +178,32 @@ The tick barrier orders up to 256 arrivals by sender and sequence. Sender priori
 Payloads stay in the caller's custody. Matchmaking uses deferred acceptance. The proposer side gets
 its best stable assignment given those lists. Recheck reachability, availability and consent before
 starting work. The host owns settlement, reservations, cancellation and travel.
+
+For a resident outside a full run, call `considerWork(readExperience(worker, now), offer)`
+when they hear a proposal and before each new shift. Check both identities, eligibility,
+unchanged terms and local time. Include travel in `durationMs`. Set `availableMs` to the
+uninterrupted time left. A protected `priority` of `care`, `commitment` or `rest` defers the shift.
+
+If the resident has protected time, `workWindow({ now, until, durationMs, protectedTime })`
+checks up to 256 intervals of the form `{ from, until, priority }`. Include travel in each.
+The end is exclusive. Spread the result into the offer for that duration. The first overlapping
+period supplies the reason for a delay. Longer periods break simultaneous starts. Exact ties
+use care, commitment, then rest for the explanation only. Every protected period holds.
+`nextAt` gives the earliest start for an uninterrupted shift before the horizon, or `null`.
+When that time comes, check actual availability and ask again. The host can keep all reasons
+private and disclose only the proposed return time.
+
+Use one 0–1 utility scale for the worker's total `benefit`, fixed `cost` and best `outsideOption`
+over that interval. For example, value a repair at 0.4, supplies at 0.1 and another job at 0.3.
+That leaves a tie before experience. The worker adds their own experience terms, including
+prior treatment by the `requester`. Keep the terms and margin private. A tie never earns assent.
+
+Only `accept` allows this shift. Reserve the time once. A `defer` leaves a standing request
+open for reconsideration when time, strain or risk changes. A `decline` ends it. Even without
+load or risk the offer lost to the alternative, the relationship or the worker's preferences.
+`combined` means the comparison identified no single decisive cause. Record actual workload
+and practice only after the person works. In a full run, use the actor's ordinary decision.
+The household in `examples/host-projections.ts` shows how practice, recovery and pressure change the answer.
 
 A transcript holds two to eight participants and up to 64 entries. Anyone can ask, warn, praise or
 blame. A private confidence or lie reaches only its intended listener as a claim. Record `heard` only

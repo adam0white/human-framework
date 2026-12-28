@@ -2,7 +2,7 @@
  * randomness. Only a reached hazard commits its owning stream. */
 
 import { DAY } from './body/span.ts';
-import { cloneData } from './core/clone.ts';
+import { frozenCopy } from './core/clone.ts';
 import { EngineLimitError } from './core/limit.ts';
 import { checkBatchEnvelope } from './run-admission.ts';
 import {
@@ -23,7 +23,7 @@ import {
 } from './run-canonical.ts';
 import { Frame } from './run-dispatch.ts';
 import { validateActor } from './run-integrity.ts';
-import { commitTransaction, freezeData, RunLimitError, readKernel, stageTransaction } from './run-kernel.ts';
+import { commitTransaction, RunLimitError, readKernel, stageTransaction } from './run-kernel.ts';
 import { OWNERS } from './run-owners.ts';
 import { checkPassage } from './run-passage.ts';
 import { compareScheduled, frameEntries, nextDailyAt, queuedInputs } from './run-scheduler.ts';
@@ -481,15 +481,13 @@ export function stepWithParticipantIds(
           (next, event) => (next === null || event.at < next ? event.at : next),
           null,
         );
-    const result = freezeData(
-      cloneData({
-        at: state.at,
-        reachedUntil: state.at === batch.until,
-        events: stage.events,
-        boundary,
-        nextAt,
-      }),
-    );
+    const result = frozenCopy({
+      at: state.at,
+      reachedUntil: state.at === batch.until,
+      events: stage.events,
+      boundary,
+      nextAt,
+    });
     const ordinal = state.counters.nextTransaction++;
     if (!Number.isSafeInteger(state.counters.nextTransaction))
       throw new RunLimitError('Transaction counter exhausted');

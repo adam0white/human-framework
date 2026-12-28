@@ -27,6 +27,13 @@ export {
   serve,
 } from '../examples/minimal.ts';
 
+/** Fail at setup if a fixture lost the item that the test needs. */
+export function firstFixture<T>(items: readonly T[]): T {
+  const first = items[0];
+  if (first === undefined) throw new Error('Expected a nonempty fixture');
+  return first;
+}
+
 /** Valid fixture authoring only. Malformed-input controls call the public admission boundary directly. */
 export function setup(
   people: readonly PersonAuthoring[] = [authoredPerson('ada', 'Ada')],

@@ -5,7 +5,7 @@ import type { ExpandedRunArchive } from './run-archive.ts';
  * state, and shares immutable definitions/parameters/history nodes.
  */
 
-import { cloneData } from './core/clone.ts';
+import { cloneData, freezeData, frozenCopy } from './core/clone.ts';
 import { EngineLimitError } from './core/limit.ts';
 import type { ListPacker } from './run-copy-pack.ts';
 import type { DerivedParameters } from './run-parameters.ts';
@@ -13,6 +13,8 @@ import { type Arrival, recentParts } from './run-recent.ts';
 import { indexMemoryReference } from './run-references.ts';
 import type * as T from './run-schema.ts';
 import { initialRunState } from './run-state.ts';
+
+export { freezeData };
 
 export type HistoryNode = Readonly<{
   previous: HistoryNode | null;
@@ -59,20 +61,6 @@ function bindJournal(current: T.RunState): RunJournal {
   current.events = journal.events;
   current.receipts = receipts;
   return journal;
-}
-export function freezeData<T>(value: T): T.DeepReadonly<T> {
-  const pending: unknown[] = [value];
-  const visited = new Set<object>();
-  while (pending.length) {
-    const item = pending.pop();
-    if (item !== null && typeof item === 'object' && !visited.has(item)) {
-      visited.add(item);
-      // One push per value: spreading a long array (history, events) overflows the call stack.
-      for (const child of Object.values(item)) pending.push(child);
-      Object.freeze(item);
-    }
-  }
-  return value as T.DeepReadonly<T>;
 }
 class Kernel {
   #record: RunRecord;
@@ -230,13 +218,21 @@ export function restoreKernel(
     activityOffers: [...activityOfferIndex(current)],
   });
 }
-export function forkKernel(run: T.Run): T.Run {
+export function forkKernel(run: T.Run, observer?: T.PersonId): T.Run {
   const source = Kernel.read(run);
+  // Only the observer acts in a self forecast. Select that actor before
+  // copying the people table so the fork skips every other actor record.
+  let people = source.current.people;
+  if (observer !== undefined) {
+    const actor = people[observer];
+    if (!actor) throw new TypeError('Preview observer disappeared');
+    people = { [observer]: actor };
+  }
   // bindJournal makes private append arrays. Rewalking each immutable event,
   // decision and settlement here made a daily rollback copy cost the whole past.
   // Keep the original field order for hosts that compare serialized copies.
   const current: T.RunState = {
-    ...cloneData({ ...source.current, events: undefined, receipts: undefined }),
+    ...cloneData({ ...source.current, people, events: undefined, receipts: undefined }),
     events: source.current.events,
     receipts: source.current.receipts,
   };
@@ -306,7 +302,7 @@ export function commitTransaction(
     if (transaction.ordinal !== ordinal) throw new TypeError('non-successive transaction ordinal');
     history = Object.freeze({
       previous: history,
-      transaction: freezeData(cloneData(transaction)),
+      transaction: frozenCopy(transaction),
       length: ordinal,
     });
   }
@@ -365,7 +361,7 @@ export function appendHistory(run: T.Run, transaction: T.DeepReadonly<T.Accepted
   if (transaction.ordinal !== ordinal) throw new TypeError('non-successive transaction ordinal');
   record.history = Object.freeze({
     previous: record.history,
-    transaction: freezeData(cloneData(transaction)),
+    transaction: frozenCopy(transaction),
     length: ordinal,
   });
 }
@@ -413,5 +409,5 @@ export function retainNewestTransaction(
   const node = record.history;
   if (!node || node.length !== transaction.ordinal)
     throw new TypeError('expected newest executed transaction');
-  record.history = Object.freeze({ ...node, transaction: freezeData(cloneData(transaction)) });
+  record.history = Object.freeze({ ...node, transaction: frozenCopy(transaction) });
 }

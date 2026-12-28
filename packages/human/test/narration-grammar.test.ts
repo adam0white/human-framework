@@ -4,6 +4,8 @@ import { describeWording, renderProjection } from '../src/narrate/literal.ts';
 import { fillTemplate, NARRATION_TEMPLATES, templateSlots } from '../src/narrate/templates.ts';
 import type { Lexicon, SuggestionVerdict } from '../src/run-schema.ts';
 
+import { firstFixture } from './support.ts';
+
 const lex: Lexicon = { names: {}, roles: {}, actions: {}, prefer: 'name' };
 
 it('renders suggestion verdicts as grammatical first-person outcomes and inflects common actions', () => {
@@ -25,15 +27,15 @@ it('renders suggestion verdicts as grammatical first-person outcomes and inflect
       },
       lex,
     );
-    expect(wording).toBeDefined();
-    expect(fillTemplate(wording!.templates[0]!, wording!.slots)).toBe(`I ${phrase}.`);
+    if (!wording) throw new Error('Missing suggestion narration');
+    expect(fillTemplate(firstFixture(wording.templates), wording.slots)).toBe(`I ${phrase}.`);
   }
   const review = describeWording(
     { kind: 'review', record: { day: 1, kept: ['Fajr', 'call Mum'], missed: [], resolved: [] } },
     lex,
   );
   if (!review) throw new Error('Missing review narration');
-  expect(fillTemplate(review.templates[0]!, review.slots)).toBe(
+  expect(fillTemplate(firstFixture(review.templates), review.slots)).toBe(
     'Today I kept the following: the dawn prayer and call Mum.',
   );
   const commitment = describeWording(
@@ -103,7 +105,7 @@ it('renders suggestion verdicts as grammatical first-person outcomes and inflect
     lex,
   );
   if (!year) throw new Error('Missing year narration');
-  expect(fillTemplate(year.templates[0]!, year.slots)).toBe(
+  expect(fillTemplate(firstFixture(year.templates), year.slots)).toBe(
     'Across my 1-day record, I kept 1 commitment and did not keep 1 commitment.',
   );
   expect(actionForms('stop', lex)).toEqual({ base: 'stop', past: 'stopped', gerund: 'stopping' });
@@ -142,7 +144,8 @@ it('renders suggestion verdicts as grammatical first-person outcomes and inflect
   ] as const) {
     const variants = NARRATION_TEMPLATES[key];
     expect(new Set(variants).size).toBeGreaterThanOrEqual(4);
-    for (const variant of variants) expect(templateSlots(variant)).toEqual(templateSlots(variants[0]!));
+    const slots = templateSlots(firstFixture<string>(variants));
+    for (const variant of variants) expect(templateSlots(variant)).toEqual(slots);
     expect(variants.join(' ')).not.toMatch(/God (?:accepted|rejected)|divine ruling/i);
   }
 });

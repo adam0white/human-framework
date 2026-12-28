@@ -11,6 +11,29 @@ version, stamped with build and schema hashes in `RUN_ENGINE`. See the version p
 Each released section opens with `Engine: X.Y.Z.` matching `ENGINE_VERSION`; the script refuses otherwise. Use
 absolute links in sections, since they are copied into the release page.
 
+## [5.1.0] — 2026-12-28
+
+Engine: 5.1.0.
+
+### Added
+
+- `considerWork` lets a worker accept, defer or decline a shift. Their own needs, experience,
+  relationships and alternatives affect the answer. The host checks each new shift separately.
+- `workWindow` finds the first continuous block of free time around commitments, care and rest.
+  The [household example](https://github.com/adam0white/human-framework/blob/v5.1.0/packages/human/examples/host-projections.ts)
+  follows a proposed repair through a conflict, fatigue, recovery and pressure.
+
+### Changed
+
+- Read recent events from the tail of the journal. A self forecast copies the observer and
+  projects the new events, retaining older evidence of which claims reached the listener.
+  Freeze detached projections during copying. The [paired measurements](https://github.com/adam0white/human-framework/blob/v5.1.0/docs/projections-5.md)
+  report costs at the Well, on Watch and in Exile.
+- Check forecast selection against the admitted data. Update the compiler and development tools.
+
+Start a new run with 5.1.0. Restore and replay existing archives with the build that wrote them.
+Use an explicit portable-person import for a new chapter. The archive schema is unchanged.
+
 ## [5.0.1] — 2026-12-27
 
 Engine: 5.0.1.

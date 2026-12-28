@@ -45,3 +45,11 @@ export {
 } from './reflection.ts';
 export type { KnownStep, PlanComparison, PlanQuery, Route } from './routes.ts';
 export { comparePlans } from './routes.ts';
+export {
+  considerWork,
+  type ProtectedTime,
+  type WorkDecision,
+  type WorkOffer,
+  type WorkWindow,
+  workWindow,
+} from './work.ts';

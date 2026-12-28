@@ -7,7 +7,7 @@ import { imagineScenes, lifeStory } from './experience/reflection.ts';
  * No new player knowledge, actor mutation or RNG draw. */
 
 import { readCapacities } from './body/injury.ts';
-import { cloneData } from './core/clone.ts';
+import { frozenCopy } from './core/clone.ts';
 import { sigmoid } from './core/index.ts';
 import { outwardSigns, selfReport } from './impression.ts';
 import { projectPortablePerson } from './portable-person.ts';
@@ -18,7 +18,7 @@ import { PORTABLE_ADMISSION_REJECTED } from './run-admission.ts';
 import { archiveSnapshot, CUT_HISTORY } from './run-archive.ts';
 import { RUN_ENGINE } from './run-engine.ts';
 import { conditionImpression } from './run-imagination.ts';
-import { freezeData, readKernel } from './run-kernel.ts';
+import { readKernel } from './run-kernel.ts';
 import { OWNERS } from './run-owners.ts';
 import { bodyPerception } from './run-person.ts';
 import { arrivalOf } from './run-recent.ts';
@@ -72,7 +72,8 @@ export function inspectCurrentRun(
     return fail('$.select', PORTABLE_ADMISSION_REJECTED, 'invalid-admission');
   let start = 0;
   if (q.afterEvent !== undefined) {
-    const index = state.events.findIndex((e) => e.id === q.afterEvent);
+    // A live host usually holds the last event ID. Locate that cursor from the tail.
+    const index = state.events.findLastIndex((e) => e.id === q.afterEvent);
     if (index < 0)
       return fail(
         '$.afterEvent',
@@ -83,21 +84,18 @@ export function inspectCurrentRun(
       );
     const cursor = state.events[index];
     if (!cursor) return fail('$.afterEvent', 'unknown event cursor', 'unknown-id');
-    const requestId = cursor.data.kind === 'claim-told' ? cursor.data.deliveryRequestId : undefined;
-    const related =
-      requestId === undefined
-        ? []
-        : state.events.filter(
-            (e) => e.data.kind === 'communication-requested' && e.data.request.id === requestId,
-          );
+    // Every event is visible to a host. For a person, the cursor itself must
+    // project for that observer, including any earlier delivery request.
     if (
+      q.perspective.kind === 'person' &&
       !projectEvents(
-        [...related, cursor],
+        [cursor],
         q.perspective,
         record.spec.definitions.lexicon,
         record.spec.seed,
         state.receipts.communications,
-      ).some((e) => e.id === cursor.id)
+        state.events,
+      ).length
     )
       return fail('$.afterEvent', 'unknown event cursor', 'unknown-id');
     start = index + 1;
@@ -113,15 +111,6 @@ export function inspectCurrentRun(
         state.events,
       )
     : [];
-  let eventPeople: Map<T.Id, T.PersonId | undefined> | undefined;
-  const personForEvent = (id: T.Id): T.PersonId | undefined => {
-    if (!eventPeople) {
-      eventPeople = new Map();
-      for (const event of state.events)
-        if (!eventPeople.has(event.id)) eventPeople.set(event.id, event.person);
-    }
-    return eventPeople.get(id);
-  };
   const context = (person: T.PersonId): T.FrameContext => ({
     effective: record.parameters.effective,
     effectiveParametersHash: record.parameters.hash,
@@ -343,7 +332,8 @@ export function inspectCurrentRun(
           case 'events':
             parts.push({
               select,
-              value: events.filter((e) => personForEvent(e.id) === id),
+              // Host projection emits exactly one event per source event, in order.
+              value: events.filter((_, index) => state.events[start + index]?.person === id),
             });
             break;
         }
@@ -539,5 +529,5 @@ export function inspectCurrentRun(
     ...(method ? { method } : {}),
     ...(q.diagnostic ? { fullHash: exportRun(run).hashes.full } : {}),
   };
-  return { ok: true, value: freezeData(cloneData(result)) };
+  return { ok: true, value: frozenCopy(result) };
 }

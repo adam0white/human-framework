@@ -11,7 +11,9 @@ The game lab moved to adam0white/games (folder `lab/`) on 2026-12-15 with its hi
 - **Posture (owner, 2026-10-02):** one TypeScript framework with one actor (`Person`), shown through games; full autonomy, bold and opinionated over safe and generic.
 - **The owner sets goals.** [The roadmap](docs/roadmap.md) is the menu. Propose from it; do not start a new goal unasked. The repo states what done means when a goal is set.
 
-## Current goal (owner, 2026-12-27)
+## Current goal (owner, 2026-12-28)
+
+- Prioritize fidelity and improvements that benefit existing games. Measure real workloads and stop at diminishing returns. Retain the three-year timing study as a reference. The two-second target is no longer a release goal. City-scale simulation and finer bodily detail are future work.
 
 - Improve the speed of the whole framework and extend the human simulation through the roadmap. Use the [current work and evidence](docs/roadmap.md#current-work--2026-12-27) to distinguish working models from open evidence. Adam selects visible variants. The project accepts release evidence through the delivery checks below.
 
@@ -62,7 +64,7 @@ Done means (coordinator proposals, owner may change):
 - **Build first, prove after.** A faculty lands with tests, a control and a scope comment. Negative findings go to [findings](docs/findings.md); deferrals to the roadmap or a Deferred list, with a target.
 - **Lanes (owner, 2026-10-20):** run `npm run check:lane` before every commit. Gated paths (`packages/human`, manifests, CI, deploy and release scripts, Worker config, `_headers`) run `npm run check`. CI is the truth: whoever pushes a red `main` fixes or reverts. `npm run deploy` needs green `ci` on the exact commit. The machine lock covers full suites only; focused runs never queue.
 - **Do not overwrite another agent's work;** use a separate worktree (`npm run wt -- add <repo-dir> <name>`) or branch. Extracts go to `~/code/.lab-scratch/`. HF releases are serialized.
-- **Stack:** pnpm 12.16.1, Node 26.12.0, TypeScript 7.0.2 (strict, `noUncheckedIndexedAccess`), Vite 8.4.4, Vitest 5.1.2, Biome 2.6.11, React 19.3.1, Wrangler 4.173.1, Playwright 1.66.0.
+- **Stack:** pnpm 12.16.1, Node 26.12.0, TypeScript 7.1.2 (strict, `noUncheckedIndexedAccess`), Vite 8.4.6, Vitest 5.1.2, Biome 2.6.12, React 19.3.1, Wrangler 4.177.0, Playwright 1.66.1.
 
 ## Worker observability (owner direction, 2026-11-24)
 

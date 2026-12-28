@@ -30,12 +30,14 @@ export function resolveActionKey(
     throw new RangeError('Invalid action length');
   }
   if (!key.includes('@')) return { action: key };
-  const matches: { action: string; target?: string }[] = actionKnown(key) ? [{ action: key }] : [];
+  let match: { action: string; target?: string } | undefined = actionKnown(key) ? { action: key } : undefined;
   for (let i = key.indexOf('@'); i >= 0; i = key.indexOf('@', i + 1)) {
     const action = key.slice(0, i),
       target = key.slice(i + 1);
-    if (action && target && actionKnown(action) && targetKnown(target)) matches.push({ action, target });
+    if (!action || !target || !actionKnown(action) || !targetKnown(target)) continue;
+    if (match) throw new RangeError('Cannot identify legacy action and target');
+    match = { action, target };
   }
-  if (matches.length !== 1) throw new RangeError('Cannot identify legacy action and target');
-  return matches[0]!;
+  if (!match) throw new RangeError('Cannot identify legacy action and target');
+  return match;
 }

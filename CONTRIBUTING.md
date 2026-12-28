@@ -12,7 +12,7 @@ Report security problems privately, as described in [SECURITY.md](SECURITY.md).
 - pnpm 12.16.1 (`packageManager` in `package.json`) discovers workspaces through `packages/*` and `apps/*`.
   These are the framework and the home page site. The games and the game lab live in
   [adam0white/games](https://github.com/adam0white/games).
-- TypeScript 7.0.2 (strict, `noUncheckedIndexedAccess`), Vite 8.3.5, Vitest 5.1.0, Biome 2.6.5, React 19.3.1 for the
+- TypeScript 7.1.2 (strict, `noUncheckedIndexedAccess`), Vite 8.4.6, Vitest 5.1.2, Biome 2.6.12, React 19.3.1 for the
   home page.
 - `pnpm install --frozen-lockfile`, then `npm run dev` for the home page.
 
