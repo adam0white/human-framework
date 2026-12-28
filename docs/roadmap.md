@@ -6,6 +6,22 @@ Adam retired the two-second three-year target on December 28. Preserve the whole
 and the evidence for each decision. Measure repeated work with an existing game before
 changing representation. Stop when the improvement disappears on that workload.
 
+In HF 5.1.3 an unchanged store can use an exact constant after all nine samples
+agree. The [regression tests](../packages/human/test/daily-body-projection.test.ts)
+exercise sleep debt through ordinary steps, restore and replay. Each sample can
+still disprove constancy. Keep the original precision and work limits.
+The 5.1.2 Exile failure came at tick 183,266 of a six-seat Road world,
+seed 1. On day 31 Lev had 47.83623586825102 hours of sleep debt. One
+unrelated adult at that level reproduced the same interpolation refusal.
+The reduced test checks the number separately from the game's food supply.
+
+An [opening frame](../packages/human/test/run-body-branches.test.ts) can
+also have a physical change due before any time passes. HF accepts a person
+at 0.299 health who has yet to fall. That state must produce one event at the
+opening instant. A [daily work account](../packages/human/test/run-passage.test.ts)
+cannot skip that fall or award any practice at the opening instant. This
+separate authoring case came from a controlled trial.
+
 The [route study](forecast-reuse.md) measures slow ticks when several traders plan at
 once. The [resident benchmark](resident-throughput.md) measures ordinary stepping.
 The [5.1.0 study](projections-5.md) covers forecasts, recent events and repeated steps.

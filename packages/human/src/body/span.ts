@@ -538,11 +538,25 @@ function fitColumns<Row>(
   const retry: SampleColumn<Row>[] = [];
   for (const column of active) {
     const project = column.project;
-    const q = quarticCoefficients([project(a), project(b), project(c), project(d), project(e)]);
+    const level = project(a);
+    const values = [level, project(b), project(c), project(d), project(e)];
+    let q = quarticCoefficients(values);
     let error = 0;
     for (const { row, t } of checks) {
       const predicted = (((q[4] * t + q[3]) * t + q[2]) * t + q[1]) * t + q[0];
       error = Math.max(error, Math.abs(project(row) - predicted));
+    }
+    // Large, steady stores (notably hours of sleep debt) can lose more
+    // than the tolerance to cancellation in the quartic weights alone.
+    // Subdivision cannot help when all nine samples are identical. Keep
+    // accepted fits unchanged and require exact agreement at the checks.
+    if (
+      error > tolerance &&
+      values.every((v) => v === level) &&
+      checks.every(({ row }) => project(row) === level)
+    ) {
+      q = [level, 0, 0, 0, 0];
+      error = 0;
     }
     if (error > tolerance && span > 1) {
       if (depth >= maxDepth) throw new EngineLimitError('limit-exceeded: readout interpolation');
