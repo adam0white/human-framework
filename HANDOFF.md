@@ -1,6 +1,7 @@
-# HF 5.1.0 candidate · 2026-12-28
+# HF 5.1.0 published · 2026-12-28
 
-Check [publication receipts](docs/releases.md) before adopting this build.
+The [release receipt](docs/releases.md) records npm and GitHub provenance.
+The home uses 5.1.0 and retains the clock from 4.17.0.
 The [paired control](docs/projections-5.md) measures the forecast and read changes against
 5.0.1. The [household example](packages/human/examples/host-projections.ts) shows how
 a resident protects time and reconsiders a request. Keep older game replay engines pinned.
