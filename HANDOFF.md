@@ -1,7 +1,19 @@
-# HF 5.1.0 published · 2026-12-28
+# HF 5.1.3 published · 2026-12-28
+
+[Exile](https://pocketpicnic.party/exile/) runs 5.1.3 for its human residents.
+The [home](https://human.adamwhite.work/) opens The crossing and links to
+the game, its Three.js version and a short trade lesson. The example clock
+stays on 4.17.0. Keep older games and archives on their original engines.
+
+The [receipts](docs/releases.md) cover 5.1.1 through 5.1.3 and the live site.
+[Resident throughput](docs/resident-throughput.md) and [route forecasts](docs/forecast-reuse.md)
+record the speed work. The [patch](CHANGELOG.md) fixed
+constant readouts and transitions at the opening instant of a step.
+
+## HF 5.1.0 published · 2026-12-28
 
 The [release receipt](docs/releases.md) records npm and GitHub provenance.
-The home uses 5.1.0 and retains the clock from 4.17.0.
+At that release the home used 5.1.0 and retained the clock from 4.17.0.
 The [paired control](docs/projections-5.md) measures the forecast and read changes against
 5.0.1. The [household example](packages/human/examples/host-projections.ts) shows how
 a resident protects time and reconsiders a request. Keep older game replay engines pinned.
