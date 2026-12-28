@@ -6,7 +6,7 @@ Human Framework (HF) is a deterministic TypeScript library for game characters.
 Offer someone a job. They weigh the pay against fatigue, promises and trust in the person asking.
 You can inspect their reasons, change one fact and replay the decision.
 
-**[Try The crossing](https://human.adamwhite.work/)** · **[Play Exile](https://pocketpicnic.party/exile/)** · [Package guide](packages/human/README.md) · [API reference](docs/api.md)
+**[Try The crossing](https://human.adamwhite.work/)** · **[Play Exile](https://pocketpicnic.party/exile/)** · [Guide](packages/human/README.md) · [API](docs/api.md)
 
 <a href="https://human.adamwhite.work/">
   <picture>
@@ -86,7 +86,12 @@ rain and checks the restored result.
 Residents share the same stalls and supplies. In [The fifth bundle](https://pocketpicnic.party/exile/?lesson=barley),
 buy five barley. Oda takes one for breakfast. Now decide whether to sell one back.
 
-[![Exile at 09:00. Dena and Lev need one more barley to finish both shifts. Keep the barley or sell one back for two crowns.](docs/screenshots/fifth-bundle.webp)](https://pocketpicnic.party/exile/?lesson=barley)
+<a href="https://pocketpicnic.party/exile/?lesson=barley">
+  <picture>
+    <source media="(max-width: 575px)" srcset="docs/screenshots/fifth-bundle-phone.webp">
+    <img src="docs/screenshots/fifth-bundle.webp" alt="Exile at 09:00. Dena and Lev need one more barley to finish both shifts. Keep the barley or sell one back for two crowns.">
+  </picture>
+</a>
 
 Keep it and only Lev finishes. Sell one back and Dena makes three lengths of rope too.
 [Trace both mornings](https://github.com/adam0white/games/blob/main/experiments/exile/hf/ENSEMBLE.md)
