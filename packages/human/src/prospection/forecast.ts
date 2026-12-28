@@ -24,6 +24,7 @@ export function bodyForecastFor(
   state: DeepReadonly<BodyState>,
   offer: DeepReadonly<Offer>,
   context: DeepReadonly<FrameContext & BodyProjectionContext>,
+  project?: ReturnType<typeof bodyModule.forecastsAt>,
 ): readonly BodyForecastSpan[] {
   if (offer.expected.followedBy.length === 0 || !state.alive) return [];
   const d = context.effective.builtins.FORECAST_DEFAULTS;
@@ -49,16 +50,22 @@ export function bodyForecastFor(
       load: { effort: follow.effort, focus: follow.focus ?? 0, mode: 'awake' },
     });
   }
-  const result = bodyModule.bodyOwner.forecast(state, spans, context);
+  const result = project ? project(spans) : bodyModule.bodyOwner.forecast(state, spans, context);
   if (!result.ok) throw new RangeError(result.error.message);
   return result.value;
 }
+export function compareForecasts(state: DeepReadonly<BodyState>, context: Projection) {
+  const project = bodyModule.forecastsAt(state, context);
+  return (offer: DeepReadonly<Offer>) => bodyForecastTerm(state, offer, context, project);
+}
+
 export function bodyForecastTerm(
   state: DeepReadonly<BodyState>,
   offer: DeepReadonly<Offer>,
   context: DeepReadonly<FrameContext & BodyProjectionContext>,
+  project?: ReturnType<typeof bodyModule.forecastsAt>,
 ): TermData | undefined {
-  const spans = bodyForecastFor(state, offer, context).slice(1);
+  const spans = bodyForecastFor(state, offer, context, project).slice(1);
   if (spans.length === 0) return undefined;
   const value = forecastPenalty(offer, context, spans);
   return value < 0 ? { source: 'forecast:body', value } : undefined;

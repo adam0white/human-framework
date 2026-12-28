@@ -11,6 +11,23 @@ version, stamped with build and schema hashes in `RUN_ENGINE`. See the version p
 Each released section opens with `Engine: X.Y.Z.` matching `ENGINE_VERSION`; the script refuses otherwise. Use
 absolute links in sections, since they are copied into the release page.
 
+## [5.1.2] — 2026-12-28
+
+Engine: 5.1.2.
+
+### Performance
+
+- A person comparing routes with a common workload can reuse completed steps of the
+  physical forecast within that decision. Each route retains its exact endpoint,
+  peak needs and numerical work limit.
+- In the paired Exile study, 22 of 48,000 ticks exceeded 50 ms, down from 66.
+  Both builds made the same 9,292 decisions. The host and private state matched
+  at every measured dawn. Some ticks still exceeded the 20 Hz budget.
+  See the [comparison and controls](https://github.com/adam0white/human-framework/blob/v5.1.2/docs/forecast-reuse.md).
+
+The public API, archive schema and numerical policy stay the same. Start fresh runs
+with 5.1.2. Reopen each native archive with the build that wrote it.
+
 ## [5.1.1] — 2026-12-28
 
 Engine: 5.1.1.

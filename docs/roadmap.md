@@ -6,7 +6,9 @@ Adam retired the two-second three-year target on December 28. Preserve the whole
 and the evidence for each decision. Measure repeated work with an existing game before
 changing representation. Stop when the improvement disappears on that workload.
 
-The [latest trial](projections-5.md) covers forecasts, recent events and repeated steps.
+The [route study](forecast-reuse.md) measures slow ticks when several traders plan at
+once. The [resident benchmark](resident-throughput.md) measures ordinary stepping.
+The [5.1.0 study](projections-5.md) covers forecasts, recent events and repeated steps.
 The [household example](../packages/human/examples/host-projections.ts) models each day's
 request as a fresh choice around care, rest and prior commitments. A game can use it for
 shared work while keeping its own clock and local traditions. Existing replay editions keep

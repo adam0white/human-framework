@@ -4,6 +4,7 @@
  *   node scripts/bench-frontier.ts aged [rounds]      (same older checkpoint, excluded from all)
  *   node scripts/bench-frontier.ts passage [rounds]   (HF 5 only, excluded from all)
  *   node scripts/bench-frontier.ts residents [rounds] (14 active people, excluded from all)
+ *   node scripts/bench-frontier.ts routes [rounds]    (6 people comparing trips, excluded from all)
  * For a comparison put this script and bench-timing.ts beside an older checkout's
  * unchanged bench-g7-child-host.ts. Run both under the same full-suite lock.
  * Startup, construction and final correctness checks are outside timed calls.
@@ -28,10 +29,10 @@ import { measure, report, type Timings } from './bench-timing.ts';
 const [which = 'all', count = '5'] = process.argv.slice(2);
 const rounds = Number(count);
 const common = ['frames', 'minutes', 'batch', 'day', 'crowd', 'choices', 'copies'] as const;
-const modes = [...common, 'passage', 'residents'] as const;
+const modes = [...common, 'passage', 'residents', 'routes'] as const;
 if (!Number.isSafeInteger(rounds) || rounds < 1 || !['all', 'aged', ...modes].includes(which))
   throw new Error(
-    'use [all|frames|minutes|batch|day|crowd|choices|copies|passage|residents|aged] [positive rounds]',
+    'use [all|frames|minutes|batch|day|crowd|choices|copies|passage|residents|routes|aged] [positive rounds]',
   );
 const host = { type: 'host', id: 'world' } as const;
 const ids = (n: number) => Array.from({ length: n }, (_, i) => `actor-${i}`);
@@ -153,23 +154,25 @@ function advance(mode: 'frames' | 'minutes' | 'batch' | 'day' | 'crowd', times: 
   }
   return coverage(run);
 }
-/** Twelve offers, including competing work, rest and wait options. Resolve
- * actual chosen actions and keep their changing activities. The larger
+/** A board of twelve short actions or three routes and a rest. Resolve
+ * the chosen actions and keep their changing activities. The larger
  * resident run also asks each worker to plan for the walk home. */
-function choices(times: Timings, run: ReturnType<typeof open>, perPerson = 24, people = 2) {
+function choices(times: Timings, run: ReturnType<typeof open>, perPerson = 24, people = 2, journeys = false) {
+  const minutes = journeys ? 15 : 5;
+  const counts = journeys ? { work: 3, rest: 1, wait: 0 } : { work: 4, rest: 4, wait: 4 };
   const book = new Map<string, Offer>();
   const inputs: Input[] = [];
   for (const person of ids(people)) {
     const offers: Offer[] = [];
-    for (const actionId of ['work', 'rest', 'wait'])
-      for (let i = 0; i < 4; i++) {
+    for (const [actionId, count] of Object.entries(counts))
+      for (let i = 0; i < count; i++) {
         const id = `${person}-${actionId}-${i}`;
         const offer: Offer = {
           id,
           actionId,
           label: id,
           person,
-          durationMs: 5 * MINUTE,
+          durationMs: minutes * MINUTE,
           participants: [],
           alongside: [],
           demands: {
@@ -192,6 +195,18 @@ function choices(times: Timings, run: ReturnType<typeof open>, perPerson = 24, p
           advances: [],
           diminishes: [],
         };
+        // Three bookings with the same immediate work but different walks,
+        // prices and risks. Resolve the booking, not the predicted walk.
+        if (journeys && actionId === 'work') {
+          offer.demands = { effort: 0.42, focus: 0.52, mode: 'awake', requires: {} };
+          offer.expected = {
+            needs: { meaning: 0.3, competence: 0.25 },
+            risk: { kind: 'road', chance: 0.1 * i, severity: 0.3 },
+            material: 4 + 2 * i,
+            followedBy: [{ durationMs: (6 + 1.5 * i) * 60 * MINUTE, effort: 0.56, focus: 0.38 }],
+            provenance: ['bench'],
+          };
+        }
         book.set(id, offer);
         offers.push(offer);
       }
@@ -212,7 +227,7 @@ function choices(times: Timings, run: ReturnType<typeof open>, perPerson = 24, p
       },
     );
   }
-  const until = START + (perPerson * 5 - 1) * MINUTE;
+  const until = START + (perPerson * minutes - 1) * MINUTE;
   let batch = inputs,
     completed = 0,
     starts = 0;
@@ -383,9 +398,13 @@ function passage(times: Timings, variant: number) {
 function runOne(mode: (typeof modes)[number], times: Timings, variant: number) {
   if (mode === 'passage') return passage(times, variant);
   if (mode === 'copies') return copies(times, variant);
-  if (mode === 'residents') {
-    const run = open(14, variant, false, true);
-    const { completed, starts } = measure(times, mode, () => choices(times, run, 6, 14));
+  if (mode === 'residents' || mode === 'routes') {
+    const trips = mode === 'routes';
+    const people = trips ? 6 : 14;
+    const run = open(people, variant, false, true);
+    const { completed, starts } = measure(times, mode, () =>
+      choices(times, run, trips ? 2 : 6, people, trips),
+    );
     const archive = exportRun(run);
     assert.equal(need(replay(archive)).fullHash, archive.hashes.full);
     return { ...coverage(run), completed, starts };
@@ -399,7 +418,8 @@ function runOne(mode: (typeof modes)[number], times: Timings, variant: number) {
 }
 if (which === 'aged') aged();
 for (const mode of modes) {
-  if (which === 'all' ? mode === 'passage' || mode === 'residents' : which !== mode) continue;
+  if (which === 'all' ? mode === 'passage' || mode === 'residents' || mode === 'routes' : which !== mode)
+    continue;
   const control = runOne(mode, new Map(), 0);
   const times: Timings = new Map();
   const samples = Array.from({ length: rounds }, (_, i) => runOne(mode, times, i + 1));
