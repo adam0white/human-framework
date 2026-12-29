@@ -69,3 +69,42 @@ test('a reused prefix counts towards the same numerical limit', () => {
   expect(project(route(10))).toStrictEqual(longer);
   expect(project(route(9))).toStrictEqual(shorter);
 });
+
+// HF 5.1.3 (c5c04d87) fitted each field separately from complete body
+// samples. A comparison between two current callers shares the same solver.
+test('route peaks match the independent full-body readings', () => {
+  const p = person();
+  const frame = { ...p.frame, ...p.bodyProjection, at: 8 * hour };
+  const peak = (satiety: number, hydration: number) => {
+    const result = bodyOwner.forecast(
+      { ...p.actor.body, satiety, hydration },
+      [leg(hour / 4, 0.42, 0.52, 'Load'), leg(hour)],
+      frame,
+    );
+    if (!result.ok) throw new Error(result.error.message);
+    return result.value.map(({ worstOf, worst }) => [worstOf, worst]);
+  };
+  expect(peak(0.8, 0.8)).toEqual([
+    ['sleepiness', 0.26061504362752563],
+    ['fatigue', 0.5219502813859429],
+  ]);
+  expect(peak(0.19, 0.28)[1]).toEqual(['hunger', 0.9102376587978975]);
+  expect(peak(0.28, 0.19)[1]).toEqual(['thirst', 0.9182446309339864]);
+});
+
+// Debt repayment starts about 54 s into this cell. Sleepiness peaks
+// inside it. Hunger and thirst need no subdivision. Reference c5c04d87.
+test('a short sleep preserves the peak at the onset of debt repayment', () => {
+  const p = person();
+  const rest = leg(120_000, 0, 0);
+  rest.load.mode = 'sleep';
+  const result = bodyOwner.forecast({ ...p.actor.body, sleepPressure: 0.2005, sleepDebtHours: 2 }, [rest], {
+    ...p.frame,
+    ...p.bodyProjection,
+    at: 27 * 60_000,
+  });
+  expect(result).toMatchObject({
+    ok: true,
+    value: [{ worstOf: 'sleepiness', worst: 0.4192238348455013 }],
+  });
+});

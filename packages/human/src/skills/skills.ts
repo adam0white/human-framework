@@ -2,12 +2,13 @@
 import { cloneData } from '../core/clone.ts';
 import { clamp01, decay, dexp, dlog, sigmoid } from '../core/index.ts';
 import { learningMultiplier } from '../lifecourse/development.ts';
+import type { EffectiveParameters, Skill, SkillChange, Time } from '../run-schema.ts';
 
 const MINUTES_PER_DAY = 1440;
 export const SKILL_DEFAULTS = {
   /** Level of an unknown/untrained skill. */
   base: 0.05,
-  /** Fraction of gains above `base` that survives indefinite disuse. */
+  /** Fraction of the highest gain above `base` that survives indefinite disuse. */
   retentionFloor: 0.6,
   /** Half-life (minutes) of the forgettable part of a gain during non-practice. */
   forgetHalfLife: 180 * MINUTES_PER_DAY,
@@ -47,16 +48,43 @@ export const SKILL_DEFAULTS = {
   consolidationHours: 300,
 } as const;
 
+type SkillDefaults = EffectiveParameters['builtins']['SKILL_DEFAULTS'];
+
+// Read competence at one instant. Inspection, direct practice and transfer
+// must all start on the same forgetting curve.
+function retainedAt(
+  s: Readonly<Skill> | undefined,
+  at: Time,
+  d: SkillDefaults,
+  consolidationHours = d.consolidationHours,
+): number {
+  if (!s) return d.base;
+  const gained = Math.max(0, (s.peakLevel ?? s.level) - d.base);
+  const floor = Math.min(s.level, d.base + d.retentionFloor * gained);
+  return clamp01(
+    decay(
+      s.level,
+      Math.max(0, at - s.lastPracticed) / 60000,
+      d.forgetHalfLife * (1 + s.practicedMs / 3600000 / Math.max(1, consolidationHours)),
+      floor,
+    ),
+  );
+}
+
+// A short refresher may leave the learner below an earlier peak. Keep
+// its contribution to the floor without restoring lost competence.
+function anchor(prior: Readonly<Skill> | undefined, level: number, practicedMs: number, at: Time): Skill {
+  const next: Skill = { level, practicedMs, lastPracticed: Math.max(at, prior?.lastPracticed ?? at) };
+  const peak = prior?.peakLevel ?? prior?.level;
+  if (peak !== undefined && peak > level) next.peakLevel = peak;
+  return next;
+}
+
 /** HF4 learning and retention. Practice durations are milliseconds in state, minutes in equations. */
 export const skillsOwner: import('../run-schema.ts').SkillsOwner = {
   initialize(input, context) {
     return {
-      skills: Object.fromEntries(
-        input.map((s) => [
-          s.id,
-          { level: s.level, practicedMs: s.practicedMs, lastPracticed: s.lastPracticed },
-        ]),
-      ),
+      skills: Object.fromEntries(input.map(({ id, ...skill }) => [id, skill])),
       skillRetention: { consolidationHours: context.effective.builtins.SKILL_DEFAULTS.consolidationHours },
     };
   },
@@ -77,23 +105,13 @@ export const skillsOwner: import('../run-schema.ts').SkillsOwner = {
   learn(previous, input, context) {
     const state = cloneData(previous) as Record<string, import('../run-schema.ts').Skill>;
     const d = context.effective.builtins.SKILL_DEFAULTS;
+    const changes: (SkillChange & { fromSkill?: string })[] = [];
     const witness = input.kind === 'witness';
     const skill = input.kind === 'practice' ? input.activity.offer.demands.skill?.id : input.data.skill;
     if (skill !== undefined) {
       const existing = state[skill];
       const prior = existing?.practicedMs ?? 0;
-      const gained = Math.max(0, (existing?.level ?? d.base) - d.base);
-      const floor = d.base + d.retentionFloor * gained;
-      const before = existing
-        ? clamp01(
-            decay(
-              existing.level,
-              Math.max(0, context.at - existing.lastPracticed) / 60000,
-              d.forgetHalfLife * (1 + prior / 3600000 / Math.max(1, d.consolidationHours)),
-              Math.min(floor, existing.level),
-            ),
-          )
-        : d.base;
+      const before = retainedAt(existing, context.at, d);
       const rawDuration =
         input.kind === 'practice' ? input.outcome.end - input.outcome.start : input.data.durationMs;
       if (!Number.isSafeInteger(rawDuration) || rawDuration < 0)
@@ -144,41 +162,40 @@ export const skillsOwner: import('../run-schema.ts').SkillsOwner = {
             d.instructionGain *
               clamp01(practice.instruction.engagement ?? 1) *
               clamp01((clamp01(practice.instruction.level) - before) / d.instructionGapScale);
-        after = clamp01(1 - (1 - before) * dexp(-k));
+        const remaining = dexp(-k);
+        if (remaining < 1) after = Math.max(before, clamp01(1 - (1 - before) * remaining));
         practiceExposure = k;
       }
-      if (!witness || after > before)
-        state[skill] = {
-          level: after,
-          practicedMs: witness ? prior : prior + rawDuration,
-          lastPracticed: Math.max(context.at, existing?.lastPracticed ?? context.at),
-        };
+      if (witness ? after > before : rawDuration > 0) {
+        const practicedMsDelta = witness ? 0 : rawDuration;
+        state[skill] = anchor(existing, after, prior + practicedMsDelta, context.at);
+        changes.push({ skill, before, after, practicedMsDelta });
+      }
       if (!witness && practiceExposure > 0)
         for (const transfer of [...context.transfers]
           .filter((t) => t.from === skill)
           .sort((a, b) => (a.to < b.to ? -1 : a.to > b.to ? 1 : 0))) {
+          const remaining = dexp(-clamp01(transfer.fraction) * practiceExposure);
+          // A zero contribution cannot restart the destination's forgetting
+          // clock. Avoid cancellation in 1 - (1 - level) when it rounds to 1.
+          if (remaining === 1) continue;
           const held = state[transfer.to];
-          const gained = Math.max(0, (held?.level ?? d.base) - d.base);
-          const floor = d.base + d.retentionFloor * gained;
-          const level = held
-            ? clamp01(
-                decay(
-                  held.level,
-                  Math.max(0, context.at - held.lastPracticed) / 60000,
-                  d.forgetHalfLife * (1 + held.practicedMs / 3600000 / Math.max(1, d.consolidationHours)),
-                  Math.min(floor, held.level),
-                ),
-              )
-            : d.base;
-          state[transfer.to] = {
-            level: clamp01(1 - (1 - level) * dexp(-clamp01(transfer.fraction) * practiceExposure)),
-            practicedMs: held?.practicedMs ?? 0,
-            lastPracticed: Math.max(context.at, held?.lastPracticed ?? context.at),
-          };
+          const level = retainedAt(held, context.at, d);
+          const retained = clamp01(1 - (1 - level) * remaining);
+          if (retained <= level) continue;
+          changes.push({
+            skill: transfer.to,
+            fromSkill: skill,
+            before: level,
+            after: retained,
+            practicedMsDelta: 0,
+          });
+          state[transfer.to] = anchor(held, retained, held?.practicedMs ?? 0, context.at);
         }
     }
     return {
       state,
+      changes,
       effects: { terms: [], modifiers: [], appraisals: [] },
       events: [],
       nextBoundary: null,
@@ -202,6 +219,8 @@ export const skillsOwner: import('../run-schema.ts').SkillsOwner = {
         !Number.isFinite(s.level) ||
         s.level < 0 ||
         s.level > 1 ||
+        (s.peakLevel !== undefined &&
+          (!Number.isFinite(s.peakLevel) || s.peakLevel < s.level || s.peakLevel > 1)) ||
         !Number.isSafeInteger(s.practicedMs) ||
         s.practicedMs < 0 ||
         !Number.isSafeInteger(s.lastPracticed)
@@ -218,17 +237,10 @@ export function skillLevel(
   },
   id: string,
 ): number {
-  const d = p.effective.builtins.SKILL_DEFAULTS,
-    s = p.skills[id];
-  if (!s) return d.base;
-  const gained = Math.max(0, s.level - d.base),
-    floor = Math.min(s.level, d.base + d.retentionFloor * gained);
-  return clamp01(
-    decay(
-      s.level,
-      Math.max(0, p.now - s.lastPracticed) / 60000,
-      d.forgetHalfLife * (1 + s.practicedMs / 3600000 / Math.max(1, p.skillRetention.consolidationHours)),
-      floor,
-    ),
+  return retainedAt(
+    p.skills[id],
+    p.now,
+    p.effective.builtins.SKILL_DEFAULTS,
+    p.skillRetention.consolidationHours,
   );
 }

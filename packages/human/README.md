@@ -8,7 +8,7 @@ HF 5 uses utility scoring and seeded randomness. The engine has no runtime depen
 Each person has the same faculties and can have different premises. The simulation stores plain JSON.
 Its parameters describe game behaviour. They have no clinical or predictive validity for real people.
 
-Start new runs in 5.1.3. Open an old archive with the build that wrote it. Use an explicit portable-person
+Start new runs in 5.2.0. Open an old archive with the build that wrote it. Use an explicit portable-person
 projection to carry bounded knowledge into a new world. Keep the original archive. A portable person
 cannot resume an old run or transport the host world. See the
 [migration notes](https://github.com/adam0white/human-framework/blob/main/CHANGELOG.md).
@@ -243,6 +243,56 @@ someone actually watched it. Match the action, conditions and context. Send the 
 and the attention it received. A failed attempt can discourage the method. A lesson does not award
 hours of practice. See [the two boatbuilders](https://github.com/adam0white/human-framework/blob/main/packages/human/examples/traditions.ts) and [the controls](https://github.com/adam0white/human-framework/blob/main/packages/human/test/teaching.test.ts).
 
+### What changed in this lesson
+
+A successful `step` can return `learning`. Each receipt gives one person's competence
+before and after the lesson at the **same instant**. An interval between two calls to
+`inspect` can also include forgetting. Use a later reading to see what the person retained.
+
+In a [direct loop](#quick-start) collect receipts from **every** accepted step,
+including steps that ask the host to settle an action. Keep them private until the enclosing turn commits. With the
+short-session driver, read `host.lastLearning()` after `host.play` succeeds. It covers
+that turn alone. A rejected command leaves the previous turn in place. Restore recreates
+the previous turn, so opening a save should never announce a new lesson.
+Keep receipts with the run and accepted step that produced them. Two choices from the
+same save can give different lessons the same evidence ID. If you batch practice,
+keep the game's original action time for the player's journal.
+
+```ts
+// With the short-session driver, sum this player's work across the whole turn.
+host.play(until, command);
+const own = host.lastLearning().filter((r) => r.person === person && r.skill === skill);
+const practicedMs = own.reduce((total, r) => total + r.practicedMsDelta, 0);
+```
+
+| Kind                | What the host learned                                                | Practice time          |
+| ------------------- | -------------------------------------------------------------------- | ---------------------- |
+| `practice`          | A job ended. Check `status` for completion, failure or interruption. | Actual time on the job |
+| `recorded-practice` | A full day included practice in its work account.                    | Recorded duration      |
+| `witness`           | A demonstration helped the learner.                                  | Zero                   |
+| `transfer`          | Practice raised competence in a related skill.                       | Zero                   |
+
+For a learner who watched a skill, send `skill.witnessed`. Use `method.demonstrated`
+for the particular way the teacher performed the job. If the learner did the work with
+guidance, set `payload.outcome.actual.practice.instruction` on `action.resolved`.
+For solo work omit `instruction`.
+
+After a long break, practice starts from the skill level the learner retains. HF remembers the
+earlier peak when calculating how much survives further disuse. With the default parameters,
+a learner who reached 0.8 keeps a minimum of 0.5. Compare the same
+[woodturning lesson a week later](https://github.com/adam0white/human-framework/tree/main/research/skill-retention-2026-12-29).
+
+A worker can spend time at the skill ceiling. A witness or transfer appears only if
+competence increased. A teacher can be outside the cast. A named teacher must differ from the learner and from `self`. An observation of
+one's own work can still form a memory. It earns no extra credit for watching.
+`guided` records instruction. Measuring its benefit requires a
+comparison with the same task done alone, as in the [joinery example](https://github.com/adam0white/human-framework/blob/main/packages/human/examples/README.md#fifteen-minutes-at-the-ferry).
+
+A player can see the minutes and the activity they experienced. Keep other people's
+receipts, evidence IDs and internal skill estimates off the shared screen. For a personal
+reading use `inspect` with that person's perspective. The host's receipts are transient.
+They add no entries to the event history or archive.
+
 ### A life in retrospect
 
 As host, `inspect` with `lifeStory` for retained days, folded years, up to twelve dated landmarks
@@ -264,7 +314,9 @@ of fictional actors. Return to the person's own perspective for speech or player
 
 ## Try the games
 
-The HF games are listed on [pocketpicnic.party](https://pocketpicnic.party/?who=story) and on the home page, [human.adamwhite.work](https://human.adamwhite.work/), which names the HF version each one runs on.
+[Play Exile](https://pocketpicnic.party/exile/) solo or with up to five friends. It uses HF 5.1.3.
+Find more [story games](https://pocketpicnic.party/?who=story) or
+[try a decision](https://human.adamwhite.work/).
 
 ## The run API
 
@@ -308,6 +360,7 @@ import {
   createRun,
   exportRun,
   inspect,
+  type Input,
   replay,
   restoreRun,
   step,
@@ -315,12 +368,19 @@ import {
 
 const run = need(createRun(spec)); // seed, start, definitions, lifecycle, world
 need(createPerson(run, ada)); // authored state: body, character, agenda, habits, norms...
-let result = need(step(run, { until, inputs: [offers, morningNote] }));
-while (result.boundary.type === 'world-required') {
-  // Ada chose an action. The host decides what actually happened and says so.
-  const resolutions = result.boundary.requests.map((request) => resolve(request, world));
-  result = need(step(run, { until, inputs: resolutions }));
+let inputs: readonly Input[] = [offers, morningNote];
+let practicedMs = 0;
+for (;;) {
+  const result = need(step(run, { until, inputs }));
+  // A single turn can contain several finished jobs.
+  for (const r of result.learning ?? []) {
+    if (r.person === ada.id && r.skill === 'joinery') practicedMs += r.practicedMsDelta;
+  }
+  if (result.boundary.type === 'until') break;
+  // Ada chose an action. The host decides what actually happened.
+  inputs = result.boundary.requests.map((request) => resolve(request, world));
 }
+// Show the total only after committing the turn and its world changes.
 const view = need(
   inspect(run, {
     perspective: { kind: 'person', observer: 'ada' },
@@ -662,6 +722,10 @@ observation times, purpose history, last practice and expiry. It preserves durat
   history. A version 1 arrival keeps the receiving chapter's authored routines.
 - Use `skill` to rename a declared skill. Match its learning domain. Admission carries the level at last
   practice, practiced milliseconds and any aptitude. Leave the corresponding opening entries empty.
+  Keep `learned.peakLevel` when present. HF 5.2 can receive a 5.1.3 retained skill. Upgrade a 5.1.3
+  receiver before sending a skill with an earlier peak. That version rejects the extra field.
+  A refresher on 5.1.3 can replace the learner’s earlier peak. Import keeps the recorded level.
+  It cannot recover a peak the sender has already lost.
   A credential can expire while the holder remains fluent. A credential or aptitude alone grants no
   level. Purpose names and external certificate labels keep their names unless a skill binding explicitly
   renames a certificate.

@@ -1,4 +1,24 @@
-# HF 5.1.3 published · 2026-12-28
+# HF 5.2.0 release candidate · 2026-12-29
+
+The [joinery comparison](packages/human/examples/README.md#fifteen-minutes-at-the-ferry)
+and [host contract](packages/human/README.md#what-changed-in-this-lesson) cover learning
+at settlement. In the [Exile baker study](research/exile-practice-2026-12-29/), five batches yield
+two periods of Craft practice. No friend gets credit for the baker’s work. [Stopping a field job](research/exile-practice-2026-12-29/INTERRUPTED.md)
+frees one tick for the next task. A learning receipt belongs to its own run and accepted step.
+A [retention control](docs/findings.md#what-reset-the-woodworking-clock-2026-12-29)
+checks that an ineffective transfer leaves another skill alone. [Nora’s refresher](research/skill-retention-2026-12-29/)
+keeps an earlier peak for later retention. Update a 5.1.3 portable-person receiver before
+sending a retained skill with `peakLevel`. Existing games keep their
+replay engines. Exile 2.2 uses HF 5.1.3. Keep ordinary time in Watch. The
+[continuation](research/watch-2026-12-29/watch-samira.md) still misses the skill
+criterion and covers one selected case.
+
+[Two orders of the same Exile days](research/exile-forecast-2026-12-29/)
+put the cost of sharing physical samples above the original in both
+six-seat runs. Keep that variant in research. The runtime stays unchanged
+on that path.
+
+## HF 5.1.3 published · 2026-12-28
 
 [Exile](https://pocketpicnic.party/exile/) runs 5.1.3 for its human residents.
 The [home](https://human.adamwhite.work/) opens The crossing and links to

@@ -518,7 +518,7 @@ test('a single cue cannot split, and different cues cannot merge across referenc
   }
 });
 
-function translator(certificateOnly = false) {
+function translator(certificateOnly = false, peakLevel?: number) {
   const sourceSpec = exampleSpec();
   sourceSpec.definitions.skills = [
     { id: 'port', label: 'Port language', domain: 'language' },
@@ -527,7 +527,15 @@ function translator(certificateOnly = false) {
   const ada = authoredPerson('ada', 'Ada');
   ada.state.family.aptitudes = { rowing: 0.7 };
   if (!certificateOnly) {
-    ada.state.skills = [{ id: 'port', level: 0.9, practicedMs: 3_600_000, lastPracticed: START - 1234 }];
+    ada.state.skills = [
+      {
+        id: 'port',
+        level: 0.9,
+        practicedMs: 3_600_000,
+        lastPracticed: START - 1234,
+        ...(peakLevel === undefined ? {} : { peakLevel }),
+      },
+    ];
     ada.state.family.aptitudes.port = 1.2;
   }
   const origin = setup([ada], sourceSpec);
@@ -658,6 +666,26 @@ test('a translated skill still lets its holder read after the authority to work 
     const archive = exportRun(run);
     expect(need(replay(archive)).fullHash).toBe(archive.hashes.full);
   }
+});
+
+test('a translated skill keeps the earlier peak, current level and date through transfer and replay', () => {
+  const { spec, opening, passport } = translator(false, 0.95);
+  const record = passport.retained?.skills?.find((s) => s.id === 'port')?.learned;
+  expect(record).toMatchObject({ level: 0.9, peakLevel: 0.95 });
+  const run = need(createRun(spec));
+  need(createPerson(run, opening));
+  const save = exportRun(run);
+  const guest = actor(need(restoreRun(JSON.parse(JSON.stringify(save)))), 'guest');
+  expect(guest.skills.harbour).toEqual({ ...record, lastPracticed: spec.start - 1234 });
+  expect(need(replay(save)).fullHash).toBe(save.hashes.full);
+  if (!record) throw Error('missing port language');
+  record.peakLevel = 0.8;
+  expect(() => validatePortablePerson(passport)).toThrow();
+  const fresh = need(createRun(spec));
+  expect(createPerson(fresh, opening).ok).toBe(false);
+  const local = authoredPerson('resident', 'Resident');
+  local.state.skills = [{ id: 'harbour', ...record, lastPracticed: spec.start }];
+  expect(createPerson(fresh, local).ok).toBe(false);
 });
 
 test('a late arrival neither renews an expired permit nor practises in transit', () => {

@@ -1,0 +1,52 @@
+{
+  "criterion": "0.05000",
+  "cases": [
+    {
+      "label": "3, Idris",
+      "ordinary": "0.68982",
+      "trial": "0.74739",
+      "difference": "0.05757",
+      "minimumAbsoluteError": "0.05756",
+      "largestReportedContribution": "0.05626",
+      "different": 61,
+      "paired": 134
+    },
+    {
+      "label": "3, Samira",
+      "ordinary": "0.70173",
+      "trial": "0.75894",
+      "difference": "0.05721",
+      "minimumAbsoluteError": "0.05720",
+      "largestReportedContribution": "0.05307",
+      "different": 63,
+      "paired": 134
+    },
+    {
+      "label": "11, Idris",
+      "ordinary": "0.68830",
+      "trial": "0.74715",
+      "difference": "0.05885",
+      "minimumAbsoluteError": "0.05884",
+      "largestReportedContribution": "0.04512",
+      "different": 82,
+      "paired": 134
+    }
+  ],
+  "maxSkillDifference": {
+    "seed7": [
+      "0.03890",
+      "0.03892"
+    ],
+    "seed3": [
+      "0.05757",
+      "0.05758"
+    ],
+    "seed11": [
+      "0.05885",
+      "0.05886"
+    ]
+  },
+  "different": 206,
+  "paired": 402,
+  "decision": "Retain ordinary time in Watch."
+}

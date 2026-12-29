@@ -47,6 +47,30 @@ function workshop(health?: number) {
   return setup([potter], spec);
 }
 
+test('a zero transfer leaves the other skill on its original forgetting curve', () => {
+  const trace = (fraction?: number) => {
+    const spec = exampleSpec();
+    spec.definitions.skills = ['clay', 'wood'].map((id) => ({ id, label: id, domain: 'motor' as const }));
+    if (fraction !== undefined) spec.definitions.skillTransfers = [{ from: 'clay', to: 'wood', fraction }];
+    const potter = authoredPerson('ada', 'Ada');
+    potter.state.skills = [{ id: 'wood', level: 0.9, practicedMs: 0, lastPracticed: START - 180 * DAY }];
+    const run = setup([potter], spec);
+    const result = need(HF.step(run, batch(1, [work])));
+    need(HF.step(run, batch(1, [rest], result.at)));
+    const person = need(
+      HF.inspect(run, { perspective: { kind: 'host' }, people: ['ada'], select: ['skills'] }),
+    ).people[0];
+    if (person?.kind !== 'host') throw new Error('missing retained competence');
+    const skills = person.parts.find((p) => p.select === 'skills');
+    if (skills?.select !== 'skills') throw new Error('missing skill reading');
+    return { changes: result.learning, nextDay: skills.value.find((s) => s.id === 'wood') };
+  };
+  const control = trace();
+  expect(control.nextDay?.lastPracticed).toBe(START - 180 * DAY);
+  expect(trace(0)).toStrictEqual(control);
+  expect(trace(Number.MIN_VALUE)).toStrictEqual(control);
+});
+
 test('a fall due at admission needs ordinary time and cannot earn a day of practice', () => {
   const run = workshop(0.299);
   const before = HF.exportRun(run);

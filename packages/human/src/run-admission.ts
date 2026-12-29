@@ -404,6 +404,7 @@ export function checkBatchEnvelope(
       if (!method) return fail('unknown-id', path, 'Unknown teaching method');
       if (
         row.teacher === row.person ||
+        row.teacher === 'self' ||
         !(
           Object.hasOwn(state.people, row.teacher) ||
           participantIds?.has(row.teacher) ||
@@ -425,6 +426,12 @@ export function checkBatchEnvelope(
         return fail('invalid-admission', path, 'Demonstration differs from the declared method');
     }
     if (entry.kind === 'skill.witnessed') {
+      if (entry.payload.teacher === entry.payload.person || entry.payload.teacher === 'self')
+        return fail(
+          'invalid-admission',
+          `${path}.payload.teacher`,
+          'A demonstration needs a separate teacher',
+        );
       const issue = learning.skill(entry.payload, `${path}.payload`);
       if (issue) return issue;
     }
@@ -434,7 +441,14 @@ export function checkBatchEnvelope(
       const issue = learning.percepts(entry.payload.percepts, `${path}.payload.percepts`);
       if (issue) return issue;
     }
-    if (entry.kind === 'action.resolved')
+    if (entry.kind === 'action.resolved') {
+      const teacher = entry.payload.outcome?.actual.practice?.instruction?.teacherId;
+      if (teacher === entry.payload.person || teacher === 'self')
+        return fail(
+          'invalid-admission',
+          `${path}.payload.outcome.actual.practice.instruction.teacherId`,
+          'An instructor must be someone other than the learner',
+        );
       for (const [i, observation] of entry.payload.observations.entries()) {
         if (!Object.hasOwn(state.people, observation.person))
           return fail('unknown-id', `${path}.payload.observations[${i}].person`, 'Unknown witness');
@@ -451,6 +465,7 @@ export function checkBatchEnvelope(
         );
         if (issue) return issue;
       }
+    }
     if (entry.kind === 'routine.authored') {
       const issue = learning.routine(entry.payload.entries, `${path}.payload.entries`);
       if (issue) return issue;

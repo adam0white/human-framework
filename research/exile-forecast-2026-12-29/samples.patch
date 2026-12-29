@@ -1,0 +1,122 @@
+diff --git a/packages/human/src/body/body.ts b/packages/human/src/body/body.ts
+index 725c0a7f..79c40131 100644
+--- a/packages/human/src/body/body.ts
++++ b/packages/human/src/body/body.ts
+@@ -209,0 +210,29 @@ function perceivedSleepiness(
++type ForecastInputs = Pick<T.BodyState, 'satiety' | 'hydration' | 'exertion' | 'depletion'>;
++function fatigueOf(
++  { exertion, depletion }: T.DeepReadonly<ForecastInputs>,
++  s: number,
++  p: T.DeepReadonly<T.Effective_BODY_DEFAULTS>,
++) {
++  return clip(1 - (1 - exertion) * (1 - 0.5 * s) * (1 - p.depletionFatigueWeight * clip(depletion)));
++}
++function perceivedLoad(
++  b: T.DeepReadonly<ForecastInputs>,
++  sleep: ReturnType<typeof readSleep>,
++  p: T.DeepReadonly<T.Effective_BODY_DEFAULTS>,
++  perception: T.DeepReadonly<T.BodyPerceptionContext>,
++) {
++  const { satiety, hydration } = b;
++  const fa = perception.fasting
++    ? p.fastingOnsetShare +
++      (1 - p.fastingOnsetShare) * (1 - dexp(-Math.max(0, perception.fastingDays) / p.fastingAdaptDays))
++    : 0;
++  const damp = (v: number, k: number) =>
++    clip(k * fa * smooth(required(p.fastingBreakthrough[0]), required(p.fastingBreakthrough[1]), v));
++  const ps = perceivedSleepiness(sleep, p);
++  return {
++    hunger: clip((1 - satiety) * (1 - damp(satiety, p.fastingHungerDamp))),
++    thirst: clip((1 - hydration) * (1 - damp(hydration, p.fastingThirstDamp))),
++    sleepiness: ps,
++    fatigue: fatigueOf(b, ps, p),
++  };
++}
+@@ -218,3 +247 @@ export function readBody(
+-  const fatigueOf = (s: number) =>
+-    clip(1 - (1 - b.exertion) * (1 - 0.5 * s) * (1 - p.depletionFatigueWeight * clip(b.depletion)));
+-  const fatigue = fatigueOf(sleepiness),
++  const fatigue = fatigueOf(b, sleepiness, p),
+@@ -234,7 +260,0 @@ export function readBody(
+-  const fa = perception.fasting
+-    ? p.fastingOnsetShare +
+-      (1 - p.fastingOnsetShare) * (1 - dexp(-Math.max(0, perception.fastingDays) / p.fastingAdaptDays))
+-    : 0;
+-  const damp = (v: number, k: number) =>
+-    clip(k * fa * smooth(required(p.fastingBreakthrough[0]), required(p.fastingBreakthrough[1]), v));
+-  const ps = perceivedSleepiness(sleep, p);
+@@ -250,4 +270 @@ export function readBody(
+-      hunger: clip((1 - b.satiety) * (1 - damp(b.satiety, p.fastingHungerDamp))),
+-      thirst: clip((1 - b.hydration) * (1 - damp(b.hydration, p.fastingThirstDamp))),
+-      sleepiness: ps,
+-      fatigue: fatigueOf(ps),
++      ...perceivedLoad(b, sleep, p, perception),
+@@ -2287,0 +2305,3 @@ export function forecastsAt(
++const forecastFields = ['fatigue', 'sleepiness', 'hunger', 'thirst'] as const;
++const forecastColumns = forecastFields.map((key) => (row: ReturnType<typeof perceivedLoad>) => row[key]);
++
+@@ -2388,2 +2408,2 @@ function forecast(
+-        // As in `advance`, views that are only read share one body for each sample time: the boundary search and the
+-        // four readings sample the same cells, mostly at the same times. The budget still counts every reading.
++        // Physical searches, retained endpoints and budgeted reads use
++        // full bodies. A view stays within this cell.
+@@ -2410,16 +2430,43 @@ function forecast(
+-        for (const key of ['fatigue', 'sleepiness', 'hunger', 'thirst'] as const) {
+-          const segments = sampledPath(
+-            start,
+-            stop,
+-            (t) => {
+-              budget?.debit('reads');
+-              const view = viewAt(t);
+-              view.read ??= readBody(view.body, t, ctx.effective.builtins.BODY_DEFAULTS, ctx.perception);
+-              return view.read.perceived[key];
+-            },
+-            0,
+-            undefined,
+-            undefined,
+-            1e-12,
+-            budget ? () => budget.debit('fits') : undefined,
+-          );
++        // The solver still integrates every field. Only these four
++        // numerical columns and analytic sleep enter perceivedLoad.
++        // flatten emits the fixed prefix here. No restored cell is read.
++        const sample = { ...base, bladder: { ...base.bladder } };
++        const field = (name: keyof ForecastInputs) => required(cells[components.indexOf(name)]);
++        const satiety = field('satiety'),
++          hydration = field('hydration'),
++          exertion = field('exertion'),
++          depletion = field('depletion');
++        const read = (t: number) => {
++          const p = ctx.effective.builtins.BODY_DEFAULTS;
++          if (budget || t === stop || views.has(t)) {
++            const view = viewAt(t);
++            view.read ??= readBody(view.body, t, p, ctx.perception);
++            return view.read.perceived;
++          }
++          sample.satiety = clip(evaluateCell(satiety, t));
++          sample.hydration = clip(evaluateCell(hydration, t));
++          sample.exertion = clip(evaluateCell(exertion, t));
++          sample.depletion = clip(evaluateCell(depletion, t));
++          exactStores(sample, anchor, (t - start) / 60000, context);
++          return perceivedLoad(sample, readSleep(sample, t, p), p, ctx.perception);
++        };
++        // Observer projections charge reads and fits in field order.
++        // Keep that order on refusals. Ordinary forecasts can sample
++        // coincident times together with independent per-field limits.
++        const fits = budget ? undefined : sampledColumns(start, stop, forecastColumns, read, 1e-12);
++        for (const [i, key] of forecastFields.entries()) {
++          const segments = fits
++            ? required(fits[i])
++            : sampledPath(
++                start,
++                stop,
++                (t) => {
++                  budget?.debit('reads');
++                  return read(t)[key];
++                },
++                0,
++                undefined,
++                undefined,
++                1e-12,
++                budget ? () => budget.debit('fits') : undefined,
++              );

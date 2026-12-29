@@ -1,0 +1,193 @@
+{
+  "primary": -0.00014256609691098987,
+  "different": [
+    [
+      95,
+      "craft",
+      "sling practice"
+    ],
+    [
+      100,
+      "rest",
+      "craft"
+    ],
+    [
+      105,
+      "sling practice",
+      "rest"
+    ]
+  ],
+  "signChanges": [
+    [
+      95,
+      1
+    ],
+    [
+      105,
+      -1
+    ]
+  ],
+  "lastHoursMismatch": 104,
+  "lastSampleMismatch": 104,
+  "lastDateMismatch": 115,
+  "markers": [
+    {
+      "day": 95,
+      "after": 0.01235357706703688
+    },
+    {
+      "day": 100,
+      "after": 0.012396222288430181
+    },
+    {
+      "day": 103,
+      "after": 0.010551292662369871
+    },
+    {
+      "day": 105,
+      "after": -0.0003188521678939571
+    },
+    {
+      "day": 116,
+      "after": -0.00027959980644864935
+    },
+    {
+      "day": 269,
+      "after": -0.00016259522479789013
+    },
+    {
+      "day": 341,
+      "after": -0.00014468273587686653
+    },
+    {
+      "day": 364,
+      "after": -0.00014256609691098987
+    }
+  ],
+  "ordinary": {
+    "chosen": [
+      90,
+      95,
+      100,
+      107,
+      114,
+      121,
+      130,
+      137,
+      160,
+      209,
+      216
+    ],
+    "declared": [],
+    "autumn": [],
+    "hoursBeforeAutumn": 165,
+    "outcomesBeforeAutumn": 11,
+    "hours": 165,
+    "outcomes": 11,
+    "craftHours": 465,
+    "craftOutcomes": 31,
+    "daysDeclared": 0,
+    "refused": 0,
+    "alive": 11,
+    "grain": 19,
+    "lastSlingMs": 13554000302,
+    "retained": 0.6964360610323082,
+    "differenceFromOrdinary": 0
+  },
+  "trial": {
+    "chosen": [
+      90,
+      105,
+      130,
+      165,
+      219,
+      249,
+      290,
+      297,
+      320,
+      341
+    ],
+    "declared": [
+      103,
+      116,
+      124,
+      137,
+      158,
+      171,
+      184,
+      192,
+      213,
+      226,
+      239,
+      247,
+      268
+    ],
+    "autumn": [
+      290,
+      297,
+      320,
+      341
+    ],
+    "hoursBeforeAutumn": 285,
+    "outcomesBeforeAutumn": 6,
+    "hours": 345,
+    "outcomes": 10,
+    "craftHours": 600,
+    "craftOutcomes": 23,
+    "daysDeclared": 136,
+    "refused": 0,
+    "alive": 11,
+    "grain": 19,
+    "lastSlingMs": 24354000578,
+    "retained": 0.7548948048197193,
+    "differenceFromOrdinary": 0.058458743787411116
+  },
+  "edited": {
+    "chosen": [
+      90,
+      95,
+      130,
+      165,
+      219,
+      249,
+      290,
+      297,
+      320,
+      341
+    ],
+    "declared": [
+      103,
+      116,
+      124,
+      137,
+      158,
+      171,
+      184,
+      192,
+      213,
+      226,
+      239,
+      247,
+      268
+    ],
+    "autumn": [
+      290,
+      297,
+      320,
+      341
+    ],
+    "hoursBeforeAutumn": 285,
+    "outcomesBeforeAutumn": 6,
+    "hours": 345,
+    "outcomes": 10,
+    "craftHours": 600,
+    "craftOutcomes": 23,
+    "daysDeclared": 136,
+    "refused": 0,
+    "alive": 11,
+    "grain": 19,
+    "lastSlingMs": 24354000578,
+    "retained": 0.7547522387228083,
+    "differenceFromOrdinary": 0.058316177690500126
+  }
+}

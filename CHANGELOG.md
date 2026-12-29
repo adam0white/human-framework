@@ -11,6 +11,40 @@ version, stamped with build and schema hashes in `RUN_ENGINE`. See the version p
 Each released section opens with `Engine: X.Y.Z.` matching `ENGINE_VERSION`; the script refuses otherwise. Use
 absolute links in sections, since they are copied into the release page.
 
+## [5.2.0] — 2026-12-29
+
+Engine: 5.2.0.
+
+### Added
+
+- `step` reports private learning receipts in execution order. Use `learning` to distinguish
+  hands-on practice, practice recorded at the end of a day, observation and transfer.
+  Each receipt compares competence immediately before and after the opportunity.
+- The short-session driver exposes `lastLearning()` for the most recent committed turn.
+  Restoring a session rebuilds those receipts from its commands. Failed turns leave them intact.
+- The joinery example compares three ways to spend fifteen minutes with a craftsperson.
+  It checks the lesson against what the learner remembers at noon.
+
+### Fixed
+
+- A learner cannot earn an instruction bonus by naming themselves as the teacher.
+  For solo work omit `instruction`. Observing one's own work can still count as an
+  observation without teaching the skill a second time.
+- A transfer that contributes nothing now leaves the related skill's forgetting curve alone.
+  A potter practising clay with a zero transfer to wood used to reset the date of the last
+  woodworking lesson. That changed future estimates of retained skill.
+- [A refresher after a long break](https://github.com/adam0white/human-framework/tree/v5.2.0/research/skill-retention-2026-12-29)
+  could leave someone less skilled a week later than skipping the lesson. The retention
+  floor now uses the earlier peak. Current ability still declines during disuse.
+
+### Updating
+
+Start new runs with 5.2.0. Keep the engine that wrote each existing archive. Learning
+receipts are host output. Continue to use personal readings for a player-facing view.
+For portable people, upgrade the receiving game first. HF 5.2 accepts 5.1.3 skills.
+The older engine rejects retained skills carrying the new optional `peakLevel`.
+A 5.2 receiver cannot reconstruct a peak that an earlier refresher on 5.1.3 overwrote.
+
 ## [5.1.3] — 2026-12-28
 
 Engine: 5.1.3.
@@ -224,7 +258,7 @@ Engine: 4.17.0.
 Engine: 4.16.3.
 
 - Avoid copying the retained queue when discovery found no events for the current phase. Discovery and the nonempty removal filter stay unchanged.
-- In one instrumented seed-21 aborted 31-day prefix using fresh Node 26.12 Worker isolates, the private prototype was faster in all seven fixed pairs: paired median reduction 1.271188 s; median per-pair relative reduction 9.424452%. Complete native/raw-host values and counts matched in all 17 runs. See the [experiment](https://github.com/adam0white/human-framework/blob/main/docs/lab/experiments/empty-phase-removal-2026-11-03.md) for the method and limits.
+- In one instrumented seed-21 aborted 31-day prefix using fresh Node 26.12 Worker isolates, the private prototype was faster in all seven fixed pairs: paired median reduction 1.271188 s; median per-pair relative reduction 9.424452%. Complete native/raw-host values and counts matched in all 17 runs. See the [experiment](https://github.com/adam0white/games/blob/main/lab/docs/lab/experiments/empty-phase-removal-2026-11-03.md) for the method and limits.
 - This is a finite prototype result, not browser, full-game, save or two-second qualification. The fixture did not exercise nonempty discovery. Before the version bump, published 4.16.2 and the identity-preserving private prototype both replayed the 777-transaction native checkpoint; that is not a 4.16.3 save.
 - Migration: older 4.x saves require a fresh start under the existing exact-engine policy. No legacy continuation, archive repair or retagging is added.
 
@@ -232,7 +266,7 @@ Engine: 4.16.3.
 
 - Client defers the initial shelf consent exchange until synchronous bundle initialization completes. This fixes the fresh central bridge failure without changing consent, origin or MessagePort checks.
 - Reader certificates may declare a readonly `castIds` allowlist. Omission retains existing unscoped coverage; an empty list covers nobody. Unlisted people remain blocked. The client 0.5.5 floor, per-person skips, source validation, clinical refusals and atomic expected-head checks remain.
-- Candidate reader coverage adds Glance, optional Good Hands roles, Rope, Stairwell, Hearsay and Pass with retained source/live receipts. Good Hands' required Nermin remains excluded. Stairwell's rendered UI remains unverified; its safety proof uses headless/native/file replay and exact live HTTP assets. Pending Murmur and Voice entries block publication until their exact live reader qualification. The [rollout record](docs/lab/reader-rollout-2026-10-30.md) defines the release gate.
+- Candidate reader coverage adds Glance, optional Good Hands roles, Rope, Stairwell, Hearsay and Pass with retained source/live receipts. Good Hands' required Nermin remains excluded. Stairwell's rendered UI remains unverified; its safety proof uses headless/native/file replay and exact live HTTP assets. Pending Murmur and Voice entries block publication until their exact live reader qualification. The [rollout record](https://github.com/adam0white/games/blob/main/lab/docs/lab/reader-rollout-2026-10-30.md) defines the release gate.
 - Central apps validate complete cast authority before native/file activation or source writes. Voice keeps its refusal notice below the toolbar, correlates full exports by request ID, and keeps indivisible eager comparisons out of the file request loop. Current app runtime remains published client15/kit32; fresh initialization proof requires the later immutable16/33 adoption.
 - Migration for players: Well, Voice and Watch saves and exports written before this deploy carry no cast authority and are now refused with the start-fresh message; there is no legacy continuation. A Voice Continue whose run no longer replays is refused the same way instead of showing a run that ignores input. After an accepted local Continue, autosave exports and controls wait for its people to be restored instead of being dropped; if their receipts fail, the save is refused with a plain start-fresh message instead of freezing the game. A refused save also gives up its people's shelf authority, so nothing from it is checkpointed, and Voice's "Start this game with local people" button now starts a fresh game while the refused save stays as it was.
 - Migration: candidates only. Client retains exact embedded HF 4.15.0 and its explicit legacy alias; no HF actor change. Older HF hosts may retain their current certified SDK rather than add another current HF instance. Kit adds exactly client 0.5.16 to its peer list. App pins remain on their existing immutable artifacts until publication and separate adoption. No journey is established.
@@ -797,7 +831,7 @@ Engine: 2.14.1. Corrects a modelling assumption inside the released projects and
 - Control: on one's own pile, taking a piece and putting it back for 120 minutes, the 2.14.0 behaviour completes 60 rounds with an undecaying pull; behaviour 2 completes 14, the pull halves by minute 30, the pursuit releases at minute 47, and the person then chooses the alternative. The existing arms keep their numbers.
 - Review: one independent Codex review ([review](https://github.com/adam0white/human-framework/blob/main/docs/reviews/hf-2.14.1-codex-review.md)), which also re-reviewed the 2.14.0 post-review fixes `8da7aff` and `54408c7`. Verdict "fix first": a public `adoptGoal` could skip the high-water mark (fixed with a test); `onFinished.advanced` at the old high (documented); a second maximum-duration release replaces an earlier rest interval (from `8da7aff`; reachable only with a maximum shorter than the defaults; documented); a tiny event credit resets the decay clock (accepted, P3). Restore reconciliation and the `materialIds` truncation passed.
 - Site pins 2.14.1 at commit `ba15e32`, deployed (Cloudflare version `e1c3ea23-c979-40bd-92d3-e737affaebbd`); live `/release.json` shows framework 2.14.1, that commit, `dirty: false`.
-- Island rerun on the published package: [experiment](https://github.com/adam0white/human-framework/blob/main/docs/lab/experiments/island-2026-10-20.md#rerun-with-engine-2141-hf5).
+- Island rerun on the published package: [experiment](https://github.com/adam0white/games/blob/main/lab/docs/lab/experiments/island-2026-10-20.md#rerun-with-engine-2141-hf5).
 
 ## [2.14.0] - 2026-10-20
 
@@ -819,11 +853,11 @@ Engine: 2.14.0. _Projects and persistence_ (owner, 2026-10-20: "Add those facult
 - Tag `v2.14.0` on source commit `febc37c` (CI run 39544694811 passed); the release's `npm run check`: 2014 passed, 8 skipped. Trusted npm workflow 39545020547 succeeded. Registry integrity `sha512-GzDr88kyt0JhV0RFrSvkvZV7ko41Q6ZwzQvE6oiDRJAJTLBVVbNwvgeQFQAmhJ1rrXzMp20n4TXU5ctdllmckw==`; `npm audit signatures` in a fresh install reports a verified attestation, and the installed package exports `enableProjects` and `enablePersistence` (2.14.0, engine 2.14.0).
 - Review: one independent Codex review ([review](https://github.com/adam0white/human-framework/blob/main/docs/reviews/hf-2.14.0-codex-review.md)), verdict "fix first", two findings (a pursuit could re-form at once after its maximum duration; restore accepted several active projects and bypassed the cooldown), both fixed before release with tests. The later fix that truncates `materialIds` to eight was not re-reviewed. Legacy continuation was checked against 2.13.0 fixture digests.
 - Site pins 2.14.0 at commit `604f22b`, deployed (Cloudflare version `dee2b6ba-dd86-4883-ae1a-290a83a981c9`); live `/release.json` shows framework 2.14.0, that commit, `dirty: false`.
-- Island rerun on the published package: [experiment](https://github.com/adam0white/human-framework/blob/main/docs/lab/experiments/island-2026-10-20.md#rerun-with-engine-214-hf5).
+- Island rerun on the published package: [experiment](https://github.com/adam0white/games/blob/main/lab/docs/lab/experiments/island-2026-10-20.md#rerun-with-engine-214-hf5).
 
 ## [2.13.0] - 2026-10-20
 
-Engine: 2.13.0. _Why not_ ([slice plan](https://github.com/adam0white/human-framework/blob/main/docs/hf-roadmap-2026-10-20.md#slice-3-if-time-allows); The Pass's requests 1 and 4 in [game-requests-2026-10-18.md](https://github.com/adam0white/human-framework/blob/main/docs/game-requests-2026-10-18.md)). A declined suggestion can say what decided it, and a person can hold a rule of their own as a will-not. Both are opt-in: without them, state, decisions, resolution JSON and digests are the same as 2.12.0 with only the engine stamp normalized. Saves migrate from 2.12.0 by stamping the version.
+Engine: 2.13.0. _Why not_ ([slice plan](https://github.com/adam0white/human-framework/blob/main/docs/hf-roadmap-2026-10-20.md#slice-3-if-time-allows); The Pass's requests 1 and 4 in [game-requests-2026-10-18.md](https://github.com/adam0white/games/blob/main/lab/docs/game-requests-2026-10-18.md)). A declined suggestion can say what decided it, and a person can hold a rule of their own as a will-not. Both are opt-in: without them, state, decisions, resolution JSON and digests are the same as 2.12.0 with only the engine stamp normalized. Saves migrate from 2.12.0 by stamping the version.
 
 ### Added
 

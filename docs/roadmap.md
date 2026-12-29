@@ -1,5 +1,24 @@
 # Roadmap
 
+## December 29 progress
+
+A host can now [distinguish observation from practice](../packages/human/README.md#what-changed-in-this-lesson).
+Check the outcome at settlement and read the skill again when it matters. The
+[controlled lesson](../packages/human/examples/README.md#fifteen-minutes-at-the-ferry)
+compares work with and without guidance. The [retention control](findings.md#what-reset-the-woodworking-clock-2026-12-29)
+covers a related skill that should be unaffected. [A refresher after a long break](../research/skill-retention-2026-12-29/)
+checks what remains a week later.
+
+Exile uses 5.1.3 for both residents and new travellers. It already measures actual
+practice on its own clock. Keep that engine for its replay editions. [A six-seat bake](../research/exile-practice-2026-12-29/) checked private receipts against practice with a returning traveller. A [cancelled fence job](../research/exile-practice-2026-12-29/INTERRUPTED.md) freed a tick for the bake. Both studies kept the same player readings across engines. Before an edition change, check a live room and retain the game’s action times when batching practice.
+
+[The Watch continuation](../research/watch-2026-12-29/watch-samira.md) followed one
+changed choice through winter dusk. The edited practice happened ten days earlier.
+By autumn both trials agreed on hours and the days Samira chose to train. Both exceeded
+the error limit against ordinary play. The historical Idris cases could not be reconstructed
+from the available sources. Keep [their original results](../research/watch-2026-12-29/historical.md)
+separate.
+
 ## December 28 direction
 
 Adam retired the two-second three-year target on December 28. Preserve the whole person
@@ -23,7 +42,9 @@ cannot skip that fall or award any practice at the opening instant. This
 separate authoring case came from a controlled trial.
 
 The [route study](forecast-reuse.md) measures slow ticks when several traders plan at
-once. The [resident benchmark](resident-throughput.md) measures ordinary stepping.
+once. A separate [Exile test](../research/exile-forecast-2026-12-29/) kept
+the existing body forecasts. Sharing individual samples increased the cost
+of a six-seat day by 2.05% on average. The [resident benchmark](resident-throughput.md) measures ordinary stepping.
 The [5.1.0 study](projections-5.md) covers forecasts, recent events and repeated steps.
 The [household example](../packages/human/examples/host-projections.ts) models each day's
 request as a fresh choice around care, rest and prior commitments. A game can use it for
@@ -85,11 +106,11 @@ The [5.0.1 continuous solver](continuous-5.md) meets the relative timing
 gate in both run orders. The best three-year step still took 20.038 s.
 Retain that result for comparison. The December 28 direction above supersedes the timing target.
 
-| Checkpoint                         | Evidence needed                                                                                                                                                                                                                                                                                         |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2027-01-10                         | Test how the [first changed practice](time-passage.md#first-disagreements-on-both-held-out-seeds) propagates to autumn. Retain the held-out failures. Use a fresh seed for any new adoption decision. Recheck the cost of ordinary years in a maintained recipient before recommending a long-run port. |
-| 2027-01-17                         | Recheck dated device-only and host-only receipts with the games ledger. A physical device, an eligible participant or an actual delivery must be available for those claims. No fabricated acknowledgement.                                                                                             |
-| First outside cohort or 2027-03-01 | Adam's previously reserved decision on prediction availability and opening labels. No automatic date-based release of labels.                                                                                                                                                                           |
+| Checkpoint                         | Evidence needed                                                                                                                                                                                                                                                                                                |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2027-01-10                         | [Samira through dusk](../research/watch-2026-12-29/watch-samira.md) completed on December 29. Reopen the [Idris cases](time-passage.md#first-disagreements-on-both-held-out-seeds) only with the original sources. Time ordinary years in a maintained host and use a fresh seed before any adoption decision. |
+| 2027-01-17                         | Recheck dated device-only and host-only receipts with the games ledger. A physical device, an eligible participant or an actual delivery must be available for those claims. No fabricated acknowledgement.                                                                                                    |
+| First outside cohort or 2027-03-01 | Adam's previously reserved decision on prediction availability and opening labels. No automatic date-based release of labels.                                                                                                                                                                                  |
 
 The tables below preserve their original dates, terminology and earlier acceptance criteria.
 The review above supersedes expired assignments. The original dates do not place a new

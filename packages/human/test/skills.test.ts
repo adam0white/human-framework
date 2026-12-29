@@ -140,6 +140,104 @@ test('watching retains its ceiling and adds no direct practice; interrupted prac
   expect(state.craft).toEqual({ level: 0.2, practicedMs: 3600000, lastPracticed: 0 });
 });
 
+test('after a long break, review cannot leave a learner worse off than skipping it', () => {
+  const day = 86400000;
+  const age = 180 * day;
+  const context = { ...ctx(), at: age };
+  const levelAt = (skills: Parameters<typeof skillsOwner.learn>[0], dayAfter: number, id: string) =>
+    skillLevel(
+      {
+        skills,
+        effective: context.effective,
+        now: age + dayAfter * day,
+        skillRetention: { consolidationHours: 300 },
+      },
+      id,
+    );
+  const prior = {
+    craft: { level: 0.6, practicedMs: 0, lastPracticed: 0 },
+    related: { level: 0.8, practicedMs: 0, lastPracticed: 0 },
+  };
+  const durationMs = 15 * 60_000;
+  const lesson = skillsOwner.learn(
+    prior,
+    {
+      kind: 'recorded-practice',
+      data: { skill: 'craft', durationMs, difficulty: 0.6, quality: 0.5 },
+    },
+    context,
+  );
+  const demonstration = skillsOwner.learn(
+    prior,
+    {
+      kind: 'witness',
+      data: {
+        person: 'person',
+        evidenceId: 'watch',
+        teacher: 'teacher',
+        skill: 'craft',
+        durationMs,
+        modelLevel: 1,
+        domain: 'motor',
+      },
+    },
+    context,
+  );
+  // Half of the forgettable part remains after 180 days, before the review.
+  expect(levelAt(prior, 0, 'craft')).toBeCloseTo(0.49, 12);
+  expect(levelAt(prior, 0, 'related')).toBeCloseTo(0.65, 12);
+  for (const [learned, id, floor] of [
+    [lesson.state, 'craft', 0.38],
+    [lesson.state, 'related', 0.5],
+    [demonstration.state, 'craft', 0.38],
+  ] as const) {
+    expect(levelAt(learned, 0, id)).toBeGreaterThan(levelAt(prior, 0, id));
+    for (const days of [1, 7, 180, 1800, 18000]) {
+      expect(levelAt(learned, days, id), `${id} after ${days} days`).toBeGreaterThanOrEqual(
+        levelAt(prior, days, id),
+      );
+    }
+    expect(levelAt(learned, 18000, id)).toBeCloseTo(floor, 12);
+  }
+});
+
+test('a new best replaces the old peak and a zero-length interruption leaves no anchor', () => {
+  const prior = { craft: { level: 0.2, peakLevel: 0.21, practicedMs: 3600000, lastPracticed: 0 } };
+  const later = { ...ctx(), at: 30 * 86400000 };
+  const act = activity(
+    offer('work', {
+      demands: {
+        effort: 0,
+        focus: 0,
+        mode: 'awake',
+        requires: {},
+        skill: { id: 'craft', difficulty: 0.3, domain: 'motor' },
+      },
+    }),
+  );
+  const stopped = skillsOwner.learn(
+    prior,
+    {
+      kind: 'practice',
+      activity: act,
+      outcome: outcome(act, { status: 'interrupted', end: act.startedAt }),
+    },
+    later,
+  );
+  expect(stopped.changes).toEqual([]);
+  expect(stopped.state).toStrictEqual(prior);
+  const learned = skillsOwner.learn(
+    prior,
+    {
+      kind: 'recorded-practice',
+      data: { skill: 'craft', durationMs: 3 * 3600000, difficulty: 0.3, quality: 1 },
+    },
+    later,
+  );
+  expect(learned.state.craft?.level).toBeGreaterThan(0.21);
+  expect(learned.state.craft).not.toHaveProperty('peakLevel');
+});
+
 test('current competence drives the original chance law without changing state or RNG', () => {
   const p = person();
   p.actor.skills.craft = { level: 0.8, practicedMs: 0, lastPracticed: 0 };

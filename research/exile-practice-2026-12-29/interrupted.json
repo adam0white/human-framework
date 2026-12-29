@@ -1,0 +1,272 @@
+{
+  "runtime": "v26.12.0",
+  "game": {
+    "files": 117,
+    "sha256": "387e4c8559c636691d25d5fef081851362b3fb9e3f8cd84af013c621535e987f"
+  },
+  "frames": {
+    "success": [
+      {
+        "tick": 124,
+        "wood": 4,
+        "xp": 11,
+        "fitted": 0,
+        "queued": 36,
+        "pending": [
+          "bench"
+        ],
+        "people": {
+          "p1": {
+            "at": 28800000,
+            "elapsed": {},
+            "displayed": {}
+          }
+        }
+      },
+      {
+        "tick": 125,
+        "wood": 1,
+        "xp": 19,
+        "fitted": 3,
+        "queued": 36,
+        "pending": [
+          "bench"
+        ],
+        "people": {
+          "p1": {
+            "at": 30600000,
+            "elapsed": {
+              "works": 806399
+            },
+            "displayed": {
+              "works": {
+                "minutes": 13,
+                "ability": 185
+              }
+            }
+          }
+        }
+      },
+      {
+        "tick": 181,
+        "wood": 1,
+        "xp": 19,
+        "fitted": 3,
+        "queued": 0,
+        "pending": [
+          "bench"
+        ],
+        "people": {
+          "p1": {
+            "at": 30600000,
+            "elapsed": {
+              "works": 806399
+            },
+            "displayed": {
+              "works": {
+                "minutes": 13,
+                "ability": 185
+              }
+            }
+          }
+        }
+      },
+      {
+        "tick": 250,
+        "wood": 1,
+        "xp": 19,
+        "fitted": 3,
+        "queued": 0,
+        "pending": [],
+        "people": {
+          "p1": {
+            "at": 32400000,
+            "elapsed": {
+              "bench": 518398,
+              "works": 806399
+            },
+            "displayed": {
+              "bench": {
+                "minutes": 9,
+                "ability": 183
+              },
+              "works": {
+                "minutes": 13,
+                "ability": 185
+              }
+            }
+          }
+        }
+      }
+    ],
+    "retry": [
+      {
+        "tick": 124,
+        "wood": 4,
+        "xp": 11,
+        "fitted": 0,
+        "queued": 36,
+        "pending": [
+          "bench"
+        ],
+        "people": {
+          "p1": {
+            "at": 28800000,
+            "elapsed": {},
+            "displayed": {}
+          }
+        }
+      },
+      {
+        "tick": 125,
+        "wood": 4,
+        "xp": 11,
+        "fitted": 0,
+        "queued": 35,
+        "pending": [
+          "bench"
+        ],
+        "people": {
+          "p1": {
+            "at": 30600000,
+            "elapsed": {
+              "bench": 14399
+            },
+            "displayed": {
+              "bench": {
+                "minutes": 1,
+                "ability": 180
+              }
+            }
+          }
+        }
+      },
+      {
+        "tick": 181,
+        "wood": 1,
+        "xp": 19,
+        "fitted": 3,
+        "queued": 35,
+        "pending": [
+          "bench",
+          "works"
+        ],
+        "people": {
+          "p1": {
+            "at": 30600000,
+            "elapsed": {
+              "bench": 14399
+            },
+            "displayed": {
+              "bench": {
+                "minutes": 1,
+                "ability": 180
+              }
+            }
+          }
+        }
+      },
+      {
+        "tick": 250,
+        "wood": 1,
+        "xp": 19,
+        "fitted": 3,
+        "queued": 0,
+        "pending": [],
+        "people": {
+          "p1": {
+            "at": 32400000,
+            "elapsed": {
+              "bench": 518397,
+              "works": 806398
+            },
+            "displayed": {
+              "bench": {
+                "minutes": 9,
+                "ability": 183
+              },
+              "works": {
+                "minutes": 13,
+                "ability": 185
+              }
+            }
+          }
+        }
+      }
+    ]
+  },
+  "engines": [
+    {
+      "version": "5.1.3",
+      "build": "bad8c4a2d849898de111f2649608a6816b1cbc5e86bc34eca321b41a178ddcb5",
+      "saveSha256": "9da98f60aaf694a534a91d9044006f0666bfaa8615a81c0a3ebe1490dd5fbc5c",
+      "sameFirstEvidenceId": true,
+      "bakeAndBuildAt": 29793600,
+      "success": {
+        "receipts": [],
+        "finalSha256": "278d14834c75834419b58ca64aff3c407a48b80aa70e6be0a6d03e25661982b0"
+      },
+      "retry": {
+        "receipts": [],
+        "finalSha256": "43565bd74556bcb41c30564fecc45c5207bc8b498a7ad5a003b26e9939da41bb"
+      }
+    },
+    {
+      "version": "5.2.0",
+      "build": "de01e48707afd9f350d12e2bd3e599bdc479a7b272c5d74a24bd55fce629833b",
+      "saveSha256": "97285cb344be3f9c6c2a0208e9ce06e80afc5fd74eade12206b29c6c5943c234",
+      "sameFirstEvidenceId": true,
+      "bakeAndBuildAt": 29793600,
+      "success": {
+        "receipts": [
+          {
+            "person": "p1",
+            "skill": "works",
+            "at": 29606399,
+            "before": 0.179998131105727,
+            "after": 0.18460640918051807,
+            "practicedMsDelta": 806399
+          },
+          {
+            "person": "p1",
+            "skill": "bench",
+            "at": 31118399,
+            "before": 0.1799946271056584,
+            "after": 0.182965205192422,
+            "practicedMsDelta": 518398
+          }
+        ],
+        "finalSha256": "e86b2d2cfc869a4e2e3b5ebd415b3c30cea2f1f3e035e0062806ae9534ec21f6"
+      },
+      "retry": {
+        "receipts": [
+          {
+            "person": "p1",
+            "skill": "bench",
+            "at": 28814399,
+            "before": 0.17999996662857518,
+            "after": 0.18008293269229603,
+            "practicedMsDelta": 14399
+          },
+          {
+            "person": "p1",
+            "skill": "works",
+            "at": 31406399,
+            "before": 0.1799939597038458,
+            "after": 0.18460108200586622,
+            "practicedMsDelta": 806398
+          },
+          {
+            "person": "p1",
+            "skill": "bench",
+            "at": 31910399,
+            "before": 0.1800757533489566,
+            "after": 0.18296392017597107,
+            "practicedMsDelta": 503998
+          }
+        ],
+        "finalSha256": "ef06631c802c80bf6d11b596bd6233b0e8db756185ef71c644766f4a6f034cc0"
+      }
+    }
+  ]
+}
