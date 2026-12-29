@@ -2,8 +2,7 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
-import {join,resolve} from 'node:path';
-import {pathToFileURL} from 'node:url';
+import {join} from 'node:path';
 
 const here=import.meta.dirname;
 const hash=b=>createHash('sha256').update(b).digest('hex');
@@ -132,7 +131,7 @@ export function report(rows) {
   }
 }
 
-if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.url){
+if(import.meta.main){
   const [dir,part,...extra]=process.argv.slice(2);
   assert(!extra.length&&(!part||part==='first'),'node results.mjs [RUN-DIR [first]]');
   const source=join(here,'data');
