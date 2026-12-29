@@ -22,7 +22,7 @@ Open **Compare the routes** to see why.
 
 ## Quick start
 
-This example runs on [HF 5.1.3](https://github.com/adam0white/human-framework/releases/tag/v5.1.3) with Node 24 or later.
+This example runs on HF 5.2.0 with Node 24 or later.
 TypeScript projects need TypeScript 7 or later. HF has no runtime dependencies.
 
 ```sh
@@ -80,6 +80,11 @@ rain and checks the restored result.
 
 [Host guide](docs/host-kit.md) · [Short sessions](docs/host-starter.md) · [All examples](packages/human/examples) · [Save and version policy](packages/human/README.md#versions)
 
+In [Fifteen minutes at the ferry](packages/human/examples/README.md#fifteen-minutes-at-the-ferry),
+Rowan can watch Senna cut a wooden hinge, take a turn or ask for help. Watching changes
+what Rowan knows. Only cutting adds practice time. [Read the result](packages/human/README.md#what-changed-in-this-lesson)
+before the next turn, then check how much Rowan remembers at noon.
+
 ## Games built on HF
 
 [**Exile**](https://pocketpicnic.party/exile/) is a third-person RPG for one to six players.
@@ -97,6 +102,14 @@ Keep it and only Lev finishes. Sell one back and Dena makes three lengths of rop
 [Trace both mornings](https://github.com/adam0white/games/blob/main/experiments/exile/hf/ENSEMBLE.md)
 or [read how Exile runs its residents](https://github.com/adam0white/games/blob/main/experiments/exile/hf/KERNEL.md).
 Unity, [Three.js](https://pocketpicnic.party/exile/?renderer=three) and the map share one simulation.
+
+In a new household or party, you choose what your traveller does. HF 5.1.3 tracks
+fatigue, rest and practice. A job can succeed even if HF credits no practice.
+[Open Rowan’s practice record](https://github.com/adam0white/games/blob/main/experiments/exile/README.md#what-changes-with-practice).
+After 38 in-game minutes on foot and 36 in the saddle, Rowan walks 2% faster and
+rides 3% faster. Both count toward the 90 minutes for Horse whisperer.
+Each minute can go to one activity. Sleeping right after a purchase can cost you the trade practice.
+[Follow the time from action to receipt](https://github.com/adam0white/games/blob/main/experiments/exile/hf/KERNEL.md#traveller-practice).
 
 <details>
 <summary>More games with HF characters</summary>
@@ -138,6 +151,11 @@ Characters understand norms with varying conviction. A host can supply its own c
 `DEFAULT_NORMS`, informed by Islamic teaching. HF never issues religious rulings or computes divine acceptance.
 The research notes distinguish [sources](research/norm-sources.md), [interpretations](research/decisions.md)
 and [modelling choices](research/reconciliation.md).
+
+In Exile, Safiye treats Eid prayer as recommended. Tam plans to teach the chapel
+bell ringers. HF weighs each [appointment](https://github.com/adam0white/games/blob/main/experiments/exile/hf/KERNEL.md#appointments-and-memory)
+against other needs. Afterwards, a friend can hear one of two written accounts
+depending on attendance. Missing Eid can disappoint Safiye without creating a religious debt.
 
 ## Run it locally
 

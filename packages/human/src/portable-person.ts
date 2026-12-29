@@ -163,7 +163,9 @@ export function validatePortablePerson(input: unknown): PortablePerson {
       if (aptitude !== undefined) number(aptitude, 0.25, 4);
       if (
         learned &&
-        (learned.lastPracticed > retained.at || !Number.isSafeInteger(retained.at - learned.lastPracticed))
+        ((learned.peakLevel !== undefined && learned.peakLevel < learned.level) ||
+          learned.lastPracticed > retained.at ||
+          !Number.isSafeInteger(retained.at - learned.lastPracticed))
       )
         fail();
     }

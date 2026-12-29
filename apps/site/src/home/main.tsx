@@ -58,8 +58,8 @@ function Home() {
               <span className="valley-meta">Alder Valley · 1–6 players</span>
             </div>
             <p>
-              At Lambing Hill, Oda needs breakfast, Lev needs grain and Dena needs straw. One extra bundle of
-              barley in your pack changes who can work.
+              Four sacks of barley or five? Dena needs straw for rope. In a new household, ride your horse to
+              Lambing Hill and back. Open <strong>Skills → Practice</strong> to see your speed gain.
             </p>
             <div className="ctas">
               <a className="cta" href={EXILE}>
@@ -115,8 +115,8 @@ function Home() {
           <p>
             <a href={`${REPO}/blob/main/docs/api.md`}>Read the API</a> ·{' '}
             <a href={`${REPO}/blob/main/packages/human/examples/minimal.ts`}>full example</a> ·{' '}
-            <a href="https://github.com/adam0white/games/blob/main/experiments/exile/hf/KERNEL.md">
-              Exile’s resident simulation
+            <a href="https://github.com/adam0white/games/blob/main/experiments/exile/hf/KERNEL.md#traveller-practice">
+              How HF models residents and players
             </a>{' '}
             · <a href="https://www.npmjs.com/package/@adam0white/human-framework">npm</a>
           </p>

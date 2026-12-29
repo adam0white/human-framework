@@ -82,6 +82,7 @@ export type {
   InspectQuery,
   InspectSelection,
   Json,
+  LearningReceipt,
   Lexicon,
   LifecycleReceipt,
   MethodEvidence,

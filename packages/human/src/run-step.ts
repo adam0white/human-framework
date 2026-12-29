@@ -498,6 +498,7 @@ export function stepWithParticipantIds(
       at: state.at,
       reachedUntil: state.at === batch.until,
       events: stage.events,
+      ...(frame.learning ? { learning: frame.learning } : {}),
       boundary,
       nextAt,
     });

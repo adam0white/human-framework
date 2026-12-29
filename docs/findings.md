@@ -4,6 +4,55 @@ Short records of results that cut against expectations. Keep them; do not tune t
 
 Each entry describes its dated source or artifact. Historical defects do not describe the current SDK. Horizon 3 results and limits remain in the linked experiments.
 
+## A faster opening can cost more over the day (2026-12-29)
+
+[Exile’s paired runs](../research/exile-forecast-2026-12-29/) kept the HF
+5.1.3 host and inputs fixed. We tried sharing a calculation when four
+physical forecasts needed the same instant. With six seats the opening
+used 18 ms less main-thread CPU, but the next game day used 86 ms more.
+The extra cost survived reversing the process order and removing any
+one seed. The solo result changed direction with order. Keep the existing
+calculation. We measured three fixed worlds on one machine. The timings
+cannot establish a general difference for other games.
+
+## A short lesson after a long break (2026-12-29)
+
+A woodturner worked for 15 minutes after 180 days away. In 5.1.3 her skill
+improved immediately but fell below the control after one day of rest. The
+[paired comparison](../research/skill-retention-2026-12-29/) also found the
+reversal when a joinery lesson helped with turning. Recalculating the floor
+from the lower, current level discarded part of the earlier training.
+
+HF 5.2.0 retains the peak when setting the floor. The worker earns only the
+benefit of the new lesson. After seven days of rest both lessons still helped.
+The [portability test](../packages/human/test/portable-retained.test.ts)
+checks that a new setting and skill name preserve the earlier peak.
+
+## What reset the woodworking clock (2026-12-29)
+
+A potter last worked with wood 180 days ago. After a day that included one hour of
+clay practice, the date of the woodworking lesson moved to that evening. This happened
+only when the author defined a transfer from clay to wood with a fraction of zero.
+Writing the current retained level back as a new lesson changed the subsequent decay.
+The next day the skill read 0.728302 instead of 0.728696.
+
+The [paired test](../packages/human/test/run-passage.test.ts) requires exact equality
+with a person who has no such transfer. In 5.2.0 a transfer must add competence before
+it can change the related skill or produce a learning receipt. The
+[lesson controls](../packages/human/test/learning-receipts.test.ts) check that a
+positive transfer gains no minutes of hands-on practice.
+
+## Ten days earlier, a small loss by dusk (2026-12-29)
+
+The [Watch follow-up](../research/watch-2026-12-29/watch-samira.md) changed one
+score input for one choice. Samira took fifteen hours of sling practice on day 95
+and rested on day 105. The unedited trial made the opposite choices. The day 95
+lead reversed by day 105. Both runs ended with the same 345 hours of practice
+since thaw. At dusk the edited reading was lower by 0.000143. The [daily records](../research/watch-2026-12-29/README.md)
+can establish timing and differences. They cannot isolate a learning mechanism.
+This reconstruction did not recover the original Idris cases. Keep ordinary
+time in Watch.
+
 ## What a witness could establish (2026-12-27)
 
 An accepted start could carry a report of arrival through validation without ever delivering it.

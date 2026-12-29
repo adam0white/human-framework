@@ -346,7 +346,25 @@ export type ActionResolution = {
   outcome?: ObservedOutcome;
   observations: readonly { person: PersonId; percepts: readonly PerceptData[] }[];
 };
+/** Retained competence either side of a single learning opportunity at the same instant. */
+export type SkillChange = {
+  skill: Id;
+  before: Unit;
+  after: Unit;
+  practicedMsDelta: DurationMs;
+};
+/** Private to the host. A named teacher identifies the source, not how much
+ * of the change is attributable to instruction. Only practice adds time. */
+export type LearningReceipt = SkillChange & { person: PersonId; at: Time } & (
+    | { kind: 'practice'; evidenceId: Id; status: ObservedOutcome['status']; guided: boolean; teacher?: EntityId }
+    | { kind: 'witness'; evidenceId: Id; teacher: Id }
+    | { kind: 'transfer'; fromSkill: Id }
+    | { kind: 'recorded-practice' }
+  );
 export type StepResult = {
+  /** Changes in execution order for this accepted step. Omitted when empty.
+   * Never written to event history. Read skills again for later retention. */
+  learning?: readonly LearningReceipt[];
   at: Time;
   reachedUntil: boolean;
   events: readonly RunEvent[];
@@ -1494,6 +1512,7 @@ export interface PlanningState {
 export interface PracticeConditions {
   quality?: Unit;
 
+  /** Report instruction from another person. Omit for solo practice. */
   instruction?: { level: Unit; engagement?: Unit; teacherId?: EntityId };
 }
 
@@ -1741,8 +1760,10 @@ export interface RngState {
 
 // Source 72f5bdce9bffe05b86953fd954382dc0bea1061c:packages/human/src/types.ts:408; narrowed for 4.0.
 export interface Skill {
+  /** Competence at the last learning event. */
   level: Unit;
-
+  /** Earlier best, if higher than level. Only the retention floor uses this value. */
+  peakLevel?: Unit;
   practicedMs: DurationMs;
   lastPracticed: Time;
 }
@@ -2214,7 +2235,7 @@ export type InitialBody = {
   downed?: { since: Time; reason: string; until?: Time };
 };
 export type InitialNeeds = NeedReservoirs;
-export type InitialSkill = { id: Id; level: Unit; practicedMs: DurationMs; lastPracticed: Time };
+export type InitialSkill = Skill & { id: Id };
 export type InitialBelief = Belief;
 export type InitialSourceTrust = { sourceId: Id; trust: Unit };
 export type InitialRelationship = Relationship;
@@ -4767,7 +4788,7 @@ export interface SkillsOwner {
       | { kind: 'witness'; data: Payloads['skill.witnessed'] }
     >,
     context: DeepReadonly<LearningContext>,
-  ): OwnerOutput<Record<Id, Skill>>;
+  ): OwnerOutput<Record<Id, Skill>> & { changes: readonly (SkillChange & { fromSkill?: Id })[] };
 }
 export interface HabitsOwner {
   learn(

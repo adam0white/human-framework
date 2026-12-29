@@ -1,0 +1,22 @@
+[
+  {
+    "version": "5.1.3",
+    "seats": 1,
+    "finalSnapshotSha256": "b03aeac0947019197609e7801cde3987f74517f3e075aa795457389202f43ec0"
+  },
+  {
+    "version": "5.1.3",
+    "seats": 6,
+    "finalSnapshotSha256": "a52b0088e32449369233e369556fcab5d152e950b281ca349f852c8690d41846"
+  },
+  {
+    "version": "5.2.0",
+    "seats": 1,
+    "finalSnapshotSha256": "1edbe5eb960455cd3cf6832492dbd36c9ed581559d73cce1af1155146b802749"
+  },
+  {
+    "version": "5.2.0",
+    "seats": 6,
+    "finalSnapshotSha256": "380f49da2b2b3cdbaba00d6e97986df9e12da7a43d67dc73e11260f7d2c3bec8"
+  }
+]

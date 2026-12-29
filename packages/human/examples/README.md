@@ -12,11 +12,48 @@ From the repository root you can then run the Node examples with Node 26. For ex
 - `plain-world-control.ts` checks that host-written prose is kept and that repeated person-perspective reads change neither the archive hash nor the random state.
 - `host-projections.ts` checks a community reading, a portable person, an authored calendar window and a repair plan informed by a trade credential.
 - `host-loop.ts` runs two workshop shifts with the short-session host, interrupts both, restores play and continues a detached branch through bare `step`.
+- [joinery.ts](joinery.ts) compares watching, working alone and getting help during the same fifteen minutes. It checks the learner’s skill against the host’s receipt and reads it again at noon.
 - `traditions.ts` follows an adult through paid observation, a demonstration and the next boat repair. The shipwright and the observer each have competing work.
 - `verify-copy-worker.ts` resumes a trusted whole copy, checks the original checkpoint on a Node worker thread, refuses a damaged copy and cancels another check.
 - `verify-copy-browser.ts` sends a copy to a dedicated module worker. A browser host supplies a factory for its own bundler.
 
 The 3.x examples were removed in 4.0. The 4.0 entry in [the changelog](../../../CHANGELOG.md) lists them.
+
+## Fifteen minutes at the ferry
+
+Rowan and Senna have walked to the mill. While they wait for the ferry, Senna cuts
+a wooden hinge. Rowan can watch, try it alone, or ask Senna to guide the cut.
+
+In your own ESM project with `@adam0white/human-framework` 5.2 installed, copy
+[joinery.ts](joinery.ts) and [minimal.ts](minimal.ts) into the same directory.
+Run `node joinery.ts` there with Node 24 or later. For a separate type check,
+install TypeScript 7 and `@types/node`, then run
+`tsc --ignoreConfig --noEmit --allowImportingTsExtensions --module NodeNext --types node joinery.ts`.
+
+From this repository’s root, run
+
+```sh
+node packages/human/examples/joinery.ts
+```
+
+| Rowan’s choice            | Minutes spent cutting | Competence at 07:15 | Competence at noon |
+| ------------------------- | --------------------: | ------------------: | -----------------: |
+| Watch Senna               |                     0 |            0.180492 |           0.180453 |
+| Cut alone                 |                    15 |            0.184145 |           0.184104 |
+| Cut with Senna’s guidance |                    15 |            0.188271 |           0.188229 |
+
+These are three runs from one fictional morning. Rowan starts at 0.18.
+Watching can teach a skill without adding any practice time. In the two
+hands-on runs only the instruction on Rowan’s completed action changes.
+The difference at 07:15 measures the effect of guidance in this case.
+By noon each skill reading has fallen a little. The time spent cutting stays
+on the record.
+
+The host checks both adults’ actual work before reporting the lesson.
+Use `step`’s `learning` field to read each change as it happens. A single
+step can include two people practising the same skill. Read the player’s own
+skill later with `inspect` from that person’s perspective. Keep the host’s
+receipts private.
 
 ## Checking a save while play continues
 

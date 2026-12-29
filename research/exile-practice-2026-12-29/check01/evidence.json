@@ -1,0 +1,243 @@
+{
+  "runtime": "v26.12.0",
+  "game": {
+    "files": 117,
+    "sha256": "387e4c8559c636691d25d5fef081851362b3fb9e3f8cd84af013c621535e987f"
+  },
+  "engines": [
+    {
+      "package": "@adam0white/human-framework@5.1.3",
+      "build": "bad8c4a2d849898de111f2649608a6816b1cbc5e86bc34eca321b41a178ddcb5",
+      "schema": "76b1f1029ef2c426292a6df4bea35046971e320a0a5fd265513771e63fac6546",
+      "files": {
+        "files": 1,
+        "sha256": "0bca4906fce4eb66741660d9a038a4cdc2a31e31fa711958f964363fdb30fad4"
+      },
+      "receipts": [
+        0,
+        0
+      ]
+    },
+    {
+      "package": "@adam0white/human-framework@5.2.0",
+      "build": "de01e48707afd9f350d12e2bd3e599bdc479a7b272c5d74a24bd55fce629833b",
+      "schema": "05983d372b3c790f2501c8e8bda6659dde0af20f658e3aa6171eb5c17ab15661",
+      "files": {
+        "files": 117,
+        "sha256": "1b4fa77e355acafed2393ed21053431de29f7503765c3258f6004c4d6bc2f851"
+      },
+      "receipts": [
+        3,
+        5
+      ]
+    }
+  ],
+  "seed": 1,
+  "difficulty": "hearth",
+  "runTicks": 375,
+  "resumeTick": 169,
+  "totalExecutedTicks": 2324,
+  "scenarios": [
+    {
+      "seats": 1,
+      "acceptedWork": 3,
+      "receipts": [
+        {
+          "person": "p1",
+          "skill": "bench",
+          "at": 30081599,
+          "before": 0.179997029823118,
+          "after": 0.18728506228642228,
+          "practicedMsDelta": 1281599
+        },
+        {
+          "person": "p1",
+          "skill": "trade",
+          "at": 30599999,
+          "before": 0.17999582845050954,
+          "after": 0.18286033211507935,
+          "practicedMsDelta": 518398
+        },
+        {
+          "person": "p1",
+          "skill": "bench",
+          "at": 31910399,
+          "before": 0.18728059178777565,
+          "after": 0.19465199083263052,
+          "practicedMsDelta": 1310398
+        }
+      ],
+      "rejected": [
+        "missing receipt",
+        "duplicate settlement",
+        "wrong seat",
+        "one extra ms",
+        "wrong evidence",
+        "missing whole step",
+        "cumulative ms presented as a new delta"
+      ],
+      "retainedMs": {
+        "0": {
+          "p1": {}
+        },
+        "125": {
+          "p1": {
+            "bench": 1281599,
+            "trade": 518398
+          }
+        },
+        "169": {
+          "p1": {
+            "bench": 1281599,
+            "trade": 518398
+          }
+        },
+        "250": {
+          "p1": {
+            "bench": 2591997,
+            "trade": 518398
+          }
+        },
+        "375": {
+          "p1": {
+            "bench": 2591997,
+            "trade": 518398
+          }
+        }
+      },
+      "artisanOpen": [
+        250,
+        375
+      ]
+    },
+    {
+      "seats": 6,
+      "acceptedWork": 5,
+      "receipts": [
+        {
+          "person": "p3",
+          "skill": "trail",
+          "at": 29447999,
+          "before": 0.17999849820511324,
+          "after": 0.18370770716745477,
+          "practicedMsDelta": 647999
+        },
+        {
+          "person": "p2",
+          "skill": "care",
+          "at": 29735999,
+          "before": 0.17999783075361134,
+          "after": 0.1848452792693831,
+          "practicedMsDelta": 935999
+        },
+        {
+          "person": "p1",
+          "skill": "bench",
+          "at": 30081599,
+          "before": 0.179997029823118,
+          "after": 0.18728506228642228,
+          "practicedMsDelta": 1281599
+        },
+        {
+          "person": "p1",
+          "skill": "trade",
+          "at": 30599999,
+          "before": 0.17999582845050954,
+          "after": 0.18286033211507935,
+          "practicedMsDelta": 518398
+        },
+        {
+          "person": "p1",
+          "skill": "bench",
+          "at": 31910399,
+          "before": 0.18728059178777565,
+          "after": 0.19465199083263052,
+          "practicedMsDelta": 1310398
+        }
+      ],
+      "rejected": [
+        "missing receipt",
+        "duplicate settlement",
+        "wrong seat",
+        "one extra ms",
+        "wrong evidence",
+        "missing whole step",
+        "cumulative ms presented as a new delta"
+      ],
+      "retainedMs": {
+        "0": {
+          "p1": {},
+          "p2": {},
+          "p3": {},
+          "p4": {},
+          "p5": {},
+          "p6": {}
+        },
+        "125": {
+          "p1": {
+            "bench": 1281599,
+            "trade": 518398
+          },
+          "p2": {
+            "care": 935999
+          },
+          "p3": {
+            "trail": 647999
+          },
+          "p4": {},
+          "p5": {},
+          "p6": {}
+        },
+        "169": {
+          "p1": {
+            "bench": 1281599,
+            "trade": 518398
+          },
+          "p2": {
+            "care": 935999
+          },
+          "p3": {
+            "trail": 647999
+          },
+          "p4": {},
+          "p5": {},
+          "p6": {}
+        },
+        "250": {
+          "p1": {
+            "bench": 2591997,
+            "trade": 518398
+          },
+          "p2": {
+            "care": 935999
+          },
+          "p3": {
+            "trail": 647999
+          },
+          "p4": {},
+          "p5": {},
+          "p6": {}
+        },
+        "375": {
+          "p1": {
+            "bench": 2591997,
+            "trade": 518398
+          },
+          "p2": {
+            "care": 935999
+          },
+          "p3": {
+            "trail": 647999
+          },
+          "p4": {},
+          "p5": {},
+          "p6": {}
+        }
+      },
+      "artisanOpen": [
+        250,
+        375
+      ]
+    }
+  ]
+}

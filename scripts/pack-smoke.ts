@@ -1,6 +1,14 @@
 /** Pack the built HF package and run its minimal host example outside workspace resolution. */
 import { execFileSync, spawnSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { packedFilename } from './npm-pack.ts';
@@ -26,11 +34,18 @@ try {
   const installed = join(consumer, 'node_modules/@adam0white/human-framework');
   const pkg = JSON.parse(readFileSync(join(installed, 'package.json'), 'utf8')) as { name: string };
   if (pkg.name !== '@adam0white/human-framework') throw new Error('pack-smoke: wrong installed package');
+  // npm readers need a packaged file or a full repository URL for each example.
+  const readme = readFileSync(join(installed, 'README.md'), 'utf8');
+  for (const [, file] of readme.matchAll(/\]\((?:\.\/)?(examples\/[^#)\s]+)(?:#[^)]+)?\)/g)) {
+    if (file && !existsSync(join(installed, file)))
+      throw new Error(`pack-smoke: missing README target ${file}`);
+  }
   const examples = [
     'minimal.ts',
     'host-projections.ts',
     'host-loop.ts',
     'traditions.ts',
+    'joinery.ts',
     'verify-copy-worker.ts',
     'verify-copy-browser.ts',
   ];

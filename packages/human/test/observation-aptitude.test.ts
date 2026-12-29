@@ -1,6 +1,6 @@
 /** Aptitude is ordinary person state for practice and received demonstrations. */
 import { expect, test } from 'vitest';
-import { createPerson, createRun, exportRun, inspect, step } from '../src/index.ts';
+import { createPerson, createRun, exportRun, inspect, restoreRun, step } from '../src/index.ts';
 import type { Input } from '../src/run-schema.ts';
 import { actor, authoredPerson, exampleOffers, exampleSpec, MINUTE, need, START, setup } from './support.ts';
 
@@ -131,6 +131,21 @@ test('a demonstration must teach a forecastable skill in its declared domain', (
     error: { path: '$.inputs[0].payload.percepts[0].demonstrates.domain' },
   });
   expect(exportRun(run)).toEqual(before);
+  for (const teacher of [person, 'self', 'visitor']) {
+    const copy = need(restoreRun(before));
+    const direct = structuredClone(seen);
+    const percept = direct.payload.percepts[0];
+    if (!percept?.demonstrates) throw new Error('missing demonstration');
+    percept.actorId = teacher;
+    percept.demonstrates.domain = 'motor';
+    const result = need(step(copy, { until: START, inputs: [direct] }));
+    expect(result.events.some((e) => e.data.kind === 'observation-attended')).toBe(true);
+    if (teacher === 'visitor') expect(result.learning).toMatchObject([{ kind: 'witness', teacher }]);
+    else {
+      expect(result.learning).toBeUndefined();
+      expect(actor(copy, person).skills.craft).toBeUndefined();
+    }
+  }
   demo.payload.domain = 'motor';
   need(learn());
   expect(need(forecast()).skill?.competence).toBeGreaterThan(0);

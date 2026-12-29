@@ -120,6 +120,9 @@ p {
 .valley p {
   margin: 0;
 }
+.valley p {
+  text-wrap: pretty;
+}
 .lede {
   font-size: 1.08rem;
 }
@@ -445,6 +448,11 @@ summary {
 .valley-meta {
   font-size: 0.9rem;
   color: var(--ink-soft);
+}
+@media (min-width: 18em) {
+  .valley strong {
+    white-space: nowrap;
+  }
 }
 .valley .ctas {
   font-size: 0.94rem;

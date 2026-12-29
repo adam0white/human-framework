@@ -9,6 +9,15 @@ import {
  * handler dispatch. Runtime semantic/owner validation is separate.
  */
 import type { DataShape } from './run-validation.ts';
+
+const learningFields = {
+  person: { optional: false, shape: { kind: 'scalar', name: 'PersonId' } },
+  at: { optional: false, shape: { kind: 'scalar', name: 'Time' } },
+  skill: { optional: false, shape: { kind: 'scalar', name: 'Id' } },
+  before: { optional: false, shape: { kind: 'scalar', name: 'Unit' } },
+  after: { optional: false, shape: { kind: 'scalar', name: 'Unit' } },
+  practicedMsDelta: { optional: false, shape: { kind: 'scalar', name: 'DurationMs' } },
+} as const;
 export const DATA_SHAPES: Readonly<Record<string, DataShape>> = {
   BodyForecastSpan: {
     kind: 'object',
@@ -2046,6 +2055,7 @@ export const DATA_SHAPES: Readonly<Record<string, DataShape>> = {
     fields: {
       id: { optional: false, shape: { kind: 'scalar', name: 'Id' } },
       level: { optional: false, shape: { kind: 'scalar', name: 'Unit' } },
+      peakLevel: { optional: true, shape: { kind: 'scalar', name: 'Unit' } },
       practicedMs: { optional: false, shape: { kind: 'scalar', name: 'DurationMs' } },
       lastPracticed: { optional: false, shape: { kind: 'scalar', name: 'Time' } },
     },
@@ -3269,6 +3279,7 @@ export const DATA_SHAPES: Readonly<Record<string, DataShape>> = {
     kind: 'object',
     fields: {
       level: { optional: false, shape: { kind: 'scalar', name: 'Unit' } },
+      peakLevel: { optional: true, shape: { kind: 'scalar', name: 'Unit' } },
       practicedMs: { optional: false, shape: { kind: 'scalar', name: 'DurationMs' } },
       lastPracticed: { optional: false, shape: { kind: 'scalar', name: 'Time' } },
     },
@@ -10943,9 +10954,63 @@ export const DATA_SHAPES: Readonly<Record<string, DataShape>> = {
       { kind: 'ref', name: 'CommunicationRequest' },
     ],
   },
+  LearningReceipt: {
+    kind: 'union',
+    options: [
+      {
+        kind: 'object',
+        fields: {
+          ...learningFields,
+          kind: { optional: false, shape: { kind: 'literal', value: 'practice' } },
+          evidenceId: { optional: false, shape: { kind: 'scalar', name: 'Id' } },
+          status: {
+            optional: false,
+            shape: {
+              kind: 'union',
+              options: [
+                { kind: 'literal', value: 'completed' },
+                { kind: 'literal', value: 'failed' },
+                { kind: 'literal', value: 'interrupted' },
+              ],
+            },
+          },
+          guided: { optional: false, shape: { kind: 'boolean' } },
+          teacher: { optional: true, shape: { kind: 'ref', name: 'EntityId' } },
+        },
+      },
+      {
+        kind: 'object',
+        fields: {
+          ...learningFields,
+          kind: { optional: false, shape: { kind: 'literal', value: 'witness' } },
+          evidenceId: { optional: false, shape: { kind: 'scalar', name: 'Id' } },
+          teacher: { optional: false, shape: { kind: 'scalar', name: 'Id' } },
+        },
+      },
+      {
+        kind: 'object',
+        fields: {
+          ...learningFields,
+          kind: { optional: false, shape: { kind: 'literal', value: 'transfer' } },
+          fromSkill: { optional: false, shape: { kind: 'scalar', name: 'Id' } },
+        },
+      },
+      {
+        kind: 'object',
+        fields: {
+          ...learningFields,
+          kind: { optional: false, shape: { kind: 'literal', value: 'recorded-practice' } },
+        },
+      },
+    ],
+  },
   StepResult: {
     kind: 'object',
     fields: {
+      learning: {
+        optional: true,
+        shape: { kind: 'array', element: { kind: 'ref', name: 'LearningReceipt' } },
+      },
       at: { optional: false, shape: { kind: 'scalar', name: 'Time' } },
       reachedUntil: { optional: false, shape: { kind: 'boolean' } },
       events: { optional: false, shape: { kind: 'array', element: { kind: 'ref', name: 'RunEvent' } } },

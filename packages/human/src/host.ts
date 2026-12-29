@@ -10,6 +10,7 @@ import type {
   DeepReadonly,
   HostRequest,
   Input,
+  LearningReceipt,
   PersonAuthoring,
   Result,
   Run,
@@ -38,6 +39,9 @@ export interface HostSession<World, Command> {
   readonly turns: number;
   readonly world: DeepReadonly<World>;
   play(until: Time, command: Command): DeepReadonly<readonly RunEvent[]>;
+  /** Private learning from the last committed turn, in step order. Empty at
+   * opening. Restore reconstructs it. A rejected play leaves it unchanged. */
+  lastLearning(): DeepReadonly<readonly LearningReceipt[]>;
   snapshot(): { run: Run; world: World };
   save(): string;
 }
@@ -84,6 +88,8 @@ export function openHost<W, C>(rules: HostRules<W, C>, seed: number): HostSessio
     steps = 0,
     entries = 0,
     busy = false;
+  const empty: readonly DeepReadonly<LearningReceipt>[] = Object.freeze([]);
+  let last = empty;
   const log: LoggedCommand<C>[] = [];
   const body = (value: unknown, commands: readonly LoggedCommand<C>[], runHash: string): Body<C> => ({
     format: 'hf-host',
@@ -116,6 +122,9 @@ export function openHost<W, C>(rules: HostRules<W, C>, seed: number): HostSessio
     get world() {
       return world;
     },
+    lastLearning() {
+      return last;
+    },
     snapshot() {
       return { run: forkRun(run), world: worldCopy<W>(world) };
     },
@@ -139,10 +148,15 @@ export function openHost<W, C>(rules: HostRules<W, C>, seed: number): HostSessio
         const draft = worldCopy<W>(world),
           fork = forkRun(run);
         const events: DeepReadonly<RunEvent>[] = [];
+        let learning: DeepReadonly<LearningReceipt>[] | undefined;
         let inputs = rules.begin(draft, entry.command, turn);
         for (let count = 1; count <= 256 && steps + count <= 16384; count++) {
           const reached = need(step(fork, { until, inputs }));
           for (const event of reached.events) events.push(event);
+          if (reached.learning) {
+            learning ??= [];
+            for (const item of reached.learning) learning.push(item);
+          }
           if (reached.boundary.type === 'until') {
             check(reached.reachedUntil && reached.at === until, 'Unfinished turn');
             const next = canonicalCopy(draft) as DeepReadonly<W>;
@@ -153,6 +167,7 @@ export function openHost<W, C>(rules: HostRules<W, C>, seed: number): HostSessio
             world = next;
             run = fork;
             at = until;
+            last = learning ? Object.freeze(learning) : empty;
             return Object.freeze(events);
           }
           const requests = Object.freeze(

@@ -72,6 +72,7 @@ import { constructionStream, personEntry } from './run-state.ts';
 import { applyWorldChange, consumeHostResolution } from './run-world.ts';
 
 export class Frame {
+  learning?: T.LearningReceipt[];
   readonly addedReferences = new Map<T.PersonId, T.Reference[]>();
   readonly appliedEffects = new Set<T.Id>();
   readonly evidenceIds = new Set<string>();
@@ -814,6 +815,31 @@ export class Frame {
         },
       },
     );
+    // The owner reports direct work first, then the transfers it applied.
+    // A refused transaction discards this frame, including its observations.
+    for (const change of out.changes) {
+      const { fromSkill, ...levels } = change;
+      const common = { person, at: context.at, ...levels };
+      this.learning ??= [];
+      const learning = this.learning;
+      if (fromSkill !== undefined) {
+        learning.push({ ...common, kind: 'transfer', fromSkill });
+      } else if (input.kind === 'witness') {
+        const { teacher, evidenceId } = input.data;
+        learning.push({ ...common, kind: 'witness', teacher, evidenceId });
+      } else if (input.kind === 'practice') {
+        const { actual, evidenceId, status } = input.outcome;
+        const instruction = actual.practice?.instruction;
+        learning.push({
+          ...common,
+          kind: 'practice',
+          evidenceId,
+          status,
+          guided: !!instruction,
+          ...(instruction?.teacherId === undefined ? {} : { teacher: instruction.teacherId }),
+        });
+      } else learning.push({ ...common, kind: 'recorded-practice' });
+    }
     this.output(person, 'skills', out, context);
   }
   methods(person: T.PersonId, input: T.DeepReadonly<T.MethodInput>, context: T.FrameContext): void {
@@ -3298,6 +3324,7 @@ export class Frame {
         percept.demonstrates &&
         percept.actorId !== undefined &&
         percept.actorId !== person &&
+        percept.actorId !== 'self' &&
         percept.demonstrates.durationMs > 0
       )
         this.skills(
