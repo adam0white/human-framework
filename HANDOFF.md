@@ -1,11 +1,12 @@
-# HF 5.3.1 release candidate · 2026-12-30
+# HF 5.3.1 published · 2026-12-30
 
 An Exile comparison found that trimming after a restore could retain an
 extra allocation. The [two-person regression](packages/human/test/run-recent.test.ts)
 uses overlapping episode IDs. A direct trim and a trim after restoring a
 whole copy now keep the same counter witnesses and produce identical digests.
 An older copy still belongs to its original engine. The schema does not
-change. Record publication and the site revision in [release receipts](docs/releases.md).
+change. [The release receipt](docs/releases.md) records the signed tag,
+two matching archives, the installed consumer and the site revision.
 
 ## HF 5.3.0 published · 2026-12-30
 
@@ -28,7 +29,7 @@ The homepage still opens The crossing. Expand the question under Exile to
 compare [three recorded lessons](research/exile-forge-2026-12-30/).
 New Exile households use the published 5.2.0 engine. Existing worlds keep
 their edition. [The crossing and The kiln](apps/site/src/home/questions.ts)
-use the 5.3.0 workspace source. The site keeps its 4.17.0 package pin for
+use the 5.3.1 workspace source. The site keeps its 4.17.0 package pin for
 the earlier games.
 
 [Watching at the ferry](packages/human/examples/README.md#did-rowan-see-the-cut)

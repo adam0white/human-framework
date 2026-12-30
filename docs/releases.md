@@ -4,6 +4,16 @@ Moved verbatim from HANDOFF.md on 2026-10-20 (owner: "Trim handoff and other doc
 
 > Each receipt records its release-time state. Historical site pins, “latest” labels and follow-up instructions are not current deployment or queue status. Package publication, SDK artifacts, game deployment and owner acceptance are separate outcomes. See [HANDOFF](../HANDOFF.md) for the current coordination state.
 
+## HF 5.3.1 · 2026-12-30
+
+[Release v5.3.1](https://github.com/adam0white/human-framework/releases/tag/v5.3.1) and its signed tag point to `71e4aaa8a7f2ddc524f0c300460846d8ff5c2978` from [PR 254](https://github.com/adam0white/human-framework/pull/254). [Push CI](https://github.com/adam0white/human-framework/actions/runs/52814302520) and [npm publication](https://github.com/adam0white/human-framework/actions/runs/52815063592) passed. The release ran 856 tests in 216 files. A fresh install verified the registry signature and [attestation](https://registry.npmjs.org/-/npm/v1/attestations/@adam0white%2fhuman-framework@5.3.1). The attestation identifies the release commit. The npm and GitHub archives matched exactly, 615,022 bytes with SHA-256 `fbda0efcd9e12c6cc2b4b0fd99f54c6d7981a7c82dd45ace9e541c63d2136464`.
+
+The [two-person regression](../packages/human/test/run-recent.test.ts) covers episode IDs that overlap across people. In a separate consumer the unmodified 5.2.0 bundle kept 256 allocation records directly and 257 after restore at the first divergent cut. The installed 5.3.1 kept 256 in both paths. The recent copies agreed byte for byte at 256, 257 and 258 observations and after another observation. The schema stayed unchanged. Existing runs keep their original engines.
+
+The [example site](https://human.adamwhite.work/) served the release commit with workspace library 5.3.1 and historical game dependency 4.17.0. Chromium, WebKit and Firefox each checked The crossing, The kiln, the three lesson comparisons, keyboard navigation, large text and Exile links at 320, 375 and 1194 CSS pixels. [Exile 2.3](https://github.com/adam0white/games/pull/1285) shipped independently with engine 5.2.0 and appraisal 5.3.0.
+
+The local check now compares the API reference with the built declarations before starting tests. After publication, check a fresh install and match both archives. The registry listed this version before the package download succeeded.
+
 ## HF 5.3.0 · 2026-12-30
 
 [Release v5.3.0](https://github.com/adam0white/human-framework/releases/tag/v5.3.0) and its signed tag point to `73da112c291f72cf702d9b62f46b8dcc4248da6c` from [PR 253](https://github.com/adam0white/human-framework/pull/253). The release ran 855 tests in 216 files. [Push CI](https://github.com/adam0white/human-framework/actions/runs/52703510808) and [npm publication](https://github.com/adam0white/human-framework/actions/runs/52711098317) passed.
