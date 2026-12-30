@@ -1,9 +1,38 @@
-# HF 5.2.0 published · 2026-12-29
+# HF 5.3.0 release candidate · 2026-12-30
+
+[Is this a good price for me?](packages/human/README.md#is-this-a-good-price-for-me)
+explains how a personal estimate can differ from a market comparison.
+[The same offer after two different weeks](packages/human/examples/exchange.ts)
+keeps the receipts, price and available stock fixed. The worker who slept
+poorly takes an interest in the discount. The rested worker passes.
+The host supplies observations for a single person and settles the exchange.
+The function reads the inputs without creating a run or modifying anyone.
+
+Exile 2.3 uses this 5.3.0 export for local price estimates. Its simulation
+continues to use 5.2.0 for new households. Keep existing archives on the
+engine that wrote them. Check the [release receipts](docs/releases.md)
+before treating a candidate as published.
+
+## Exile 2.3 and teaching
+
+The homepage still opens The crossing. Expand the question under Exile to
+compare [three recorded lessons](research/exile-forge-2026-12-30/).
+New Exile households use the published 5.2.0 engine. Existing worlds keep
+their edition. [The crossing and The kiln](apps/site/src/home/questions.ts)
+use the 5.3.0 workspace source. The site keeps its 4.17.0 package pin for
+the earlier games.
+
+[Watching at the ferry](packages/human/examples/README.md#did-rowan-see-the-cut)
+checks attention and sight. For a host where a teacher’s schedule matters,
+see [the Watch counterexample](research/watch-lesson-2026-12-30/).
+Both controls run without the Exile client.
+
+## HF 5.2.0 published · 2026-12-29
 
 [The release receipt](docs/releases.md#hf-520--2026-12-29) covers the signed commit,
 npm package, consumer examples and [live homepage](https://human.adamwhite.work/).
-The homepage opens The crossing and links to [Exile 2.2](https://pocketpicnic.party/exile/).
-Its example clock stays on 4.17.0. For future releases, verify a fresh installation with an
+At release the homepage opened The crossing and linked to [Exile 2.2](https://pocketpicnic.party/exile/).
+The site retained its 4.17.0 package pin. For future releases, verify a fresh installation with an
 empty cache. This time the registry showed the tag before it served the package.
 
 The [joinery comparison](packages/human/examples/README.md#fifteen-minutes-at-the-ferry)
@@ -26,10 +55,10 @@ on that path.
 
 ## HF 5.1.3 published · 2026-12-28
 
-[Exile](https://pocketpicnic.party/exile/) runs 5.1.3 for its human residents.
+[Exile](https://pocketpicnic.party/exile/) ran 5.1.3 for its human residents at release.
 The [home](https://human.adamwhite.work/) opens The crossing and links to
-the game, its Three.js version and a short trade lesson. The example clock
-stays on 4.17.0. Keep older games and archives on their original engines.
+the game, its Three.js version and a short trade lesson. The examples use
+5.1.3. Keep older games and archives on their original engines.
 
 The [receipts](docs/releases.md) cover 5.1.1 through 5.1.3 and the live site.
 [Resident throughput](docs/resident-throughput.md) and [route forecasts](docs/forecast-reuse.md)
@@ -39,7 +68,7 @@ constant readouts and transitions at the opening instant of a step.
 ## HF 5.1.0 published · 2026-12-28
 
 The [release receipt](docs/releases.md) records npm and GitHub provenance.
-At that release the home used 5.1.0 and retained the clock from 4.17.0.
+At that release the examples used 5.1.0. Earlier games retained their 4.17.0 pin.
 The [paired control](docs/projections-5.md) measures the forecast and read changes against
 5.0.1. The [household example](packages/human/examples/host-projections.ts) shows how
 a resident protects time and reconsiders a request. Keep older game replay engines pinned.

@@ -1,4 +1,12 @@
 export { type Appointments, type Availability, matchAppointments } from './appointments.ts';
+export {
+  appraiseExchange,
+  type ExchangeAppraisal,
+  type ExchangeGrade,
+  type ExchangeObservation,
+  type ExchangeQuery,
+  type ExchangeReceipt,
+} from './exchange.ts';
 export type {
   Credential,
   ExperienceEvidence,

@@ -1,6 +1,6 @@
 {
   "name": "@adam0white/human-framework",
-  "version": "5.2.0",
+  "version": "5.3.0",
   "description": "Deterministic, explainable simulated people: body, needs, affect, memory, beliefs, skills, habits, relationships, values and a will that can refuse a suggestion",
   "keywords": [
     "simulation",
@@ -60,6 +60,6 @@
   "scripts": {
     "build": "node scripts/stamp-engine.mjs && rm -rf dist && tsc -p tsconfig.build.json",
     "prepack": "npm run build",
-    "examples": "npm run build && node examples/minimal.ts && node examples/suggestions.ts && node examples/community.ts && node examples/host-projections.ts && node examples/host-loop.ts && node examples/traditions.ts && node examples/joinery.ts"
+    "examples": "npm run build && node examples/minimal.ts && node examples/suggestions.ts && node examples/community.ts && node examples/host-projections.ts && node examples/host-loop.ts && node examples/traditions.ts && node examples/joinery.ts && node examples/watching.ts && node examples/exchange.ts"
   }
 }

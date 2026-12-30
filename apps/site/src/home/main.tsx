@@ -4,6 +4,7 @@ import { FACULTIES, PUBLIC_GAMES } from '../games.ts';
 import { Decoration } from '../shared/Decoration.tsx';
 import { GameList } from '../shared/GameList.tsx';
 import { Try } from './Try.tsx';
+import { Workshop } from './Workshop.tsx';
 import './home.css';
 
 declare const __HF_LIBRARY_VERSION__: string;
@@ -55,11 +56,11 @@ function Home() {
             />
             <div>
               <h2 id="exile-title">Exile</h2>
-              <span className="valley-meta">Alder Valley · 1–6 players</span>
+              <span className="valley-meta">Alder Valley · 1–6 players · HF 5.2</span>
             </div>
             <p>
-              Four sacks of barley or five? Dena needs straw for rope. In a new household, ride your horse to
-              Lambing Hill and back. Open <strong>Skills → Practice</strong> to see your speed gain.
+              Ride to Lambing Hill and back. Open <strong>Skills → Practice</strong> to see what you learned.
+              At Cinder Mine, look for Tam at the forge.
             </p>
             <div className="ctas">
               <a className="cta" href={EXILE}>
@@ -68,6 +69,7 @@ function Home() {
               <a href={`${EXILE}?renderer=three`}>Three.js version</a>
               <a href={`${EXILE}?lesson=barley`}>Try the trade</a>
             </div>
+            <Workshop />
           </article>
         </section>
 

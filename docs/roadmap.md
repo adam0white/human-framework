@@ -1,5 +1,18 @@
 # Roadmap
 
+## December 30 progress
+
+Exile 2.3 uses 5.2 for residents and travellers in new households and
+parties. Keep the earlier engines for their worlds. [Tam’s lesson](../research/exile-forge-2026-12-30/)
+improves the chance of a fine knife even when the first two tools match.
+For observation, [check whether Rowan saw the cut](../packages/human/examples/README.md#did-rowan-see-the-cut)
+before crediting a witness.
+
+One Watch case needs a host change. [Meryem’s sling lesson](../research/watch-lesson-2026-12-30/)
+used an entire shift while Tamar was in the fields. At the January 10 review
+of lab-x301, distinguish the time two people actually shared from permission
+to learn. Keep scenario 32 as the control.
+
 ## December 29 progress
 
 A host can now [distinguish observation from practice](../packages/human/README.md#what-changed-in-this-lesson).
@@ -9,7 +22,7 @@ compares work with and without guidance. The [retention control](findings.md#wha
 covers a related skill that should be unaffected. [A refresher after a long break](../research/skill-retention-2026-12-29/)
 checks what remains a week later.
 
-Exile uses 5.1.3 for both residents and new travellers. It already measures actual
+Exile 2.2 uses 5.1.3 for both residents and new travellers. It already measures actual
 practice on its own clock. Keep that engine for its replay editions. [A six-seat bake](../research/exile-practice-2026-12-29/) checked private receipts against practice with a returning traveller. A [cancelled fence job](../research/exile-practice-2026-12-29/INTERRUPTED.md) freed a tick for the bake. Both studies kept the same player readings across engines. Before an edition change, check a live room and retain the game’s action times when batching practice.
 
 [The Watch continuation](../research/watch-2026-12-29/watch-samira.md) followed one
