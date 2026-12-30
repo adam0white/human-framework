@@ -30,7 +30,7 @@
     "build": "npm run build -w packages/human && npm run build -w apps/site",
     "check:lane": "node scripts/lane.ts",
     "check:fast": "npm run check:lane --",
-    "check": "npm run lint && npm run typecheck && npm test",
+    "check": "npm run lint && npm run typecheck && node scripts/api-doc.ts --check && npm test",
     "deploy": "node scripts/deploy.ts",
     "deploy:check": "node scripts/deploy.ts --dry-run",
     "release": "node scripts/release.ts",

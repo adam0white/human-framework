@@ -1,4 +1,13 @@
-# HF 5.3.0 release candidate · 2026-12-30
+# HF 5.3.1 release candidate · 2026-12-30
+
+An Exile comparison found that trimming after a restore could retain an
+extra allocation. The [two-person regression](packages/human/test/run-recent.test.ts)
+uses overlapping episode IDs. A direct trim and a trim after restoring a
+whole copy now keep the same counter witnesses and produce identical digests.
+An older copy still belongs to its original engine. The schema does not
+change. Record publication and the site revision in [release receipts](docs/releases.md).
+
+## HF 5.3.0 published · 2026-12-30
 
 [Is this a good price for me?](packages/human/README.md#is-this-a-good-price-for-me)
 explains how a personal estimate can differ from a market comparison.
@@ -11,7 +20,7 @@ The function reads the inputs without creating a run or modifying anyone.
 Exile 2.3 uses this 5.3.0 export for local price estimates. Its simulation
 continues to use 5.2.0 for new households. Keep existing archives on the
 engine that wrote them. Check the [release receipts](docs/releases.md)
-before treating a candidate as published.
+for the signed revision and npm package checks.
 
 ## Exile 2.3 and teaching
 

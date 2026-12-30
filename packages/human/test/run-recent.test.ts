@@ -25,6 +25,7 @@ import {
   serve,
   setup,
 } from './support.ts';
+import { percept } from './w2-fixture.ts';
 
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
@@ -37,6 +38,31 @@ const cut = (run: Run): Run => need(HF.restoreRunCopy(JSON.parse(JSON.stringify(
 const eventsOf = (run: Run) => readKernel(run).current.events as readonly [RunEvent, ...RunEvent[]];
 const refusal = (result: { ok: true } | { ok: false; error: { message: string } }): string =>
   result.ok ? 'accepted' : result.error.message;
+
+test('a recent copy is identical after restoring people with overlapping episode IDs', () => {
+  const run = setup([authoredPerson('ada', 'Ada'), authoredPerson('bora', 'Bora')]);
+  // Both first episodes fall outside the tail. Only Bora still needs that ID.
+  const inputs = Array.from(
+    { length: RECENT_LIMIT + 2 },
+    (_, i): Input<'observation.received'> => ({
+      id: `watch-${i}`,
+      at: START + i,
+      source,
+      kind: 'observation.received',
+      payload: {
+        person: i === 1 ? 'bora' : 'ada',
+        evidenceId: `evidence-${i}`,
+        percepts: [percept(`sight-${i}`, { occurredAt: START + i, salience: 1, near: true })],
+      },
+    }),
+  );
+  need(HF.step(run, { until: START + RECENT_LIMIT + 1, inputs }));
+  const recentEntries = recentParts(readKernel(run)).receipts.allocated;
+  expect(recentEntries).toHaveLength(RECENT_LIMIT + 1);
+  expect(recentEntries[0]?.scope).toEqual({ kind: 'person', person: 'bora' });
+  const restored = need(HF.restoreRunCopy(HF.exportRunCopy(run)));
+  expect(recent(restored).digest).toBe(recent(run).digest);
+});
 
 test('a trim keeps each memory counter witness, including malformed ordinals that still need refusal', () => {
   const run = setup([authoredPerson('ada', 'Ada'), authoredPerson('bora', 'Bora')]);

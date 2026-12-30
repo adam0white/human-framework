@@ -4,6 +4,14 @@ Moved verbatim from HANDOFF.md on 2026-10-20 (owner: "Trim handoff and other doc
 
 > Each receipt records its release-time state. Historical site pins, “latest” labels and follow-up instructions are not current deployment or queue status. Package publication, SDK artifacts, game deployment and owner acceptance are separate outcomes. See [HANDOFF](../HANDOFF.md) for the current coordination state.
 
+## HF 5.3.0 · 2026-12-30
+
+[Release v5.3.0](https://github.com/adam0white/human-framework/releases/tag/v5.3.0) and its signed tag point to `73da112c291f72cf702d9b62f46b8dcc4248da6c` from [PR 253](https://github.com/adam0white/human-framework/pull/253). The release ran 855 tests in 216 files. [Push CI](https://github.com/adam0white/human-framework/actions/runs/52703510808) and [npm publication](https://github.com/adam0white/human-framework/actions/runs/52711098317) passed.
+
+A clean npm installation verified one registry signature and one attestation. The attestation names the release commit. The GitHub and npm archives were byte-identical, 615,002 bytes with SHA-256 `8b4da4b209d3631beb50c3e0db39d6dca99bf561fb01dcb08f5ad313773ccf2d`.
+
+[One person’s estimate of value](../packages/human/README.md#is-this-a-good-price-for-me) uses observed offers, receipts, work and reserves. In 12,000 generated exchanges the installed package, release candidate and Exile bundle agreed on every field. Of these, 9,527 carried no label, 1,271 said Bad, 146 Good and 1,056 Best. These counts describe the test inputs. The [two-week comparison](../packages/human/examples/exchange.ts) holds the offer fixed and varies the worker’s experience.
+
 ## HF 5.2.0 · 2026-12-29
 
 [Release v5.2.0](https://github.com/adam0white/human-framework/releases/tag/v5.2.0) names signed main `ac541b4b3ea9eb531a8c71224be203902ecb5cbf` from [PR 251](https://github.com/adam0white/human-framework/pull/251). The release ran 847 tests in 215 files. [Push CI](https://github.com/adam0white/human-framework/actions/runs/52640193407) and [npm publication](https://github.com/adam0white/human-framework/actions/runs/52640556457) passed.

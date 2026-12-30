@@ -89,9 +89,9 @@ export function recentParts(record: RunRecord): RecentParts {
   const asked = new Set(
     events.flatMap((event) => (event.data.kind === 'communication-requested' ? [event.data.request.id] : [])),
   );
-  // The index holds the actual frozen reference from each retained allocation.
-  // Preserve malformed identities too. A trim must never repair a broken counter.
-  const indexed = new Set([...record.allocations.values()].flat());
+  // Restoring a copy shares equal references across people. Only a person's
+  // own index knows which references still witness that person's counters.
+  const indexed = record.allocations;
   return {
     // The newest transaction carries the count from which the next ordinal follows.
     history: history ? [history.transaction] : [],
@@ -111,7 +111,10 @@ export function recentParts(record: RunRecord): RecentParts {
       effects: newest(receipts.effects),
       allocated: newest(
         receipts.allocated,
-        indexed.size ? (entry) => indexed.has(entry.reference) : undefined,
+        indexed.size
+          ? ({ scope, reference }) =>
+              scope.kind === 'person' && indexed.get(scope.person)?.includes(reference) === true
+          : undefined,
       ),
     },
     arrivals,
