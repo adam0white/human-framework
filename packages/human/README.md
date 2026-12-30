@@ -8,7 +8,7 @@ HF 5 uses utility scoring and seeded randomness. The engine has no runtime depen
 Each person has the same faculties and can have different premises. The simulation stores plain JSON.
 Its parameters describe game behaviour. They have no clinical or predictive validity for real people.
 
-Start new runs in 5.2.0. Open an old archive with the build that wrote it. Use an explicit portable-person
+Start new runs in 5.3.0. Open an old archive with the build that wrote it. Use an explicit portable-person
 projection to carry bounded knowledge into a new world. Keep the original archive. A portable person
 cannot resume an old run or transport the host world. See the
 [migration notes](https://github.com/adam0white/human-framework/blob/main/CHANGELOG.md).
@@ -105,6 +105,30 @@ the strongest support, so copies do not increase certainty. A reported `preferen
 a rule's weight within the strength of its weakest premise. Read the base and adjusted values
 separately. A preference cannot invent a missing premise. Releasing a rule leaves every original
 belief and witness receipt intact.
+
+### Is this a good price for me?
+
+Pass `appraiseExchange` a single person's records for one good. Use milliseconds and
+whole currency units. Report the total for the offered quantity. Two sacks might sell
+for less than twice the price of one.
+
+- `comparison` uses recent direct observations of the same side and quantity at other
+  sites. A new reading replaces that side of a site's board. Send a zero for a withdrawn
+  offer. Send all quantities from one reading with the same timestamp. With fewer than
+  two comparable sites there is no grade. A fresh price carries four times the weight
+  of one a week old. Older prices have no weight.
+- `personal` estimates the value of **one** unit. Pass a stable receipt ID for each
+  completed acquisition. Recent actual costs matter more. Time spent working counts
+  when the host knows the observer's alternative hourly earnings. A gift alone says
+  nothing about the cost of replacing it. `reserve` protects goods already promised.
+- `label` says which prices attract attention. A 10% difference can earn Good or Bad.
+  Best requires a strict new record among recent observations and at least 25%
+  improvement over the usual price. Easy supply can mute a bargain. Giving and
+  receiving have a personal value and never get a grade.
+
+These cutoffs and the seven-day window are design choices for a fictional economy.
+Keep balances, stock and settlement in the host. See [the two weeks](https://github.com/adam0white/human-framework/blob/main/packages/human/examples/exchange.ts)
+for a control using the same offer and different working conditions.
 
 ### Spending time to find out
 

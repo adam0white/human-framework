@@ -11,6 +11,25 @@ version, stamped with build and schema hashes in `RUN_ENGINE`. See the version p
 Each released section opens with `Engine: X.Y.Z.` matching `ENGINE_VERSION`; the script refuses otherwise. Use
 absolute links in sections, since they are copied into the release page.
 
+## [5.3.0] — 2026-12-30
+
+Engine: 5.3.0.
+
+### Added
+
+- `appraiseExchange` reads a person's recent observations, acquisitions and commitments.
+  It distinguishes a typical price for the same quantity from the value of keeping or
+  replacing the goods. A traveller who gathers supplies easily may ignore a discount.
+  A tired traveller may take an interest in that same offer.
+- [The same offer after two different weeks](https://github.com/adam0white/human-framework/blob/v5.3.0/packages/human/examples/exchange.ts)
+  holds the prices, receipts and stock fixed. Only the observer's working conditions change.
+
+### Migration
+
+Start new runs with 5.3.0. Keep the engine that wrote each existing archive. The new
+function is a read-only export under `/experience`. A host can use it alongside an
+earlier run. It requires no archive migration and never changes a bid or transfers goods.
+
 ## [5.2.0] — 2026-12-29
 
 Engine: 5.2.0.

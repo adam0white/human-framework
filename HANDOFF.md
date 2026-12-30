@@ -1,16 +1,31 @@
-# Exile 2.3 and teaching · 2026-12-30
+# HF 5.3.0 release candidate · 2026-12-30
+
+[Is this a good price for me?](packages/human/README.md#is-this-a-good-price-for-me)
+explains how a personal estimate can differ from a market comparison.
+[The same offer after two different weeks](packages/human/examples/exchange.ts)
+keeps the receipts, price and available stock fixed. The worker who slept
+poorly takes an interest in the discount. The rested worker passes.
+The host supplies observations for a single person and settles the exchange.
+The function reads the inputs without creating a run or modifying anyone.
+
+Exile 2.3 uses this 5.3.0 export for local price estimates. Its simulation
+continues to use 5.2.0 for new households. Keep existing archives on the
+engine that wrote them. Check the [release receipts](docs/releases.md)
+before treating a candidate as published.
+
+## Exile 2.3 and teaching
 
 The homepage still opens The crossing. Expand the question under Exile to
 compare [three recorded lessons](research/exile-forge-2026-12-30/).
 New Exile households use the published 5.2.0 engine. Existing worlds keep
 their edition. [The crossing and The kiln](apps/site/src/home/questions.ts)
-use the 5.2.0 workspace source. The site keeps its 4.17.0 package pin for
+use the 5.3.0 workspace source. The site keeps its 4.17.0 package pin for
 the earlier games.
 
 [Watching at the ferry](packages/human/examples/README.md#did-rowan-see-the-cut)
 checks attention and sight. For a host where a teacher’s schedule matters,
 see [the Watch counterexample](research/watch-lesson-2026-12-30/).
-The core and published version are unchanged.
+Both controls run without the Exile client.
 
 ## HF 5.2.0 published · 2026-12-29
 

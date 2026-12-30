@@ -22,7 +22,7 @@ Open **Compare the routes** to see why.
 
 ## Quick start
 
-This example runs on HF 5.2.0 with Node 24 or later.
+This example runs on HF 5.3.0 with Node 24 or later.
 TypeScript projects need TypeScript 7 or later. HF has no runtime dependencies.
 
 ```sh

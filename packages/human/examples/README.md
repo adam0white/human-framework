@@ -14,6 +14,7 @@ From the repository root you can then run the Node examples with Node 26. For ex
 - `host-loop.ts` runs two workshop shifts with the short-session host, interrupts both, restores play and continues a detached branch through bare `step`.
 - [joinery.ts](joinery.ts) compares watching, working alone and getting help during the same fifteen minutes. It checks the learner’s skill against the host’s receipt and reads it again at noon.
 - [watching.ts](watching.ts) asks whether Rowan saw the hinge cut while passengers stepped off the ferry.
+- [exchange.ts](exchange.ts) asks whether a tired worker cares more about a price cut. The same three stalls offer the same prices in both runs.
 - `traditions.ts` follows an adult through paid observation, a demonstration and the next boat repair. The shipwright and the observer each have competing work.
 - `verify-copy-worker.ts` resumes a trusted whole copy, checks the original checkpoint on a Node worker thread, refuses a damaged copy and cancels another check.
 - `verify-copy-browser.ts` sends a copy to a dedicated module worker. A browser host supplies a factory for its own bundler.

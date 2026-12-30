@@ -49,6 +49,7 @@ test('the public run contract has nine operations and archive identity matches t
       'readExperience',
       'rememberExperience',
       'experienceTerms',
+      'appraiseExchange',
       'trimRun',
       'hasFullHistory',
       'RUN_WIRE_VERSION',
