@@ -4,6 +4,16 @@ Moved verbatim from HANDOFF.md on 2026-10-20 (owner: "Trim handoff and other doc
 
 > Each receipt records its release-time state. Historical site pins, “latest” labels and follow-up instructions are not current deployment or queue status. Package publication, SDK artifacts, game deployment and owner acceptance are separate outcomes. See [HANDOFF](../HANDOFF.md) for the current coordination state.
 
+## HF 5.2.0 · 2026-12-29
+
+[Release v5.2.0](https://github.com/adam0white/human-framework/releases/tag/v5.2.0) names signed main `ac541b4b3ea9eb531a8c71224be203902ecb5cbf` from [PR 251](https://github.com/adam0white/human-framework/pull/251). The release ran 847 tests in 215 files. [Push CI](https://github.com/adam0white/human-framework/actions/runs/52640193407) and [npm publication](https://github.com/adam0white/human-framework/actions/runs/52640556457) passed.
+
+The registry listed 5.2.0 before it could serve the tarball here. An empty-cache installation succeeded about seven minutes after publication and verified one registry signature and one attestation. The GitHub and npm archives decompressed to the same tar stream with SHA-256 `b5affff32e3bd0b7b182ca78f65ad9d070c58eda5c97c68d3d47fc60e280b4ce`. The package reported build `de01e48707afd9f350d12e2bd3e599bdc479a7b272c5d74a24bd55fce629833b` and schema `05983d372b3c790f2501c8e8bda6659dde0af20f658e3aa6171eb5c17ab15661`. The joinery example and the retention check agreed on Node 24.0.0 and 26.12.0.
+
+[The homepage](https://human.adamwhite.work/) served that revision with library 5.2.0 and its existing example clock on 4.17.0. At Worker version `2d6fbd14-8e3d-4427-bece-072274f7a0a3`, WebKit at 320 px, Chromium at 390 and 1344 px and Firefox at 600 px opened The crossing, switched examples and checked the Exile card.
+
+[Exile 2.2](https://github.com/adam0white/games/pull/1284) keeps its replay engine at 5.1.3. The [baker study](../research/exile-practice-2026-12-29/) compares both engines on the same host. The host alone receives an accepted step’s learning records. Update portable-person readers before sending a retained skill with `peakLevel`. The [forecast study](../research/exile-forecast-2026-12-29/) compares two variants of 5.1.3. Sharing physical samples cost more CPU over a six-player day in both process orders.
+
 ## HF 5.1.3 · 2026-12-28
 
 [Release v5.1.3](https://github.com/adam0white/human-framework/releases/tag/v5.1.3) names signed main `a2d32637a59179e8c6cfdc8d69c022f95cf7f671` from [PR 248](https://github.com/adam0white/human-framework/pull/248). The local release ran 831 tests in 213 files. [Push CI](https://github.com/adam0white/human-framework/actions/runs/52340094083) and [publication](https://github.com/adam0white/human-framework/actions/runs/52359299464) passed.

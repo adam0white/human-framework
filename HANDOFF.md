@@ -1,4 +1,10 @@
-# HF 5.2.0 release candidate · 2026-12-29
+# HF 5.2.0 published · 2026-12-29
+
+[The release receipt](docs/releases.md#hf-520--2026-12-29) covers the signed commit,
+npm package, consumer examples and [live homepage](https://human.adamwhite.work/).
+The homepage opens The crossing and links to [Exile 2.2](https://pocketpicnic.party/exile/).
+Its example clock stays on 4.17.0. For future releases, verify a fresh installation with an
+empty cache. This time the registry showed the tag before it served the package.
 
 The [joinery comparison](packages/human/examples/README.md#fifteen-minutes-at-the-ferry)
 and [host contract](packages/human/README.md#what-changed-in-this-lesson) cover learning
