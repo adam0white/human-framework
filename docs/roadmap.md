@@ -1,10 +1,19 @@
 # Roadmap
 
+## Exile 2.4
+
+New households and parties use HF 5.3.1 for residents and travellers.
+HF now tracks episode IDs separately for each person when it trims a restored run.
+In the [two-person check](releases.md#hf-531--2026-12-30) at 257 observations,
+HF 5.2.0 kept 256 allocation records on a direct trim and 257 after a restore.
+HF 5.3.1 kept 256 both ways and produced byte-identical recent copies.
+Keep each existing world on the engine that wrote it.
+
 ## December 30 progress
 
-Exile 2.3 uses 5.2 for residents and travellers in new households and
-parties. Keep the earlier engines for their worlds. [Tam’s lesson](../research/exile-forge-2026-12-30/)
-improves the chance of a fine knife even when the first two tools match.
+Exile 2.3 used HF 5.2.0 for residents and travellers in new households and
+parties. [Tam’s lesson](../research/exile-forge-2026-12-30/) improved the
+chance of a fine knife even when the first two tools matched.
 For observation, [check whether Rowan saw the cut](../packages/human/examples/README.md#did-rowan-see-the-cut)
 before crediting a witness.
 

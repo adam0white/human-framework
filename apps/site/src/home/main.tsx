@@ -55,8 +55,8 @@ function Home() {
               alt="Riding to a broken bridge in Alder Valley"
             />
             <div>
-              <h2 id="exile-title">Exile</h2>
-              <span className="valley-meta">Alder Valley · 1–6 players · HF 5.2</span>
+              <h2 id="exile-title">Exile 2.4</h2>
+              <span className="valley-meta">Alder Valley · 1–6 players · New worlds use HF 5.3.1</span>
             </div>
             <p>
               Ride to Lambing Hill and back. Open <strong>Skills → Practice</strong> to see what you learned.
