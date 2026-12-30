@@ -26,7 +26,7 @@ allowBuilds:
 overrides:
   vite: 8.4.6
   miniflare>undici: 8.13.1
-  # GHSA-37g9-w4hg-h9qr (pong DoS) is fixed in 8.23.0; wrangler and the Cloudflare vite plugin still pin older ws.
-  "ws@>=8.0.0 <8.23.0": 8.23.1
+  # Wrangler and the Cloudflare Vite plugin still request older ws 8 releases.
+  "ws@>=8.0.0 <8.23.4": 8.23.4
   # Pin the registry origin so an equal-version workspace cannot replace the released core.
   "@adam0white/human-framework@4.17.0": "npmjs:@adam0white/human-framework@4.17.0"
