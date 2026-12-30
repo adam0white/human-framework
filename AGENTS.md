@@ -18,7 +18,7 @@ The game lab moved to adam0white/games (folder `lab/`) on 2026-12-15 with its hi
 - Improve the speed of the whole framework and extend the human simulation through the roadmap. Use the [current work and evidence](docs/roadmap.md#current-work--2026-12-27) to distinguish working models from open evidence. Adam selects visible variants. The project accepts release evidence through the delivery checks below.
 
 - **Game lab direction ([OD](docs/owner-directions-2026-10-18.md#2026-11-13--level-up-the-games-adam-verbatim)):** make real games that people outside the lab choose to play, guided by the owner's taste. "We have a good idea on HF, but that shouldn't restrict our Game lab." Fewer, focused directions; the owner decides through variants, design proposals and acceptance gates. Rules that slow the work may be dropped and re-enacted when needed. Game work, its goal and its proposals live in [games `AGENTS.md`](https://github.com/adam0white/games/blob/main/AGENTS.md). HF continues as the framework: releases stay correct, deterministic and published; games adopt them when it helps the game.
-- **Multiplayer** is in scope for Exile as of 2026-12-27. Account transfer remains deferred. Faith-adjacent products are a later stage of the project (owner, 2026-11-14).
+- **Multiplayer** is in scope for Exile as of 2026-12-27. Exile may transfer a complete solo household explicitly through Pocket Picnic Party. HF holds no player accounts. Party seats stay on their original devices. Faith-adjacent products are a later stage of the project (owner, 2026-11-14).
 
 ## Earlier goals, kept for reference
 

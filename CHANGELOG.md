@@ -11,6 +11,21 @@ version, stamped with build and schema hashes in `RUN_ENGINE`. See the version p
 Each released section opens with `Engine: X.Y.Z.` matching `ENGINE_VERSION`; the script refuses otherwise. Use
 absolute links in sections, since they are copied into the release page.
 
+## [5.3.1] — 2026-12-30
+
+Engine: 5.3.1.
+
+### Fixed
+
+- A recent run copy now keeps the same allocation receipts whether you trim a live
+  run or restore a full copy first. People can have the same episode or gist
+  number. Restoring a full copy can share equal references between them.
+  Each person's counters now retain only their own earlier receipts.
+  The discrepancy affected the copy digest. We observed no change in a person's
+  current state or next decision.
+- The copy schema is unchanged. The engine stamp advances with the package.
+  Open earlier copies with their original engine.
+
 ## [5.3.0] — 2026-12-30
 
 Engine: 5.3.0.
