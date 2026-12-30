@@ -28,8 +28,8 @@ export function Workshop() {
     <details className="workshop">
       <summary>What did Tam’s lesson change?</summary>
       <p>
-        Rowan forged a hammer alone in one run and with Tam in the other. Once Craft updated, Rowan made the
-        axe and knife alone in both runs.
+        In Exile 2.3, Rowan forged a hammer alone in one run and with Tam in the other. Once Craft updated,
+        Rowan made the axe and knife alone in both runs.
       </p>
       <div aria-live="polite" aria-atomic="true">
         <table aria-label={`Weapon damage in world ${world.seed}`}>

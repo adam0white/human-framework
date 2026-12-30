@@ -8,6 +8,15 @@ An older copy still belongs to its original engine. The schema does not
 change. [The release receipt](docs/releases.md) records the signed tag,
 two matching archives, the installed consumer and the site revision.
 
+## Exile 2.4
+
+[Household rules](https://github.com/adam0white/games/blob/ad3907dd69d7470f94d537cd69580561bc7d6967/experiments/exile/frontier/rules.js) · [Host and save formats](https://github.com/adam0white/games/blob/ad3907dd69d7470f94d537cd69580561bc7d6967/experiments/exile/hf/host.js).
+
+New solo households and parties run residents and travellers on HF 5.3.1.
+Exile keeps 2.3 worlds on 5.2.0 and earlier full worlds on 5.1.3.
+The shared experience projection stays on 5.2.0. The browser still uses
+5.3.0 for price estimates.
+
 ## HF 5.3.0 published · 2026-12-30
 
 [Is this a good price for me?](packages/human/README.md#is-this-a-good-price-for-me)
@@ -18,17 +27,16 @@ poorly takes an interest in the discount. The rested worker passes.
 The host supplies observations for a single person and settles the exchange.
 The function reads the inputs without creating a run or modifying anyone.
 
-Exile 2.3 uses this 5.3.0 export for local price estimates. Its simulation
-continues to use 5.2.0 for new households. Keep existing archives on the
-engine that wrote them. Check the [release receipts](docs/releases.md)
-for the signed revision and npm package checks.
+Exile has used this export for local price estimates since 2.3.
+Check the [release receipts](docs/releases.md) for the signed revision
+and npm package checks.
 
 ## Exile 2.3 and teaching
 
 The homepage still opens The crossing. Expand the question under Exile to
-compare [three recorded lessons](research/exile-forge-2026-12-30/).
-New Exile households use the published 5.2.0 engine. Existing worlds keep
-their edition. [The crossing and The kiln](apps/site/src/home/questions.ts)
+compare [three recorded lessons](research/exile-forge-2026-12-30/)
+from Exile 2.3 on HF 5.2.0.
+[The crossing and The kiln](apps/site/src/home/questions.ts)
 use the 5.3.1 workspace source. The site keeps its 4.17.0 package pin for
 the earlier games.
 
