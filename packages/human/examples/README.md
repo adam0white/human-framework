@@ -13,6 +13,7 @@ From the repository root you can then run the Node examples with Node 26. For ex
 - `host-projections.ts` checks a community reading, a portable person, an authored calendar window and a repair plan informed by a trade credential.
 - `host-loop.ts` runs two workshop shifts with the short-session host, interrupts both, restores play and continues a detached branch through bare `step`.
 - [joinery.ts](joinery.ts) compares watching, working alone and getting help during the same fifteen minutes. It checks the learner’s skill against the host’s receipt and reads it again at noon.
+- [watching.ts](watching.ts) asks whether Rowan saw the hinge cut while passengers stepped off the ferry.
 - `traditions.ts` follows an adult through paid observation, a demonstration and the next boat repair. The shipwright and the observer each have competing work.
 - `verify-copy-worker.ts` resumes a trusted whole copy, checks the original checkpoint on a Node worker thread, refuses a damaged copy and cancels another check.
 - `verify-copy-browser.ts` sends a copy to a dedicated module worker. A browser host supplies a factory for its own bundler.
@@ -54,6 +55,22 @@ Use `step`’s `learning` field to read each change as it happens. A single
 step can include two people practising the same skill. Read the player’s own
 skill later with `inspect` from that person’s perspective. Keep the host’s
 receipts private.
+
+## Did Rowan see the cut?
+
+With Senna in sight, Rowan can learn from watching her cut a hinge. Six passengers
+step ashore. Their arrivals take priority and Rowan misses the cut. Neither scene gives Rowan
+hands-on practice.
+
+Run `node packages/human/examples/watching.ts` after building the package.
+For an installed package, copy [watching.ts](watching.ts) and [minimal.ts](minimal.ts)
+into the same folder. Run `node watching.ts` there.
+
+Use one input per demonstration. A host that knows Rowan watched reports
+`skill.witnessed`. If the host knows only that the work was visible, send
+`observation.received` with the demonstration and the arrivals together.
+HF checks sight and attention. A sleeping learner misses the cut. A learner
+who has fallen but remains awake can still see it.
 
 ## Checking a save while play continues
 

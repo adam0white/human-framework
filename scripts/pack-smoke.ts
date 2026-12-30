@@ -46,6 +46,7 @@ try {
     'host-loop.ts',
     'traditions.ts',
     'joinery.ts',
+    'watching.ts',
     'verify-copy-worker.ts',
     'verify-copy-browser.ts',
   ];

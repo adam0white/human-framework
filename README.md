@@ -103,13 +103,17 @@ Keep it and only Lev finishes. Sell one back and Dena makes three lengths of rop
 or [read how Exile runs its residents](https://github.com/adam0white/games/blob/main/experiments/exile/hf/KERNEL.md).
 Unity, [Three.js](https://pocketpicnic.party/exile/?renderer=three) and the map share one simulation.
 
-In a new household or party, you choose what your traveller does. HF 5.1.3 tracks
+In a new Exile 2.3 household or party, you choose what your traveller does. HF 5.2 tracks
 fatigue, rest and practice. A job can succeed even if HF credits no practice.
 [Open Rowan’s practice record](https://github.com/adam0white/games/blob/main/experiments/exile/README.md#what-changes-with-practice).
 After 38 in-game minutes on foot and 36 in the saddle, Rowan walks 2% faster and
 rides 3% faster. Both count toward the 90 minutes for Horse whisperer.
 Each minute can go to one activity. Sleeping right after a purchase can cost you the trade practice.
 [Follow the time from action to receipt](https://github.com/adam0white/games/blob/main/experiments/exile/hf/KERNEL.md#traveller-practice).
+
+At Cinder Mine, Tam can help you make a hammer. Does the lesson improve
+the next tool? [Compare the same novice in three worlds](research/exile-forge-2026-12-30/).
+Earlier households keep their original engines.
 
 <details>
 <summary>More games with HF characters</summary>

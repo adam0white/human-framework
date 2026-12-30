@@ -4,6 +4,16 @@ Short records of results that cut against expectations. Keep them; do not tune t
 
 Each entry describes its dated source or artifact. Historical defects do not describe the current SDK. Horizon 3 results and limits remain in the linked experiments.
 
+## Permission to learn can look like a completed lesson (2026-12-30)
+
+In [The Night Watch, scenario 32](../research/watch-lesson-2026-12-30/),
+Meryem’s routine offered an hour of sling instruction. The host credited
+900 minutes of practice without instruction while Tamar worked in the
+fields. The two shifts ended together. The same approval, restored
+from a snapshot, produced the same result. Compare what both people
+actually did before counting the benefit of guidance. This case uses
+the public summer fixture and that game’s HF 4.17.0.
+
 ## A faster opening can cost more over the day (2026-12-29)
 
 [Exile’s paired runs](../research/exile-forecast-2026-12-29/) kept the HF
