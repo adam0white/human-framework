@@ -26,7 +26,7 @@ The 3.x examples were removed in 4.0. The 4.0 entry in [the changelog](../../../
 Rowan and Senna have walked to the mill. While they wait for the ferry, Senna cuts
 a wooden hinge. Rowan can watch, try it alone, or ask Senna to guide the cut.
 
-In your own ESM project with `@adam0white/human-framework` 5.2 installed, copy
+In your own ESM project with `@adam0white/human-framework` 5.3.1 installed, copy
 [joinery.ts](joinery.ts) and [minimal.ts](minimal.ts) into the same directory.
 Run `node joinery.ts` there with Node 24 or later. For a separate type check,
 install TypeScript 7 and `@types/node`, then run

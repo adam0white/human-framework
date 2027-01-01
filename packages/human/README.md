@@ -8,7 +8,7 @@ HF 5 uses utility scoring and seeded randomness. The engine has no runtime depen
 Each person has the same faculties and can have different premises. The simulation stores plain JSON.
 Its parameters describe game behaviour. They have no clinical or predictive validity for real people.
 
-Start new runs in 5.3.0. Open an old archive with the build that wrote it. Use an explicit portable-person
+Start new runs in 5.3.1. Open an old archive with the build that wrote it. Use an explicit portable-person
 projection to carry bounded knowledge into a new world. Keep the original archive. A portable person
 cannot resume an old run or transport the host world. See the
 [migration notes](https://github.com/adam0white/human-framework/blob/main/CHANGELOG.md).
@@ -348,7 +348,8 @@ of fictional actors. Return to the person's own perspective for speech or player
 ## Try the games
 
 [Play Exile](https://pocketpicnic.party/exile/) solo or with up to five friends.
-Exile 2.3 starts new households and parties on HF 5.2.0. Earlier worlds keep their original engine.
+Exile 2.4 starts new households and parties on HF 5.3.1. Earlier worlds keep their original engine.
+Exile 2.3 uses HF 5.2.0, and earlier full worlds use HF 5.1.3.
 Find more [story games](https://pocketpicnic.party/?who=story) or
 [try a decision](https://human.adamwhite.work/).
 
@@ -812,7 +813,8 @@ which engine wrote a save. The public API follows [semver](https://semver.org/).
 and a GitHub release whose notes are that version's section of the root
 [CHANGELOG.md](https://github.com/adam0white/human-framework/blob/main/CHANGELOG.md), with the package tarball
 attached (`npm run release`, from a clean checkout of pushed `origin/main`). A 5.x minor can add faculties or change numerical policy.
-A different engine build may require a fresh start.
+Native archives and copies require the exact engine build. Keep that build for an existing run.
+Use a portable person to begin a new chapter under a different engine.
 
 ## What it does not model
 
