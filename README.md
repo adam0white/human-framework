@@ -171,7 +171,7 @@ npm run examples
 npm run dev
 ```
 
-`npm run examples` builds the package and runs six headless scenarios. `npm run dev` starts the interactive site.
+`npm run examples` builds the package and runs nine headless scenarios. `npm run dev` starts the interactive site.
 Run `npm run check:lane` before each commit. See [Contributing](CONTRIBUTING.md) and
 [private security reporting](SECURITY.md).
 

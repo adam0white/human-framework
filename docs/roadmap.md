@@ -1,83 +1,77 @@
 # Roadmap
 
+## Next work · 2026-12-31
+
+Start from HF 5.3.1 and actual games. Adam's December 28 direction prioritizes
+fidelity for existing games and continuous time for the complete person.
+The [current handoff](../HANDOFF.md) records the engine and host editions.
+See [open evidence](#evidence-still-needed) for the review dates and
+[earlier targets](#historical-target-reconciliation--2026-11-05) for historical decisions.
+
+| Order | Direction                                                           | Evidence for the next decision                                                                                                                                                                                                                                                                                       |
+| ----- | ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1     | Improve continuous time and ordinary stepping in existing games.    | Profile a maintained Exile, Watch or Well workload. Measure wall and CPU time, long ticks, save size and recovery where they matter to play. Compare the same world, inputs and engine boundaries, including decisions, practice and retained evidence. Stop at diminishing returns.                                 |
+| 2     | Improve the fidelity of human actions and decisions in those games. | Start with a recurring player-visible discrepancy. Use ordinary choices, body state, relationships, attention, learning and commitments with receipts for actual outcomes. Show a controlled improvement in the game and replay it. The game owns its world and presentation.                                        |
+| 3     | Extend the human life model when the host needs it.                 | Explore broader calendar and demographic continuity, including ageing, births, deaths and intergenerational relationships. Start with the existing [model inventory](faculty-inventory.md), calendar ownership and deterministic life history. Finer bodily ecology and city-scale workloads remain future research. |
+
+Simulation changes retain the complete actor and the existing ownership boundaries.
+Compare a candidate with the published baseline and retain negative findings.
+Keep the [three-year comparison](continuous-5.md) as a reference. Adam retired
+the two-second target. Game adoption depends on its own measured benefit and
+continuity contract.
+
 ## Exile 2.4
 
-New households and parties use HF 5.3.1 for residents and travellers.
-HF now tracks episode IDs separately for each person when it trims a restored run.
-In the [two-person check](releases.md#hf-531--2026-12-30) at 257 observations,
-HF 5.2.0 kept 256 allocation records on a direct trim and 257 after a restore.
-HF 5.3.1 kept 256 both ways and produced byte-identical recent copies.
-Keep each existing world on the engine that wrote it.
+New households and parties use HF 5.3.1 for residents and travellers. Existing
+worlds keep the engine that wrote them. The [two-person trim control](releases.md#hf-531--2026-12-30)
+covers an extra allocation record after restore in 5.2.0. The installed 5.3.1
+produced identical recent copies from both paths.
 
 ## December 30 progress
 
-Exile 2.3 used HF 5.2.0 for residents and travellers in new households and
-parties. [Tam’s lesson](../research/exile-forge-2026-12-30/) improved the
-chance of a fine knife even when the first two tools matched.
-For observation, [check whether Rowan saw the cut](../packages/human/examples/README.md#did-rowan-see-the-cut)
-before crediting a witness.
+[Exile 2.3’s teaching control](../research/exile-forge-2026-12-30/) compares
+three earlier worlds. Use the [attention example](../packages/human/examples/README.md#did-rowan-see-the-cut)
+to distinguish visible work from witnessed work.
 
-One Watch case needs a host change. [Meryem’s sling lesson](../research/watch-lesson-2026-12-30/)
-used an entire shift while Tamar was in the fields. At the January 10 review
-of lab-x301, distinguish the time two people actually shared from permission
-to learn. Keep scenario 32 as the control.
+In [Watch scenario 32](../research/watch-lesson-2026-12-30/), Meryem used an
+entire shift for a lesson while Tamar was in the fields. Keep this control
+for the January 10 review of lab-x301. Check how much time they actually shared.
 
 ## December 29 progress
 
-A host can now [distinguish observation from practice](../packages/human/README.md#what-changed-in-this-lesson).
-Check the outcome at settlement and read the skill again when it matters. The
-[controlled lesson](../packages/human/examples/README.md#fifteen-minutes-at-the-ferry)
-compares work with and without guidance. The [retention control](findings.md#what-reset-the-woodworking-clock-2026-12-29)
-covers a related skill that should be unaffected. [A refresher after a long break](../research/skill-retention-2026-12-29/)
-checks what remains a week later.
-
-Exile 2.2 uses 5.1.3 for both residents and new travellers. It already measures actual
-practice on its own clock. Keep that engine for its replay editions. [A six-seat bake](../research/exile-practice-2026-12-29/) checked private receipts against practice with a returning traveller. A [cancelled fence job](../research/exile-practice-2026-12-29/INTERRUPTED.md) freed a tick for the bake. Both studies kept the same player readings across engines. Before an edition change, check a live room and retain the game’s action times when batching practice.
-
-[The Watch continuation](../research/watch-2026-12-29/watch-samira.md) followed one
-changed choice through winter dusk. The edited practice happened ten days earlier.
-By autumn both trials agreed on hours and the days Samira chose to train. Both exceeded
-the error limit against ordinary play. The historical Idris cases could not be reconstructed
-from the available sources. Keep [their original results](../research/watch-2026-12-29/historical.md)
-separate.
+HF 5.2.0 added [learning receipts](../packages/human/README.md#what-changed-in-this-lesson)
+and [peak retention](../research/skill-retention-2026-12-29/). Check that a
+[related skill](findings.md#what-reset-the-woodworking-clock-2026-12-29) keeps its own history. The
+[joinery comparison](../packages/human/examples/README.md#fifteen-minutes-at-the-ferry),
+[six-seat bake](../research/exile-practice-2026-12-29/) and
+[interrupted field job](../research/exile-practice-2026-12-29/INTERRUPTED.md)
+exercise distinct learning and practice outcomes. Keep the game's action times
+when batching practice. In Watch, [Samira’s continued run](../research/watch-2026-12-29/watch-samira.md)
+still exceeded the skill error limit against ordinary play. Keep the
+[original Idris results](../research/watch-2026-12-29/historical.md) with
+their own sources.
 
 ## December 28 direction
 
-Adam retired the two-second three-year target on December 28. Preserve the whole person
-and the evidence for each decision. Measure repeated work with an existing game before
-changing representation. Stop when the improvement disappears on that workload.
+Preserve the whole person and evidence for each decision. Measure an existing
+game before changing representation.
+The [body projection control](../packages/human/test/daily-body-projection.test.ts)
+reproduces the 5.1.2 refusal at 47.83623586825102 hours of sleep debt
+(six-seat Exile Road, seed 1, tick 183266, day 31). The [opening frame](../packages/human/test/run-body-branches.test.ts)
+and [daily work account](../packages/human/test/run-passage.test.ts) exercise a
+body transition due before time passes. No practice accrues at that instant.
 
-In HF 5.1.3 an unchanged store can use an exact constant after all nine samples
-agree. The [regression tests](../packages/human/test/daily-body-projection.test.ts)
-exercise sleep debt through ordinary steps, restore and replay. Each sample can
-still disprove constancy. Keep the original precision and work limits.
-The 5.1.2 Exile failure came at tick 183,266 of a six-seat Road world,
-seed 1. On day 31 Lev had 47.83623586825102 hours of sleep debt. One
-unrelated adult at that level reproduced the same interpolation refusal.
-The reduced test checks the number separately from the game's food supply.
+Measure [resident throughput](resident-throughput.md), [route cost](forecast-reuse.md)
+and [projections and save paths](projections-5.md) separately. [Sharing physical
+samples](../research/exile-forecast-2026-12-29/) increased cost over a six-seat
+day by 2.05%. The [household example](../packages/human/examples/host-projections.ts)
+exercises repeated work requests around unrelated commitments. The Well and Watch
+need their own port trials.
 
-An [opening frame](../packages/human/test/run-body-branches.test.ts) can
-also have a physical change due before any time passes. HF accepts a person
-at 0.299 health who has yet to fall. That state must produce one event at the
-opening instant. A [daily work account](../packages/human/test/run-passage.test.ts)
-cannot skip that fall or award any practice at the opening instant. This
-separate authoring case came from a controlled trial.
-
-The [route study](forecast-reuse.md) measures slow ticks when several traders plan at
-once. A separate [Exile test](../research/exile-forecast-2026-12-29/) kept
-the existing body forecasts. Sharing individual samples increased the cost
-of a six-seat day by 2.05% on average. The [resident benchmark](resident-throughput.md) measures ordinary stepping.
-The [5.1.0 study](projections-5.md) covers forecasts, recent events and repeated steps.
-The [household example](../packages/human/examples/host-projections.ts) models each day's
-request as a fresh choice around care, rest and prior commitments. A game can use it for
-shared work while keeping its own clock and local traditions. Existing replay editions keep
-their own engine. The Well and Watch need separate port trials.
-
-Any part of human life may eventually belong here. Revisit scale on 2027-03-01 if a host
-needs a city over a month. Test collective outcomes against cohorts of complete people
-before proposing a different resolution. Revisit finer bodily ecology on that date only if
-a colony game has a concrete decision that the current nutrition, illness and injury models
-miss. Neither study gates a release.
+On 2027-03-01 revisit city-scale workloads only if a host needs a city
+over a month. Compare any proposed resolution with cohorts of complete people.
+Consider finer body models then only if a colony game needs a decision
+that nutrition, illness and injury cannot explain. Neither blocks a release.
 
 ## Current work · 2026-12-27
 
@@ -191,9 +185,11 @@ The [2026-10-27 owner direction](owner-directions-2026-10-18.md#2026-10-27--ever
 
 Targets: existing `hf401` step-cost patch **2026-11-03**; run bridge/replay recipe **2026-11-10**; existing 4.1 contract checkpoints and Child's daily-clock performance diagnosis **2026-11-17**. Proposed game port candidates **2026-11-24**, first delivery/blocker review **2026-12-01**. Portable admission still needs a passing third-world gate and a delivery date after its design checkpoint. Valley keeps the semantic-memory review **2027-01-15**; proposed all-eighteen acceptance review **2027-01-22**, conditional on the shared contracts. These are engineering targets, not permission for deferred panels or claims that games have moved. Each game maintainer owns its exact 4.x pin, replaying export, exact green CI and clean deployed receipt; the owner accepts the all-games outcome.
 
-## Historical queue under the soft stop (2026-10-27)
+## Queue held by the soft stop (2026-10-27)
 
-The following records the October27 stop. The November5 direction supersedes the Codex pause and uses no Claude for this assignment. Owner, 2026-10-27: no new Claude agents until the owner lifts the soft stop; Codex is paused. HF 4.0 is the exception and runs to its done-means. Each item below starts when the stop lifts, in this order.
+This table records the October 27 queue in its original order. HF 4.0
+continued during the pause. The November 5 direction superseded the pause.
+Use the [current priorities](#next-work--2026-12-31) for new work.
 
 | Item                      | Work                                                                                                                                                                                                                                                                                                                                                                                         | Target     |
 | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
